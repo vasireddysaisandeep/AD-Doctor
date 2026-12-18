@@ -25,7 +25,6 @@ namespace ADDoctor
             "Computers - no BitLocker key in AD",
             "Groups - empty",
             "Groups - privileged (adminCount=1)",
-            "GPOs - all",
         };
 
         static string Wild(string text)
@@ -89,7 +88,6 @@ namespace ADDoctor
                 case "Computers - disabled": filter = "(&(objectCategory=computer)(userAccountControl:1.2.840.113556.1.4.803:=2))"; break;
                 case "Groups - empty": filter = "(&(objectCategory=group)(!(member=*)))"; break;
                 case "Groups - privileged (adminCount=1)": filter = "(&(objectCategory=group)(adminCount=1))"; break;
-                case "GPOs - all": return FindGpos(c, "");
                 case "Computers - no BitLocker key in AD":
                 {
                     int keyCount;

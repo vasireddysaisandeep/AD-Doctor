@@ -190,11 +190,9 @@ namespace ADDoctor
         {
             switch (glyph)
             {
-                // a laptop with a stethoscope over it: screen (open where the ear tubes pass), base, ear tubes with a
-                // medical cross inside, and the tube down to the chest piece on the screen
-                case Stethoscope: return "M6.5,7 H4 A1,1 0 0 0 3,8 V16 A1,1 0 0 0 4,17 H20 A1,1 0 0 0 21,16 V8 A1,1 0 0 0 20,7 H17.5 M2,20 H22 " +
-                    "M9,2 H8 V6 A4,4 0 0 0 16,6 V2 H15 M12,4 V7 M10.5,5.5 H13.5 " +
-                    "M12,10 V12.5 A2.25,2.25 0 0 0 16.5,12.5 M20,12.5 A1.75,1.75 0 1 1 16.5,12.5 A1.75,1.75 0 1 1 20,12.5";
+                // a stethoscope: ear tips, the two ear tubes joining in a U, and the tube down and round to the chest piece
+                case Stethoscope: return "M5,4 H7 M13,4 H15 M6,4 V10 A4,4 0 0 0 14,10 V4 " +
+                    "M10,14 V17 A3.5,3.5 0 0 0 17,17 V15.5 A2,2 0 1 1 17,11.5 A2,2 0 1 1 17,15.5";
                 default: return null;
             }
         }

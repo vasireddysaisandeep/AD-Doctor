@@ -370,7 +370,7 @@ namespace ADDoctor
                 int n = CountIn(sec);
                 string w = WorstIn(sec);
                 tiles.Children.Add(DashboardView.Tile(SectionGlyph(sec), N(n), sec,
-                    n == 0 ? "all checks passed" : "worst: " + w.ToLowerInvariant(), TileSev(n, w), delegate { Show(sec); }));
+                    n == 0 ? "all checks passed" : "impact: " + w.ToLowerInvariant(), TileSev(n, w), delegate { Show(sec); }));
             }
             if (r.Data.Errors.Count > 0)
                 tiles.Children.Add(DashboardView.Tile(Glyph.Info, N(r.Data.Errors.Count), "Not collected", "checks that could not run",

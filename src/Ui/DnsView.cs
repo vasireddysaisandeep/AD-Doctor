@@ -111,7 +111,7 @@ namespace ADDoctor
             tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Server, up + " / " + d.Servers.Count, "DNS servers read", up < d.Servers.Count ? (d.Servers.Count - up) + " not read" : "all read",
                 up < d.Servers.Count ? (Severity?)Severity.Warning : Severity.OK, delegate { page.Show("Servers"); }));
             tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Dns, N(zones.Count(z => z.ZoneType != 4)), "Zones", N(zones.Count(z => z.ZoneType == 4)) + " conditional forwarders", null, delegate { page.Show("Zones"); }));
-            tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Warning, N(d.Findings.Count), "Findings", worst == null ? "nothing to fix" : "worst: " + worst.ToLowerInvariant(),
+            tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Warning, N(d.Findings.Count), "Findings", worst == null ? "nothing to fix" : "impact: " + worst.ToLowerInvariant(),
                 SectionPage.TileSev(worst), delegate { page.Show("Findings"); }));
             tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Clock, N(stale), "Stale A records", scav == 0 ? "no server scavenges" : scav + " server(s) scavenge",
                 stale > 0 ? (Severity?)Severity.Warning : Severity.OK, delegate { page.Show("Scavenging"); }));

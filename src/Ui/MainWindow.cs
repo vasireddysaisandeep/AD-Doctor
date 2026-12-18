@@ -151,8 +151,7 @@ namespace ADDoctor
             new string[] { "Computers - disabled", "Disabled computers", Glyph.Power, "comp.disabled", "" },
             new string[] { "Computers - no BitLocker key in AD", "No BitLocker key", Glyph.Lock, "bl.none", "crit" },
             new string[] { "Groups - empty", "Empty groups", Glyph.Group, "grp.empty", "" },
-            new string[] { "Groups - privileged (adminCount=1)", "Privileged groups", Glyph.Shield, "grp.privileged", "" },
-            new string[] { "GPOs - all", "All GPOs", Glyph.Gpo, "gpo.all", "" }
+            new string[] { "Groups - privileged (adminCount=1)", "Privileged groups", Glyph.Shield, "grp.privileged", "" }
         };
 
         TextBlock SideText(string text, double size, FontWeight weight, string brush)
