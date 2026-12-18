@@ -11,7 +11,7 @@
 <text x="52" y="121" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Dashboard</text>
 <rect x="10" y="136" width="200" height="32" rx="6" fill="#E4E8FF"/>
 <rect x="10" y="144" width="3" height="16" rx="2" fill="#4F5BD5"/>
-<path d="M6.5,7 H4 A1,1 0 0 0 3,8 V16 A1,1 0 0 0 4,17 H20 A1,1 0 0 0 21,16 V8 A1,1 0 0 0 20,7 H17.5 M2,20 H22 M9,2 H8 V6 A4,4 0 0 0 16,6 V2 H15 M12,4 V7 M10.5,5.5 H13.5 M12,10 V12.5 A2.25,2.25 0 0 0 16.5,12.5 M20,12.5 A1.75,1.75 0 1 1 16.5,12.5 A1.75,1.75 0 1 1 20,12.5" transform="translate(24,144) scale(0.6666666666666666)" fill="none" stroke="#4F5BD5" stroke-width="1.50" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M5,4 H7 M13,4 H15 M6,4 V10 A4,4 0 0 0 14,10 V4 M10,14 V17 A3.5,3.5 0 0 0 17,17 V15.5 A2,2 0 1 1 17,11.5 A2,2 0 1 1 17,15.5" transform="translate(24,144) scale(0.6666666666666666)" fill="none" stroke="#4F5BD5" stroke-width="1.50" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="52" y="157" font-size="13.5" font-weight="600" fill="#4F5BD5" text-anchor="start">Health</text>
 <path d="M12,12 a4,4 0 1 0 0,-8 a4,4 0 1 0 0,8 M4,21 a8,7 0 0 1 16,0" transform="translate(24,180) scale(0.6666666666666666)" fill="none" stroke="#111827" stroke-width="1.50" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="52" y="193" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Users</text>
@@ -84,7 +84,7 @@
 <text x="250" y="632" font-size="13" font-weight="400" fill="#111827" text-anchor="start">DHCP</text>
 <text x="250" y="666" font-size="13" font-weight="400" fill="#111827" text-anchor="start">Not collected</text>
 <rect x="466" y="204" width="330" height="316" rx="10" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
-<path d="M6.5,7 H4 A1,1 0 0 0 3,8 V16 A1,1 0 0 0 4,17 H20 A1,1 0 0 0 21,16 V8 A1,1 0 0 0 20,7 H17.5 M2,20 H22 M9,2 H8 V6 A4,4 0 0 0 16,6 V2 H15 M12,4 V7 M10.5,5.5 H13.5 M12,10 V12.5 A2.25,2.25 0 0 0 16.5,12.5 M20,12.5 A1.75,1.75 0 1 1 16.5,12.5 A1.75,1.75 0 1 1 20,12.5" transform="translate(482,219) scale(0.5833333333333334)" fill="none" stroke="#5B6477" stroke-width="1.71" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M5,4 H7 M13,4 H15 M6,4 V10 A4,4 0 0 0 14,10 V4 M10,14 V17 A3.5,3.5 0 0 0 17,17 V15.5 A2,2 0 1 1 17,11.5 A2,2 0 1 1 17,15.5" transform="translate(482,219) scale(0.5833333333333334)" fill="none" stroke="#5B6477" stroke-width="1.71" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="504" y="231" font-size="14" font-weight="600" fill="#111827" text-anchor="start">Health score</text>
 <path d="M577.97,385.03 A75,75 0 1 1 684.03,385.03 L673.43,374.43 A60.0,60.0 0 1 0 588.57,374.43 Z" fill="#EEF1F7"/>
 <path d="M577.97,385.03 A75,75 0 0 1 627.47,257.08 L628.17,272.07 A60.0,60.0 0 0 0 588.57,374.43 Z" fill="#F07B3F"/>
