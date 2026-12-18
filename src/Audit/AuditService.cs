@@ -17,6 +17,8 @@ namespace ADDoctor
         public string Section;              // the Health menu section last shown
         public DnsData Dns;                 // DNS servers and zones read during the run (null if skipped)
         public DhcpData Dhcp;               // DHCP servers and scopes read during the run (null if skipped)
+        public List<Compliance.FrameworkResult> Compliance;   // worked out the first time the Compliance section is opened
+        public string ComplianceFramework;  // the framework last shown under Compliance
     }
 
     /// <summary>Runs the read-only audit with the credentials AD Doctor is already connected with.</summary>

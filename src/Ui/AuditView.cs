@@ -100,7 +100,8 @@ namespace ADDoctor
                 new string[] { "Security settings", "Password and lockout policy, LDAP signing, channel binding, SMBv1, LAPS, Recycle Bin" },
                 new string[] { "Sites and trusts", "Sites without subnets or DCs, SID filtering, selective authentication" },
                 new string[] { "DNS", "DC locator records, insecure dynamic updates, open zone transfers, scavenging and aging, forwarders" },
-                new string[] { "DHCP", "Servers not answering, full scopes, failover state, missing gateway or DNS options, DHCP on DCs" }
+                new string[] { "DHCP", "Servers not answering, full scopes, failover state, missing gateway or DNS options, DHCP on DCs" },
+                new string[] { "Compliance", "The results mapped to ISO 27001, NIST 800-53 and CSF, SOC 2, PCI DSS, HIPAA, CERT-In, GDPR and DPDP controls" }
             };
             Grid grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(170) });
@@ -139,7 +140,7 @@ namespace ADDoctor
         /// <summary>The Health menu, in report order. Each section lists its own findings first, then the collected data.</summary>
         static readonly string[] Sections =
         {
-            "Overview", "Findings", "Domain controllers", "Replication", "Privileged access", "User accounts",
+            "Overview", "Findings", "Compliance", "Domain controllers", "Replication", "Privileged access", "User accounts",
             "Computer accounts", "Group Policy", "Security settings", "Sites and trusts", "DNS", "DHCP", "Not collected"
         };
 
@@ -175,6 +176,7 @@ namespace ADDoctor
             {
                 case "Overview": return Glyph.Dashboard;
                 case "Findings": return Glyph.Warning;
+                case "Compliance": return Glyph.Report;
                 case "Domain controllers": return Glyph.Server;
                 case "Replication": return Glyph.Refresh;
                 case "Privileged access": return Glyph.Key;
@@ -301,6 +303,7 @@ namespace ADDoctor
                     sp.Children.Add(list);
                     Render();
                     break;
+                case "Compliance": sp.Children.Add(new ComplianceView(r, open).Root); break;
                 case "Domain controllers": SectionFindings(sp, section); DomainControllers(sp); break;
                 case "Replication": SectionFindings(sp, section); Replication(sp); break;
                 case "Privileged access": SectionFindings(sp, section); Privileged(sp); break;
