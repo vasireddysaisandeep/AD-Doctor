@@ -142,6 +142,7 @@ Only explicitly granted entries are listed; an inherited entry is reported once,
 |---|---|
 | Overview | Severity tiles, findings by area, domain summary, and the critical and high findings to fix first |
 | Findings | Every finding, filtered by severity and area |
+| Compliance | The results mapped to ISO 27001, NIST SP 800-53, NIST CSF 2.0, SOC 2, PCI DSS v4, HIPAA, CERT-In, GDPR and DPDP controls (see below) |
 | Domain controllers | Findings, plus every DC with site, OS, reachability, services, LDAP signing, SMBv1, last backup and roles; FSMO role holders |
 | Replication | Findings, plus every replication link with last success, failure count and last result |
 | Privileged access | Findings, privileged group sizes, krbtgt and built-in Administrator status, and every member with nesting resolved |
@@ -173,6 +174,26 @@ Only explicitly granted entries are listed; an inherited entry is reported once,
 | DHCP | Authorized servers not answering, scopes over 80% and 95% used, failover not in Normal state, a single DHCP server or scopes without failover, scopes without a gateway or DNS servers, DNS servers that are not DCs, DHCP on a DC, inactive scopes |
 
 Nothing in the directory is changed. The health check runs in the background, so you can keep using AD Doctor while it runs.
+
+#### Compliance
+
+**Health > Compliance** shows the same results through the controls of a framework or regulation. Pick one at the top; each control shows **Pass**, **Fail** or **Not assessed**, the Health checks that give evidence for it, and the findings behind a failure. **Export CSV** writes the control-by-control result for an auditor or a GRC tool.
+
+| Framework | Edition mapped |
+|---|---|
+| ISO/IEC 27001 | 2022, Annex A (for example A.5.16, A.5.17, A.8.2, A.8.5, A.8.9, A.8.13) |
+| NIST SP 800-53 | Rev. 5 (for example AC-2, AC-6(5), AC-7, CM-6, CP-9, IA-5(1), SC-8, SC-22) |
+| NIST CSF | 2.0 subcategories (for example PR.AA-01, PR.AA-05, PR.DS-11, PR.PS-01, PR.IR-03) |
+| SOC 2 | 2017 Trust Services Criteria, revised points of focus 2022 (CC6.1 to CC6.7, CC7.1, A1.1, A1.2) |
+| PCI DSS | v4.0.1 (2.2.x, 6.3.3, 7.2.x, 8.2.6, 8.3.x, 8.6.3) |
+| HIPAA Security Rule | 45 CFR 164.308 and 164.312, as in force |
+| CERT-In | Elemental Cyber Defense Controls (September 2025) and the April 2022 Directions |
+| GDPR | Articles 5(1)(f), 25(2) and 32(1)(b) to (d) |
+| DPDP (India) | DPDP Act 2023 Section 8(5) and DPDP Rules 2025 Rule 6(1) |
+
+- **Framework thresholds:** where a framework sets a number, the collected password policy is compared with it: PCI DSS 8.3.6 (12 characters), 8.3.4 (lockout within 10 attempts), 8.3.7 (history of 4), 8.3.9 (90-day change where passwords are the only factor), 8.2.6 (90-day inactive accounts) and CERT-In RPP.1 and RPP.2 (lockout within 3 to 5 attempts). Only the default domain policy is compared.
+- **Not assessed** is shown, never hidden, when a check could not run in this run or when a control is outside what AD Doctor reads (logging, time source, MFA). A control that passed while some of its checks could not run is marked *partly assessed*.
+- **Not a certification.** GDPR and DPDP are principle-based and name no technical settings, so the checks are mapped to their security-safeguard obligations. For every framework this is evidence for the Active Directory, DNS and DHCP part of the listed controls, not an audit opinion; most controls also need policies, processes and evidence from other systems.
 
 ### DNS
 
@@ -282,10 +303,14 @@ src/
     AuditCollector.cs  read-only health check over LDAP, WMI and SYSVOL
     AuditModel.cs      data model and findings rules
     AuditService.cs    runs the health check with the current connection
+  Compliance/
+    ComplianceEngine.cs  pass / fail / not assessed per control, framework thresholds
+    Frameworks.cs        frameworks, control IDs and the checks mapped to each
   Ui/
     MainWindow.cs       shell: sidebar, results, object view, actions
     DashboardView.cs    home dashboard
     AuditView.cs       Health page
+    ComplianceView.cs   Health > Compliance section
     DnsView.cs          DNS page
     DhcpView.cs         DHCP page
     SectionPage.cs      page with a section menu, shared by DNS and DHCP
