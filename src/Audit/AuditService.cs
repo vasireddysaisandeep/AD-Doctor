@@ -19,11 +19,77 @@ namespace ADDoctor
         public DhcpData Dhcp;               // DHCP servers and scopes read during the run (null if skipped)
         public List<Compliance.FrameworkResult> Compliance;   // worked out the first time the Compliance section is opened
         public string ComplianceFramework;  // the framework last shown under Compliance
+        public List<RunStat> History = new List<RunStat>();   // earlier runs of this domain on this PC, oldest first, this run last
+
+        public int Count(string severity)
+        {
+            int n = 0;
+            foreach (DomainAudit.Finding f in Findings) if (f.Severity == severity) n++;
+            return n;
+        }
+    }
+
+    /// <summary>Finding counts of one Health run, kept on this PC to draw the trend.</summary>
+    public class RunStat
+    {
+        public DateTime Run;                // UTC
+        public int Critical, High, Medium, Low;
+        public int Total { get { return Critical + High + Medium + Low; } }
+        public int Score { get { return AuditService.Score(Critical, High, Medium, Low); } }
+
+        public override string ToString()
+        {
+            return Run.ToString("o", CultureInfo.InvariantCulture) + ";" + Critical + ";" + High + ";" + Medium + ";" + Low;
+        }
+
+        public static RunStat Parse(string s)
+        {
+            string[] p = (s ?? "").Split(';');
+            RunStat r = new RunStat();
+            int c, h, m, l;
+            if (p.Length != 5 || !DateTime.TryParse(p[0], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out r.Run) ||
+                !int.TryParse(p[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out c) || !int.TryParse(p[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out h) ||
+                !int.TryParse(p[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out m) || !int.TryParse(p[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out l))
+                return null;
+            r.Critical = c; r.High = h; r.Medium = m; r.Low = l;
+            return r;
+        }
     }
 
     /// <summary>Runs the read-only audit with the credentials AD Doctor is already connected with.</summary>
     public static class AuditService
     {
+        /// <summary>Runs kept for the trend on the Health overview.</summary>
+        public const int HistoryRuns = 10;
+
+        /// <summary>
+        /// Health score, 0-100: 100 with no findings, lower with each one. Weights: Critical 10, High 5, Medium 2, Low 0.5.
+        /// The curve flattens, so large domains still move when findings are fixed (one High gives 91, ten Medium 71),
+        /// and any Critical finding keeps the score under 75 (grade C or lower).
+        /// </summary>
+        public static int Score(int critical, int high, int medium, int low)
+        {
+            double penalty = critical * 10.0 + high * 5.0 + medium * 2.0 + low * 0.5;
+            int score = (int)Math.Round(100.0 * 50.0 / (50.0 + penalty));
+            return critical > 0 ? Math.Min(74, score) : score;
+        }
+
+        public static string Grade(int score)
+        {
+            return score >= 90 ? "A" : score >= 75 ? "B" : score >= 60 ? "C" : score >= 40 ? "D" : "F";
+        }
+
+        public static string Rating(int score)
+        {
+            return score >= 90 ? "Healthy" : score >= 75 ? "Good" : score >= 60 ? "Fair" : score >= 40 ? "Poor" : "At risk";
+        }
+
+        public static string ScoreColor(int score)
+        {
+            return score >= 90 ? DashboardService.Green : score >= 75 ? DashboardService.Teal : score >= 60 ? DashboardService.Amber
+                 : score >= 40 ? DashboardService.Orange : DashboardService.Red;
+        }
+
         public static AuditResult Run(AdConnection c, Action<string, int> progress)
         {
             DomainAudit.AuditOptions o = new DomainAudit.AuditOptions();
@@ -69,6 +135,22 @@ namespace ADDoctor
                 r.PreviousRun = d;
             }
             Settings.Set(key, r.Findings.Count.ToString(CultureInfo.InvariantCulture) + "|" + r.Finished.ToString("o", CultureInfo.InvariantCulture));
+
+            // counts by severity of the last runs, for the trend chart
+            string hkey = "audit.history." + (c.DomainDns ?? "").ToLowerInvariant();
+            foreach (string e in Settings.Get(hkey, "").Split('|'))
+            {
+                RunStat s = RunStat.Parse(e);
+                if (s != null) r.History.Add(s);
+            }
+            RunStat now = new RunStat();
+            now.Run = r.Finished.ToUniversalTime();
+            now.Critical = r.Count("Critical"); now.High = r.Count("High"); now.Medium = r.Count("Medium"); now.Low = r.Count("Low");
+            r.History.Add(now);
+            while (r.History.Count > HistoryRuns) r.History.RemoveAt(0);
+            List<string> keep = new List<string>();
+            foreach (RunStat s in r.History) keep.Add(s.ToString());
+            Settings.Set(hkey, string.Join("|", keep.ToArray()));
             return r;
         }
     }

@@ -178,6 +178,32 @@ namespace ADDoctor
             Filter = "", Folder = "", Link = "", Power = "", Home = "", Server = "",
             Report = "", Org = "", Clock = "", ChevronRight = "", Dashboard = "",
             Dns = "\uE774", Dhcp = "\uE839", Delete = "\uE74D";
+
+        /// <summary>
+        /// Icons that Segoe Fluent Icons / MDL2 do not have. They are drawn as vector paths by U.IconEl, in the
+        /// same size and colour as the font icons. Where only a TextBlock fits (U.Icon), the Fluent "Health" glyph stands in.
+        /// </summary>
+        public const string Stethoscope = "vector:stethoscope";
+
+        /// <summary>Path data on a 24 x 24 grid, drawn as a 1/16-of-the-size stroke like the Fluent outline icons.</summary>
+        internal static string VectorData(string glyph)
+        {
+            switch (glyph)
+            {
+                // a laptop with a stethoscope over it: screen (open where the ear tubes pass), base, ear tubes with a
+                // medical cross inside, and the tube down to the chest piece on the screen
+                case Stethoscope: return "M6.5,7 H4 A1,1 0 0 0 3,8 V16 A1,1 0 0 0 4,17 H20 A1,1 0 0 0 21,16 V8 A1,1 0 0 0 20,7 H17.5 M2,20 H22 " +
+                    "M9,2 H8 V6 A4,4 0 0 0 16,6 V2 H15 M12,4 V7 M10.5,5.5 H13.5 " +
+                    "M12,10 V12.5 A2.25,2.25 0 0 0 16.5,12.5 M20,12.5 A1.75,1.75 0 1 1 16.5,12.5 A1.75,1.75 0 1 1 20,12.5";
+                default: return null;
+            }
+        }
+
+        /// <summary>The font glyph used where a vector icon can't be shown.</summary>
+        internal static string FontFallback(string glyph)
+        {
+            return glyph == Stethoscope ? "\uE95E" : glyph;
+        }
     }
 
     /// <summary>Tiny key=value settings file in %LOCALAPPDATA%\ADDoctor.</summary>

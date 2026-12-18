@@ -74,7 +74,7 @@ namespace ADDoctor
             ic.Width = 56; ic.Height = 56; ic.CornerRadius = new CornerRadius(14);
             ic.HorizontalAlignment = HorizontalAlignment.Left;
             ic.SetResourceReference(Border.BackgroundProperty, "Selected");
-            TextBlock g = U.Icon(Glyph.Shield, 26, "Accent");
+            FrameworkElement g = U.IconEl(Glyph.Stethoscope, 28, "Accent");
             g.HorizontalAlignment = HorizontalAlignment.Center;
             ic.Child = g;
             sp.Children.Add(ic);
@@ -351,46 +351,280 @@ namespace ADDoctor
                     "See Not collected for the reasons.", Glyph.Warning, "WarnBg", "WarnFg");
                 b.Cursor = Cursors.Hand;
                 b.MouseLeftButtonUp += delegate { Show("Not collected"); };
-                sp.Children.Add(b);
+                sp.Children.Add(U.M(b, 0, 0, 12, 12));
             }
 
+            // ---------------- score, severity donut, trend
+            WrapPanel top = new WrapPanel();
+            top.Children.Add(Card("Health score", Glyph.Stethoscope, ScoreCard(), 330));
+            top.Children.Add(Card("Findings by severity", Glyph.Warning, SeverityDonut(), 400));
+            top.Children.Add(Card("Trend", Glyph.History, TrendChart(), 400));
+            sp.Children.Add(top);
+
+            // ---------------- one tile per area
             WrapPanel tiles = new WrapPanel();
-            foreach (string s in Sevs)
-            {
-                string sev = s;
-                tiles.Children.Add(SevTile(sev, Count(sev, null), false, delegate { sevFilter = sev; catFilter = null; Show("Findings"); }));
-            }
-            sp.Children.Add(tiles);
-
-            WrapPanel more = new WrapPanel();
-            more.Margin = new Thickness(0, 8, 0, 0);
-            List<DashItem> areas = new List<DashItem>();
             foreach (string s in Sections)
             {
                 if (CategoriesOf(s).Length == 0) continue;
-                int n = CountIn(s);
-                string w = WorstIn(s);
-                areas.Add(new DashItem(s, n, n == 0 ? DashboardService.Green : SevHex(w), s));
+                string sec = s;
+                int n = CountIn(sec);
+                string w = WorstIn(sec);
+                tiles.Children.Add(DashboardView.Tile(SectionGlyph(sec), N(n), sec,
+                    n == 0 ? "all checks passed" : "worst: " + w.ToLowerInvariant(), TileSev(n, w), delegate { Show(sec); }));
             }
-            StackPanel areaBox = new StackPanel();
-            areaBox.Children.Add(Charts.Bars(areas, delegate (DashItem i) { if (i != null) Show(i.ListKey); }));
-            areaBox.Children.Add(U.M(U.Wrap(U.Dim("Findings per area, coloured by the most severe one. Click an area to open it.", 12)), 0, 8, 0, 0));
-            more.Children.Add(Card("Findings by area", Glyph.List, areaBox, 460));
-            more.Children.Add(Card("Domain summary", Glyph.Info, Summary(), 460));
-            sp.Children.Add(more);
+            if (r.Data.Errors.Count > 0)
+                tiles.Children.Add(DashboardView.Tile(Glyph.Info, N(r.Data.Errors.Count), "Not collected", "checks that could not run",
+                    Severity.Warning, delegate { Show("Not collected"); }));
+            sp.Children.Add(tiles);
 
-            // the most urgent findings, so the overview answers "what do I fix first"
-            List<DomainAudit.Finding> top = new List<DomainAudit.Finding>();
+            // ---------------- areas, DCs, compliance
+            WrapPanel mid = new WrapPanel();
+            mid.Margin = new Thickness(0, 6, 0, 0);
+            mid.Children.Add(Card("Findings by area", Glyph.List, AreaBars(), 520));
+            mid.Children.Add(Card("Domain controllers", Glyph.Server, DcStatus(), 400));
+            mid.Children.Add(Card("Compliance", Glyph.Report, ComplianceSummary(), 520));
+            mid.Children.Add(Card("Domain summary", Glyph.Info, Summary(), 400));
+            sp.Children.Add(mid);
+
+            // ---------------- the most urgent findings, so the overview answers "what do I fix first"
+            List<DomainAudit.Finding> first = new List<DomainAudit.Finding>();
             foreach (DomainAudit.Finding f in r.Findings)
-                if ((f.Severity == "Critical" || f.Severity == "High") && top.Count < 5) top.Add(f);
-            sp.Children.Add(U.M(U.Text(top.Count > 0 ? "Fix first" : "No critical or high findings", 16, FontWeights.SemiBold, "Text"), 0, 14, 0, 10));
-            foreach (DomainAudit.Finding f in top) sp.Children.Add(FindingCard(f, open));
-            if (top.Count > 0 && r.Findings.Count > top.Count)
+                if ((f.Severity == "Critical" || f.Severity == "High") && first.Count < 5) first.Add(f);
+            sp.Children.Add(U.M(U.Text(first.Count > 0 ? "Fix first" : "No critical or high findings", 16, FontWeights.SemiBold, "Text"), 0, 8, 0, 10));
+            foreach (DomainAudit.Finding f in first) sp.Children.Add(FindingCard(f, open));
+            if (first.Count > 0 && r.Findings.Count > first.Count)
             {
                 Button all = U.Btn("Show all " + N(r.Findings.Count) + " findings", Glyph.ChevronRight, delegate { sevFilter = null; catFilter = null; Show("Findings"); }, "Btn");
                 all.HorizontalAlignment = HorizontalAlignment.Left;
                 sp.Children.Add(all);
             }
+        }
+
+        static Severity? TileSev(int count, string worst)
+        {
+            if (count == 0) return Severity.OK;
+            switch (worst) { case "Critical": return Severity.Critical; case "High": case "Medium": return Severity.Warning; default: return Severity.Info; }
+        }
+
+        // ============================================================ overview charts
+
+        FrameworkElement ScoreCard()
+        {
+            int score = AuditService.Score(Count("Critical", null), Count("High", null), Count("Medium", null), Count("Low", null));
+            string color = AuditService.ScoreColor(score);
+            StackPanel sp = new StackPanel();
+            FrameworkElement gauge = Charts.Gauge(score, 100, color, 150, "out of 100");
+            gauge.HorizontalAlignment = HorizontalAlignment.Center;
+            sp.Children.Add(gauge);
+
+            Border grade = new Border();
+            grade.CornerRadius = new CornerRadius(11);
+            grade.Padding = new Thickness(12, 3, 12, 3);
+            grade.Background = Tint(color);
+            grade.HorizontalAlignment = HorizontalAlignment.Center;
+            grade.Margin = new Thickness(0, 6, 0, 0);
+            TextBlock gt = U.Text("Grade " + AuditService.Grade(score) + "   ·   " + AuditService.Rating(score), 12.5, FontWeights.SemiBold, null);
+            gt.Foreground = Theme.Solid(color);
+            grade.Child = gt;
+            sp.Children.Add(grade);
+
+            RunStat prev = r.History.Count >= 2 ? r.History[r.History.Count - 2] : null;
+            if (prev != null)
+            {
+                int d = score - prev.Score;
+                string when = prev.Run.ToLocalTime().ToString("dd MMM", CultureInfo.CurrentCulture);
+                Border ch = d > 0 ? U.Chip("up " + d + " since " + when, Glyph.Check, "OkBg", "OkFg")
+                          : d < 0 ? U.Chip("down " + (-d) + " since " + when, Glyph.Warning, "WarnBg", "WarnFg")
+                          : U.Chip("same as on " + when, Glyph.Info, "Surface2", "TextDim");
+                ch.HorizontalAlignment = HorizontalAlignment.Center;
+                ch.Margin = new Thickness(0, 8, 0, 0);
+                sp.Children.Add(ch);
+            }
+            TextBlock how = U.Wrap(U.Dim("100 means no findings. Each finding lowers the score, Critical the most and Low the least, and any Critical finding keeps it under 75. Checks that could not run do not count.", 11.5));
+            how.TextAlignment = TextAlignment.Center;
+            how.Margin = new Thickness(0, 10, 0, 0);
+            sp.Children.Add(how);
+            return sp;
+        }
+
+        FrameworkElement SeverityDonut()
+        {
+            List<DashItem> items = new List<DashItem>();
+            foreach (string s in Sevs) items.Add(new DashItem(s, Count(s, null), SevHex(s), s));
+            if (r.Findings.Count == 0)
+                return U.Banner("No findings. Every check that could run passed.", Glyph.Check, "OkBg", "OkFg");
+            return Charts.DonutWithLegend(items, "findings", delegate (DashItem i)
+            {
+                if (i == null || i.Count == 0) return;
+                sevFilter = i.ListKey; catFilter = null; Show("Findings");
+            });
+        }
+
+        FrameworkElement TrendChart()
+        {
+            StackPanel sp = new StackPanel();
+            if (r.History.Count < 2)
+            {
+                sp.Children.Add(U.Wrap(U.Dim("This is the first run of the health check for " + r.Domain + " on this PC. " +
+                    "Run it again after fixing findings and the score and finding counts of each run appear here, up to the last " + AuditService.HistoryRuns + ".", 12.5)));
+                if (r.PreviousTotal.HasValue)
+                    sp.Children.Add(U.M(U.Dim("Earlier run: " + N(r.PreviousTotal.Value) + " findings.", 12.5), 0, 8, 0, 0));
+                return sp;
+            }
+            List<Charts.Column> cols = new List<Charts.Column>();
+            for (int i = 0; i < r.History.Count; i++)
+            {
+                RunStat h = r.History[i];
+                Charts.Column c = new Charts.Column();
+                DateTime local = h.Run.ToLocalTime();
+                c.Label = local.ToString("dd MMM", CultureInfo.CurrentCulture);
+                c.Top = h.Score.ToString(CultureInfo.CurrentCulture);
+                c.Highlight = i == r.History.Count - 1;
+                c.Parts.Add(new DashItem("Critical", h.Critical, SevHex("Critical"), null));
+                c.Parts.Add(new DashItem("High", h.High, SevHex("High"), null));
+                c.Parts.Add(new DashItem("Medium", h.Medium, SevHex("Medium"), null));
+                c.Parts.Add(new DashItem("Low", h.Low, SevHex("Low"), null));
+                c.Tip = local.ToString("dd MMM yyyy HH:mm", CultureInfo.CurrentCulture) + (c.Highlight ? " (this run)" : "") +
+                    "\nScore " + h.Score + ", " + h.Total + " findings: " + h.Critical + " critical, " + h.High + " high, " + h.Medium + " medium, " + h.Low + " low";
+                cols.Add(c);
+            }
+            sp.Children.Add(Charts.Columns(cols, 170));
+            sp.Children.Add(U.M(Charts.Key(new DashItem("Critical", 0, SevHex("Critical"), null), new DashItem("High", 0, SevHex("High"), null),
+                new DashItem("Medium", 0, SevHex("Medium"), null), new DashItem("Low", 0, SevHex("Low"), null)), 0, 10, 0, 0));
+            sp.Children.Add(U.Wrap(U.Dim("Findings per run, with the score above each column. Kept on this PC only.", 11.5)));
+            return sp;
+        }
+
+        FrameworkElement AreaBars()
+        {
+            List<Charts.StackRow> rows = new List<Charts.StackRow>();
+            foreach (string s in Sections)
+            {
+                string[] cats = CategoriesOf(s);
+                if (cats.Length == 0) continue;
+                Charts.StackRow row = new Charts.StackRow();
+                row.Label = s; row.Key = s; row.Note = "passed";
+                foreach (string sev in Sevs)
+                {
+                    int n = 0;
+                    foreach (DomainAudit.Finding f in r.Findings) if (f.Severity == sev && Array.IndexOf(cats, f.Category) >= 0) n++;
+                    row.Parts.Add(new DashItem(sev, n, SevHex(sev), null));
+                }
+                rows.Add(row);
+            }
+            StackPanel sp = new StackPanel();
+            sp.Children.Add(Charts.StackedBars(rows, delegate (Charts.StackRow row) { Show(row.Key); }));
+            sp.Children.Add(U.M(Charts.Key(new DashItem("Critical", 0, SevHex("Critical"), null), new DashItem("High", 0, SevHex("High"), null),
+                new DashItem("Medium", 0, SevHex("Medium"), null), new DashItem("Low", 0, SevHex("Low"), null)), 8, 10, 0, 0));
+            return sp;
+        }
+
+        /// <summary>One line per DC: a status dot, its site and roles, and what is wrong with it, if anything.</summary>
+        FrameworkElement DcStatus()
+        {
+            StackPanel sp = new StackPanel();
+            int up = 0, warn = 0;
+            List<UIElement> lines = new List<UIElement>();
+            foreach (DomainAudit.DcInfo d in r.Data.DCs)
+            {
+                List<string> issues = new List<string>();
+                if (d.Reachable && d.RemoteCollected)
+                    foreach (KeyValuePair<string, string> kv in d.Services)
+                    {
+                        if (kv.Key == "Spooler") { if (kv.Value == "Running") issues.Add("Spooler running"); continue; }
+                        if (kv.Value != "Running" && kv.Value != "NotInstalled") issues.Add(kv.Key + " " + kv.Value.ToLowerInvariant());
+                    }
+                if (d.SMB1 == true) issues.Add("SMBv1 on");
+                if (d.BackupCollected && (!d.LastBackup.HasValue || (DateTime.UtcNow - d.LastBackup.Value).TotalDays > 7))
+                    issues.Add(d.LastBackup.HasValue ? "backup " + (int)(DateTime.UtcNow - d.LastBackup.Value).TotalDays + " days old" : "never backed up");
+                if (d.Reachable) up++;
+                if (d.Reachable && issues.Count > 0) warn++;
+                string color = !d.Reachable ? DashboardService.Red : issues.Count > 0 ? DashboardService.Amber : DashboardService.Green;
+
+                Grid row = new Grid();
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                Border dot = new Border();
+                dot.Width = 9; dot.Height = 9; dot.CornerRadius = new CornerRadius(5);
+                dot.HorizontalAlignment = HorizontalAlignment.Left;
+                dot.VerticalAlignment = VerticalAlignment.Top;
+                dot.Margin = new Thickness(0, 5, 0, 0);
+                dot.Background = Theme.Solid(color);
+                StackPanel txt = new StackPanel();
+                DockPanel line = new DockPanel();
+                StackPanel roles = new StackPanel();
+                roles.Orientation = Orientation.Horizontal;
+                DockPanel.SetDock(roles, Dock.Right);
+                if (d.Roles.Count > 0) roles.Children.Add(U.M(U.Chip(d.Roles.Count == 5 ? "All FSMO" : d.Roles.Count + " FSMO", null, "InfoBg", "InfoFg"), 6, 0, 0, 0));
+                if (d.IsGC) roles.Children.Add(U.M(U.Chip("GC", null, "Surface2", "TextDim"), 6, 0, 0, 0));
+                if (d.ReadOnly) roles.Children.Add(U.M(U.Chip("RODC", null, "Surface2", "TextDim"), 6, 0, 0, 0));
+                line.Children.Add(roles);
+                string name = string.IsNullOrEmpty(d.Name) ? (d.HostName ?? "?") : d.Name;
+                TextBlock nm = U.Trim(U.Text(name, 13, FontWeights.SemiBold, "Text"));
+                nm.ToolTip = (d.HostName ?? name) + (string.IsNullOrEmpty(d.OS) ? "" : "\n" + d.OS);
+                line.Children.Add(nm);
+                txt.Children.Add(line);
+                string sub = (d.Site ?? "") + (!d.Reachable ? "   ·   unreachable" : issues.Count > 0 ? "   ·   " + string.Join(", ", issues.ToArray()) : "   ·   healthy");
+                TextBlock st = U.Trim(U.Text(sub, 11.5, FontWeights.Normal, !d.Reachable ? "CritFg" : issues.Count > 0 ? "WarnFg" : "TextDim"));
+                st.ToolTip = sub;
+                txt.Children.Add(st);
+                Grid.SetColumn(txt, 1);
+                row.Children.Add(dot); row.Children.Add(txt);
+                lines.Add(Charts.Clickable(row, delegate { Show("Domain controllers"); }, true));
+            }
+            if (r.Data.DCs.Count == 0) return U.Dim("Domain controllers were not collected.", 12.5);
+
+            int total = r.Data.DCs.Count;
+            List<DashItem> mix = new List<DashItem>();
+            mix.Add(new DashItem("Healthy", up - warn, DashboardService.Green, null));
+            mix.Add(new DashItem("Need attention", warn, DashboardService.Amber, null));
+            mix.Add(new DashItem("Unreachable", total - up, DashboardService.Red, null));
+            Grid head = new Grid();
+            head.Margin = new Thickness(0, 0, 0, 8);
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            FrameworkElement donut = Charts.Donut(mix, 92, "DCs", delegate { Show("Domain controllers"); });
+            donut.Margin = new Thickness(0, 0, 16, 0);
+            head.Children.Add(donut);
+            FrameworkElement legend = Charts.Legend(mix, delegate { Show("Domain controllers"); });
+            legend.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(legend, 1);
+            head.Children.Add(legend);
+            sp.Children.Add(head);
+
+            StackPanel list = new StackPanel();
+            foreach (UIElement e in lines) list.Children.Add(e);
+            ScrollViewer sv = new ScrollViewer();
+            sv.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            sv.MaxHeight = 260;
+            sv.Content = list;
+            sp.Children.Add(sv);
+            return sp;
+        }
+
+        /// <summary>Pass / fail / not assessed per framework, as stacked bars that open the framework.</summary>
+        FrameworkElement ComplianceSummary()
+        {
+            try { if (r.Compliance == null) r.Compliance = Compliance.ComplianceEngine.Evaluate(r); }
+            catch (Exception ex) { return U.Banner("The compliance mapping could not be worked out: " + ex.Message, Glyph.Warning, "WarnBg", "WarnFg"); }
+
+            List<Charts.StackRow> rows = new List<Charts.StackRow>();
+            foreach (Compliance.FrameworkResult f in r.Compliance)
+            {
+                Charts.StackRow row = new Charts.StackRow();
+                row.Label = f.Framework.Name;
+                row.Key = f.Framework.Key;
+                row.Parts.Add(new DashItem("Controls fail", f.Count(Compliance.ControlStatus.Fail), DashboardService.Red, null));
+                row.Parts.Add(new DashItem("Controls pass", f.Count(Compliance.ControlStatus.Pass), DashboardService.Green, null));
+                row.Parts.Add(new DashItem("Controls not assessed", f.Count(Compliance.ControlStatus.NotAssessed), DashboardService.Gray, null));
+                rows.Add(row);
+            }
+            StackPanel sp = new StackPanel();
+            sp.Children.Add(Charts.StackedBars(rows, delegate (Charts.StackRow row) { r.ComplianceFramework = row.Key; Show("Compliance"); }));
+            sp.Children.Add(U.M(Charts.Key(new DashItem("Fail", 0, DashboardService.Red, null), new DashItem("Pass", 0, DashboardService.Green, null),
+                new DashItem("Not assessed", 0, DashboardService.Gray, null)), 8, 10, 0, 0));
+            sp.Children.Add(U.M(U.Wrap(U.Dim("Controls per framework, from what AD Doctor can see in AD, DNS and DHCP. Evidence, not a certification.", 11.5)), 8, 0, 0, 0));
+            return sp;
         }
 
         void SectionFindings(StackPanel sp, string section)
@@ -1104,7 +1338,7 @@ namespace ADDoctor
             sp.Width = 620;
             sp.HorizontalAlignment = HorizontalAlignment.Center;
             sp.VerticalAlignment = VerticalAlignment.Center;
-            TextBlock ic = U.Icon(Glyph.Shield, 44, "Accent");
+            FrameworkElement ic = U.IconEl(Glyph.Stethoscope, 48, "Accent");
             ic.HorizontalAlignment = HorizontalAlignment.Center;
             sp.Children.Add(ic);
             TextBlock t = U.Text("Checking the health of " + domain + "...", 18, FontWeights.SemiBold, "Text");

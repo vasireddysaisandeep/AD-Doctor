@@ -162,12 +162,20 @@ namespace ADDoctor
             return t;
         }
 
-        static TextBlock FixedIcon(string glyph, double size, string brush)
+        static FrameworkElement FixedIcon(string glyph, double size, string brush)
         {
-            TextBlock i = U.Icon(glyph, size, brush);
-            i.Width = 20;
-            i.TextAlignment = TextAlignment.Center;
-            return i;
+            FrameworkElement e = U.IconEl(glyph, size, brush);
+            TextBlock i = e as TextBlock;
+            if (i != null)
+            {
+                i.Width = 20;
+                i.TextAlignment = TextAlignment.Center;
+                return i;
+            }
+            Grid box = new Grid();   // vector icon: same 20 px slot as the font icons
+            box.Width = 20;
+            box.Children.Add(e);
+            return box;
         }
 
         RadioButton Nav(string text, string glyph, Action onCheck)
@@ -399,7 +407,7 @@ namespace ADDoctor
             sideTexts.Add(credit);
             footer.Children.Add(credit);
 
-            collapseIcon = FixedIcon("", 12, null);
+            collapseIcon = (TextBlock)FixedIcon("", 12, null);
             collapseText = SideText("Collapse sidebar", 12.5, FontWeights.Normal, null);
             Button collapse = U.Btn(null, null, delegate { SetSidebarCollapsed(!sideCollapsed); }, "NavBtn");
             collapse.Content = U.Row(collapseIcon, U.M(collapseText, 12, 0, 0, 0));
@@ -465,7 +473,7 @@ namespace ADDoctor
             // ---- main navigation
             StackPanel nav = new StackPanel();
             navDashboard = Nav("Dashboard", Glyph.Dashboard, delegate { ShowDashboard(false); });
-            navAudit = Nav("Health", Glyph.Report, ShowAudit);
+            navAudit = Nav("Health", Glyph.Stethoscope, ShowAudit);
             navUsers = Nav("Users", Glyph.User, delegate { Browse("Users"); });
             navComputers = Nav("Computers", Glyph.Computer, delegate { Browse("Computers"); });
             navGroups = Nav("Groups", Glyph.Group, delegate { Browse("Groups"); });

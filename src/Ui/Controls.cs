@@ -60,12 +60,42 @@ namespace ADDoctor
         public static TextBlock Icon(string glyph, double size, string brushKey)
         {
             TextBlock t = new TextBlock();
-            t.Text = glyph;
+            t.Text = Glyph.FontFallback(glyph);
             t.FontFamily = new FontFamily(Theme.IconFont);
             t.FontSize = size;
             t.VerticalAlignment = VerticalAlignment.Center;
             if (brushKey != null) t.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
             return t;
+        }
+
+        /// <summary>
+        /// Icon as an element: the font glyph, or for icons the font lacks (Glyph.Stethoscope) a vector path of the same size.
+        /// With no brushKey the path takes the inherited text colour, so it follows hover and selection like a font icon.
+        /// </summary>
+        public static FrameworkElement IconEl(string glyph, double size, string brushKey)
+        {
+            string data = Glyph.VectorData(glyph);
+            if (data == null) return Icon(glyph, size, brushKey);
+            Geometry g = Geometry.Parse(data).Clone();
+            g.Transform = new ScaleTransform(size / 24.0, size / 24.0);
+            System.Windows.Shapes.Path p = new System.Windows.Shapes.Path();
+            p.Data = g;
+            p.Width = size; p.Height = size;
+            p.StrokeThickness = Math.Max(1.0, size / 16.0);
+            p.StrokeStartLineCap = PenLineCap.Round;
+            p.StrokeEndLineCap = PenLineCap.Round;
+            p.StrokeLineJoin = PenLineJoin.Round;
+            p.VerticalAlignment = VerticalAlignment.Center;
+            p.HorizontalAlignment = HorizontalAlignment.Center;
+            if (brushKey != null) p.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, brushKey);
+            else
+            {
+                System.Windows.Data.Binding b = new System.Windows.Data.Binding();
+                b.Path = new PropertyPath(System.Windows.Documents.TextElement.ForegroundProperty);
+                b.RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.Self);
+                p.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, b);
+            }
+            return p;
         }
 
         public static TextBlock Text(string s, double size, FontWeight weight, string brushKey)
@@ -113,7 +143,7 @@ namespace ADDoctor
             if (headerRight != null) { DockPanel.SetDock(headerRight, Dock.Right); head.Children.Add(headerRight); }
             StackPanel left = new StackPanel();
             left.Orientation = Orientation.Horizontal;
-            if (glyph != null) left.Children.Add(M(Icon(glyph, 14, "TextDim"), 0, 0, 8, 0));
+            if (glyph != null) left.Children.Add(M(IconEl(glyph, 14, "TextDim"), 0, 0, 8, 0));
             left.Children.Add(Text(title, 14, FontWeights.SemiBold, "Text"));
             head.Children.Add(left);
             dp.Children.Add(head);
