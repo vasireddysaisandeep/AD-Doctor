@@ -570,9 +570,19 @@ namespace ADDoctor.DomainAudit
             {
                 string sysvolHost = HasCreds ? server : domainDns;
                 string policies = @"\\" + sysvolHost + @"\SYSVOL\" + domainDns + @"\Policies";
-                G.SysvolOk = Try("SYSVOL share on " + sysvolHost, () => shareExists(sysvolHost), false) && Directory.Exists(policies);
-                foreach (var dc in R.DCs) if (!Try("SYSVOL share on " + dc.Name, () => shareExists(dc.HostName), false)) G.SysvolOk = false;
-                if (Directory.Exists(policies))
+                // null = the share could not be tested (access denied, error 1219...): Not collected, not a failure
+                Action<string, string> test = (label, host) =>
+                {
+                    bool? ok = Try<bool?>("SYSVOL share on " + label, () => shareExists(host), null);
+                    if (ok == null) G.SysvolNotTested++;
+                    else if (ok == false && !G.SysvolMissing.Contains(label)) G.SysvolMissing.Add(label);
+                };
+                test(sysvolHost, sysvolHost);
+                foreach (var dc in R.DCs) test(dc.Name, dc.HostName);
+                bool policiesFound = Try<bool?>("SYSVOL Policies folder", () => Directory.Exists(policies), null) == true;
+                if (!policiesFound && !G.SysvolMissing.Contains(sysvolHost) && G.SysvolNotTested == 0) G.SysvolMissing.Add(sysvolHost + @" (\Policies folder)");
+                G.SysvolOk = G.SysvolMissing.Count == 0 && G.SysvolNotTested == 0;
+                if (policiesFound)
                 {
                     Step("  Scanning SYSVOL for GPP passwords", 76);
                     foreach (var f in SafeFiles(policies, "*.xml"))

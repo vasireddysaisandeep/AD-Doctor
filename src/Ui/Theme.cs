@@ -207,8 +207,13 @@ namespace ADDoctor
     }
 
     /// <summary>Tiny key=value settings file in %LOCALAPPDATA%\ADDoctor.</summary>
+    /// <summary>
+    /// Small key=value store in %LOCALAPPDATA%\ADDoctor\settings.ini. Thread-safe: the Health check saves its history
+    /// from a background thread while the UI thread may save the theme or the server at the same time.
+    /// </summary>
     public static class Settings
     {
+        static readonly object Sync = new object();
         static readonly Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         static bool loaded;
 
@@ -235,23 +240,39 @@ namespace ADDoctor
 
         public static string Get(string key, string def)
         {
-            Load();
-            string v;
-            return values.TryGetValue(key, out v) ? v : def;
+            lock (Sync)
+            {
+                Load();
+                string v;
+                return values.TryGetValue(key, out v) ? v : def;
+            }
         }
 
         public static void Set(string key, string value)
         {
-            Load();
-            values[key] = value ?? "";
-            try
+            // one line per setting: a line break in a value would corrupt the file
+            string clean = (value ?? "").Replace("\r", " ").Replace("\n", " ");
+            lock (Sync)
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-                List<string> lines = new List<string>();
-                foreach (KeyValuePair<string, string> kv in values) lines.Add(kv.Key + "=" + kv.Value);
-                File.WriteAllLines(FilePath, lines.ToArray());
+                Load();
+                values[key] = clean;
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
+                    List<string> lines = new List<string>();
+                    foreach (KeyValuePair<string, string> kv in values) lines.Add(kv.Key + "=" + kv.Value);
+                    // write a temporary file and swap it in, so a crash never leaves a half-written settings file
+                    string tmp = FilePath + ".tmp";
+                    File.WriteAllLines(tmp, lines.ToArray());
+                    if (!File.Exists(FilePath)) File.Move(tmp, FilePath);
+                    else
+                    {
+                        try { File.Replace(tmp, FilePath, null); }
+                        catch (IOException) { File.Copy(tmp, FilePath, true); File.Delete(tmp); }   // e.g. a redirected profile folder
+                    }
+                }
+                catch { }
             }
-            catch { }
         }
     }
 }

@@ -279,8 +279,10 @@ namespace ADDoctor.Compliance
                 case "CMP-UNCONSTRAINED":
                 case "CMP-STALE":
                     return failed("Computer accounts") ? "Computer accounts could not be read." + seeNotCollected : null;
-                case "GPO-CPASSWORD":
                 case "GPO-SYSVOL":
+                    if (d.GPO == null) return "Group Policy could not be read." + seeNotCollected;
+                    return d.GPO.SysvolMissing.Count == 0 && d.GPO.SysvolNotTested > 0 ? "SYSVOL could not be checked on every DC." + seeNotCollected : null;
+                case "GPO-CPASSWORD":
                 case "GPO-FRS":
                 case "GPO-UNLINKED":
                 case "GPO-EMPTY":
