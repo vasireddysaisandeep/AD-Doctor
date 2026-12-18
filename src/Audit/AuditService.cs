@@ -15,6 +15,8 @@ namespace ADDoctor
         public int? PreviousTotal;          // finding count of the last run on this PC, if any
         public DateTime? PreviousRun;
         public string Section;              // the Health menu section last shown
+        public DnsData Dns;                 // DNS servers and zones read during the run (null if skipped)
+        public DhcpData Dhcp;               // DHCP servers and scopes read during the run (null if skipped)
     }
 
     /// <summary>Runs the read-only audit with the credentials AD Doctor is already connected with.</summary>
@@ -36,9 +38,21 @@ namespace ADDoctor
             r.Domain = c.DomainDns;
             r.Options = o;
             r.Started = DateTime.Now;
-            r.Data = new DomainAudit.Collector(o, progress).Run();
+            // the directory checks report 0-98%; squeeze them into 0-84% to leave room for DNS and DHCP
+            Action<string, int> dirProgress = progress == null ? null : new Action<string, int>(delegate (string m, int pc) { progress(m, pc < 0 ? pc : pc * 84 / 98); });
+            r.Data = new DomainAudit.Collector(o, dirProgress).Run();
+            r.Dns = DnsService.Collect(c, progress, 85, 92);
+            r.Dhcp = DhcpService.Collect(c, progress, 92, 97);
+            r.Data.Errors.AddRange(r.Dns.Errors);
+            r.Data.Errors.AddRange(r.Dhcp.Errors);
             if (progress != null) progress("Scoring findings", 98);
-            r.Findings = DomainAudit.Analyzer.Analyze(r.Data, o);
+            List<DomainAudit.Finding> all = DomainAudit.Analyzer.Analyze(r.Data, o);
+            all.AddRange(r.Dns.Findings);
+            all.AddRange(r.Dhcp.Findings);
+            string[] order = { "Critical", "High", "Medium", "Low" };
+            r.Findings = new List<DomainAudit.Finding>();
+            foreach (string sev in order)
+                foreach (DomainAudit.Finding f in all) if (f.Severity == sev) r.Findings.Add(f);
             r.Finished = DateTime.Now;
 
             // compare with the previous run of this domain on this PC (counts only; nothing else is stored)

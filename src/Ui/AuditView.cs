@@ -98,7 +98,9 @@ namespace ADDoctor
                 new string[] { "Computer accounts", "Stale, unsupported OS, unconstrained delegation, machine account quota" },
                 new string[] { "Group Policy", "Unlinked and empty GPOs, GPP passwords in SYSVOL, SYSVOL state, FRS vs DFSR" },
                 new string[] { "Security settings", "Password and lockout policy, LDAP signing, channel binding, SMBv1, LAPS, Recycle Bin" },
-                new string[] { "Sites and trusts", "Sites without subnets or DCs, SID filtering, selective authentication" }
+                new string[] { "Sites and trusts", "Sites without subnets or DCs, SID filtering, selective authentication" },
+                new string[] { "DNS", "DC locator records, insecure dynamic updates, open zone transfers, scavenging and aging, forwarders" },
+                new string[] { "DHCP", "Servers not answering, full scopes, failover state, missing gateway or DNS options, DHCP on DCs" }
             };
             Grid grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(170) });
@@ -123,7 +125,7 @@ namespace ADDoctor
             go.Padding = new Thickness(18, 9, 18, 9);
             sp.Children.Add(go);
             sp.Children.Add(U.M(U.Wrap(U.Dim("Nothing in the directory is changed. It usually takes one to five minutes, longer in large domains. " +
-                "Service, LDAP signing, SMBv1 and backup checks need administrator rights on the domain controllers; " +
+                "Service, LDAP signing, SMBv1 and backup checks need administrator rights on the domain controllers, DNS needs DnsAdmins and DHCP needs DHCP Users; " +
                 "anything that cannot be read is listed as not collected, never as a pass or a failure.", 12.5)), 0, 12, 0, 0));
 
             ScrollViewer sv = new ScrollViewer();
@@ -138,7 +140,7 @@ namespace ADDoctor
         static readonly string[] Sections =
         {
             "Overview", "Findings", "Domain controllers", "Replication", "Privileged access", "User accounts",
-            "Computer accounts", "Group Policy", "Security settings", "Sites and trusts", "Not collected"
+            "Computer accounts", "Group Policy", "Security settings", "Sites and trusts", "DNS", "DHCP", "Not collected"
         };
 
         /// <summary>Finding categories shown under each section.</summary>
@@ -153,7 +155,9 @@ namespace ADDoctor
                 case "Computer accounts": return new string[] { "Computer Accounts" };
                 case "Group Policy": return new string[] { "Group Policy" };
                 case "Security settings": return new string[] { "Security Settings" };
-                case "Sites and trusts": return new string[] { "DNS & Sites", "Trusts" };
+                case "Sites and trusts": return new string[] { "Sites", "Trusts" };
+                case "DNS": return new string[] { NetChecks.DnsCategory };
+                case "DHCP": return new string[] { NetChecks.DhcpCategory };
                 default: return new string[0];
             }
         }
@@ -178,7 +182,9 @@ namespace ADDoctor
                 case "Computer accounts": return Glyph.Computer;
                 case "Group Policy": return Glyph.Gpo;
                 case "Security settings": return Glyph.Shield;
-                case "Sites and trusts": return Glyph.Globe;
+                case "Sites and trusts": return Glyph.Org;
+                case "DNS": return Glyph.Dns;
+                case "DHCP": return Glyph.Dhcp;
                 default: return Glyph.Info;
             }
         }
@@ -303,6 +309,8 @@ namespace ADDoctor
                 case "Group Policy": SectionFindings(sp, section); GroupPolicy(sp); break;
                 case "Security settings": SectionFindings(sp, section); SecuritySettings(sp); break;
                 case "Sites and trusts": SectionFindings(sp, section); SitesAndTrusts(sp); break;
+                case "DNS": SectionFindings(sp, section); DnsSummary(sp); break;
+                case "DHCP": SectionFindings(sp, section); DhcpSummary(sp); break;
                 default: NotCollected(sp); break;
             }
             bodyScroll.Content = sp;
@@ -373,7 +381,7 @@ namespace ADDoctor
             foreach (DomainAudit.Finding f in r.Findings)
                 if ((f.Severity == "Critical" || f.Severity == "High") && top.Count < 5) top.Add(f);
             sp.Children.Add(U.M(U.Text(top.Count > 0 ? "Fix first" : "No critical or high findings", 16, FontWeights.SemiBold, "Text"), 0, 14, 0, 10));
-            foreach (DomainAudit.Finding f in top) sp.Children.Add(FindingCard(f));
+            foreach (DomainAudit.Finding f in top) sp.Children.Add(FindingCard(f, open));
             if (top.Count > 0 && r.Findings.Count > top.Count)
             {
                 Button all = U.Btn("Show all " + N(r.Findings.Count) + " findings", Glyph.ChevronRight, delegate { sevFilter = null; catFilter = null; Show("Findings"); }, "Btn");
@@ -389,7 +397,7 @@ namespace ADDoctor
             foreach (DomainAudit.Finding f in r.Findings)
             {
                 if (Array.IndexOf(cats, f.Category) < 0) continue;
-                sp.Children.Add(FindingCard(f));
+                sp.Children.Add(FindingCard(f, open));
                 n++;
             }
             if (n == 0) sp.Children.Add(U.Banner("No findings in this area. Every check here that could run passed.", Glyph.Check, "OkBg", "OkFg"));
@@ -593,6 +601,38 @@ namespace ADDoctor
                 "Trusted domain|*", "Direction|110", "Type|110", "Same forest|100", "Forest trust|100", "SID filtering|110", "Selective auth|110")));
         }
 
+        void DnsSummary(StackPanel sp)
+        {
+            DnsData d = r.Dns;
+            if (d == null) { sp.Children.Add(U.Dim("DNS was not checked in this run.", 12.5)); return; }
+            int up = 0, scav = 0, cf = 0, zones = 0;
+            foreach (DnsServerInfo s in d.Servers) { if (s.Reachable) up++; if (s.ScavengingHours > 0) scav++; }
+            foreach (DnsZoneInfo z in d.Zones) { if (z.IsSystem) continue; if (z.ZoneType == 4) cf++; else zones++; }
+            sp.Children.Add(Block("DNS summary", Glyph.Dns, Kv(
+                Pair("DNS servers read", up + " of " + d.Servers.Count),
+                Pair("Zones", d.ZoneServer == null ? "Not collected" : zones + " (read from " + d.ZoneServer + ")"),
+                Pair("Conditional forwarders", d.ZoneServer == null ? "Not collected" : cf.ToString(CultureInfo.CurrentCulture)),
+                Pair("Servers that scavenge", scav.ToString(CultureInfo.CurrentCulture)))));
+            Button b = U.Btn("Open DNS", Glyph.ChevronRight, delegate { open("page", "DNS"); }, "Btn");
+            b.HorizontalAlignment = HorizontalAlignment.Left;
+            sp.Children.Add(b);
+        }
+
+        void DhcpSummary(StackPanel sp)
+        {
+            DhcpData d = r.Dhcp;
+            if (d == null) { sp.Children.Add(U.Dim("DHCP was not checked in this run.", 12.5)); return; }
+            int up = 0, scopes = 0, fo = 0;
+            foreach (DhcpServerInfo s in d.Servers) { if (s.Reachable) up++; scopes += s.Scopes.Count; fo += s.Failover.Count; }
+            sp.Children.Add(Block("DHCP summary", Glyph.Dhcp, Kv(
+                Pair("Authorized servers", d.Servers.Count == 0 ? "None authorized in Active Directory" : up + " of " + d.Servers.Count + " answered"),
+                Pair("Scopes", scopes.ToString(CultureInfo.CurrentCulture)),
+                Pair("Failover relationships", fo.ToString(CultureInfo.CurrentCulture)))));
+            Button b = U.Btn("Open DHCP", Glyph.ChevronRight, delegate { open("page", "DHCP"); }, "Btn");
+            b.HorizontalAlignment = HorizontalAlignment.Left;
+            sp.Children.Add(b);
+        }
+
         void NotCollected(StackPanel sp)
         {
             if (r.Data.Errors.Count == 0)
@@ -731,7 +771,7 @@ namespace ADDoctor
             {
                 if (sevFilter != null && f.Severity != sevFilter) continue;
                 if (catFilter != null && f.Category != catFilter) continue;
-                list.Children.Add(FindingCard(f));
+                list.Children.Add(FindingCard(f, open));
                 shown++;
             }
             if (shown == 0)
@@ -791,7 +831,8 @@ namespace ADDoctor
 
         // ============================================================ finding card
 
-        FrameworkElement FindingCard(DomainAudit.Finding f)
+        /// <summary>One finding as a card. Also used by the DNS and DHCP pages.</summary>
+        public static FrameworkElement FindingCard(DomainAudit.Finding f, Action<string, string> open)
         {
             Border outer = new Border();
             outer.CornerRadius = new CornerRadius(10);
@@ -849,7 +890,7 @@ namespace ADDoctor
             {
                 WrapPanel aff = new WrapPanel();
                 aff.Margin = new Thickness(0, 12, 0, 0);
-                FillAffected(aff, f, false);
+                FillAffected(aff, f, false, open);
                 sp.Children.Add(aff);
             }
 
@@ -859,14 +900,14 @@ namespace ADDoctor
 
         const int AffectedPreview = 12;
 
-        void FillAffected(WrapPanel aff, DomainAudit.Finding f, bool all)
+        static void FillAffected(WrapPanel aff, DomainAudit.Finding f, bool all, Action<string, string> open)
         {
             aff.Children.Clear();
             int n = 0;
             foreach (string item in f.Affected)
             {
                 if (!all && n >= AffectedPreview) break;
-                aff.Children.Add(AffectedChip(f, item));
+                aff.Children.Add(AffectedChip(f, item, open));
                 n++;
             }
             if (!all && f.Affected.Count > AffectedPreview)
@@ -874,12 +915,12 @@ namespace ADDoctor
                 Border more = U.Chip("+" + (f.Affected.Count - AffectedPreview) + " more", null, "Surface2", "Accent");
                 more.Cursor = Cursors.Hand;
                 more.ToolTip = "Show all";
-                more.MouseLeftButtonUp += delegate { FillAffected(aff, f, true); };
+                more.MouseLeftButtonUp += delegate { FillAffected(aff, f, true, open); };
                 aff.Children.Add(more);
             }
         }
 
-        FrameworkElement AffectedChip(DomainAudit.Finding f, string item)
+        static FrameworkElement AffectedChip(DomainAudit.Finding f, string item, Action<string, string> open)
         {
             string[] target = Target(f, item);
             Border b = new Border();
@@ -890,7 +931,7 @@ namespace ADDoctor
             b.SetResourceReference(Border.BorderBrushProperty, "Border");
             b.SetResourceReference(Border.BackgroundProperty, "Bg");
             TextBlock t = U.Text(item, 12.5, FontWeights.Normal, target != null ? "Accent" : "Text");
-            if (target == null) { b.Child = t; b.ToolTip = item; return b; }
+            if (target == null || open == null) { t.SetResourceReference(TextBlock.ForegroundProperty, "Text"); b.Child = t; b.ToolTip = item; return b; }
             b.Child = U.Row(t, U.M(U.Icon(Glyph.ChevronRight, 9, "Accent"), 6, 1, 0, 0));
             b.Cursor = Cursors.Hand;
             b.ToolTip = "Open " + item + " in AD Doctor";

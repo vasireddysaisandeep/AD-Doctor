@@ -56,6 +56,12 @@ namespace ADDoctor
             catch { }
         }
 
+        /// <summary>Writes one line to the action log (used by the DNS and DHCP changes).</summary>
+        public static void LogLine(AdConnection c, string action, string target, string result)
+        {
+            Log(c, action, target, result);
+        }
+
         /// <summary>Records a sensitive read (e.g. viewing a BitLocker recovery password) in the audit log.</summary>
         public static void Audit(AdConnection c, string action, string target)
         {

@@ -12,7 +12,7 @@ using System.Windows.Media;
 
 namespace ADDoctor
 {
-    public class MainWindow : Window, IHost
+    public class MainWindow : Window, INetHost
     {
         AdConnection conn;
         readonly bool readOnly;
@@ -20,7 +20,7 @@ namespace ADDoctor
         // sidebar
         TextBlock connName, connDetail;
         Border connDot;
-        RadioButton navDashboard, navUsers, navComputers, navGroups, navGpos, navDelegation, navAudit;
+        RadioButton navDashboard, navUsers, navComputers, navGroups, navGpos, navDelegation, navAudit, navDhcp, navDns;
 
         // results column
         ColumnDefinition resultsColumn;
@@ -47,6 +47,14 @@ namespace ADDoctor
         AuditProgressView auditRun; // non-null while an audit is running
         string auditError;           // why the last audit failed, shown on the intro page
         bool backToAudit;            // Back from an object opened from the audit returns there
+        string netPage;              // "DNS" or "DHCP" while that page is showing, else null
+        string backToNet;            // Back from an object opened from the DNS or DHCP page returns there
+        DnsData dnsData;             // last read of the DNS servers (also refreshed by a Health run)
+        DhcpData dhcpData;           // last read of the DHCP servers (also refreshed by a Health run)
+        DnsView dnsView;
+        DhcpView dhcpView;
+        bool dnsLoading, dhcpLoading;
+        string dnsSection, dhcpSection;   // section shown last, kept across Back and theme changes
         string kind = "All";
         string pendingEventQuery;
         string lastTab;
@@ -208,9 +216,9 @@ namespace ADDoctor
         {
             // quick lists span object types: the next typed search should not stay limited to the previous category
             kind = "All";
-            foreach (RadioButton r in new RadioButton[] { navUsers, navComputers, navGroups, navGpos, navDelegation, navAudit }) r.IsChecked = false;
-            backToAudit = false;
-            if (onDelegation || onAudit) LeaveDashboard();   // the list replaces the Delegation page (the dashboard stays put behind its own drill-downs)
+            foreach (RadioButton r in new RadioButton[] { navUsers, navComputers, navGroups, navGpos, navDelegation, navAudit, navDhcp, navDns }) r.IsChecked = false;
+            backToAudit = false; backToNet = null;
+            if (onDelegation || onAudit || netPage != null) LeaveDashboard();   // the list replaces the Delegation page (the dashboard stays put behind its own drill-downs)
             if (dash != null && dash.Lists.ContainsKey(key)) { ++searchToken; ShowList(key); }   // instant, from the dashboard snapshot
             else DoQuick(name);
         }
@@ -457,16 +465,16 @@ namespace ADDoctor
             // ---- main navigation
             StackPanel nav = new StackPanel();
             navDashboard = Nav("Dashboard", Glyph.Dashboard, delegate { ShowDashboard(false); });
+            navAudit = Nav("Health", Glyph.Report, ShowAudit);
             navUsers = Nav("Users", Glyph.User, delegate { Browse("Users"); });
             navComputers = Nav("Computers", Glyph.Computer, delegate { Browse("Computers"); });
             navGroups = Nav("Groups", Glyph.Group, delegate { Browse("Groups"); });
             navGpos = Nav("Group Policy", Glyph.Gpo, delegate { Browse("GPOs"); });
-            nav.Children.Add(navDashboard); nav.Children.Add(navUsers); nav.Children.Add(navComputers);
-            nav.Children.Add(navGroups); nav.Children.Add(navGpos);
+            navDhcp = Nav("DHCP", Glyph.Dhcp, delegate { ShowNet("DHCP", false); });
+            navDns = Nav("DNS", Glyph.Dns, delegate { ShowNet("DNS", false); });
             navDelegation = Nav("Delegation", Glyph.Shield, ShowDelegation);
-            nav.Children.Add(navDelegation);
-            navAudit = Nav("Health", Glyph.Report, ShowAudit);
-            nav.Children.Add(navAudit);
+            foreach (RadioButton rb in new RadioButton[] { navDashboard, navAudit, navUsers, navComputers, navGroups, navGpos, navDhcp, navDns, navDelegation })
+                nav.Children.Add(rb);
 
             // ---- quick lists (collapsible, with live counts)
             StackPanel qs = new StackPanel();
@@ -737,7 +745,10 @@ namespace ADDoctor
                 GpoAnalyzer.Invalidate();
                 DelegationAnalyzer.Invalidate();
                 audit = null; auditRun = null; auditError = null; backToAudit = false; onAudit = false;
+                dnsData = null; dhcpData = null; dnsView = null; dhcpView = null; netPage = null; backToNet = null;
+                dnsSection = null; dhcpSection = null;
                 if (navAudit != null) navAudit.IsChecked = false;
+                if (navDns != null) { navDns.IsChecked = false; navDhcp.IsChecked = false; }
                 Settings.Set("server", c.Server ?? "");
                 connName.Text = c.DomainDns;
                 connDetail.Text = (c.ConnectedDc ?? "").Split('.')[0] + "  ·  " + c.Dcs.Count + (c.Dcs.Count == 1 ? " DC" : " DCs") + (readOnly ? "  ·  read-only" : "");
@@ -808,7 +819,8 @@ namespace ADDoctor
             onDashboard = true;
             onDelegation = false;
             onAudit = false;
-            backToAudit = false;
+            netPage = null;
+            backToAudit = false; backToNet = null;
             ++loadToken; ++searchToken;   // a late object load or search must not cover the dashboard
             loadingDn = null;
             ShowResultsColumn(false);
@@ -873,7 +885,8 @@ namespace ADDoctor
             onDashboard = false;
             onDelegation = true;
             onAudit = false;
-            backToAudit = false;
+            netPage = null;
+            backToAudit = false; backToNet = null;
             ++loadToken; ++searchToken;   // a late object load or search must not cover this page
             loadingDn = null;
             ShowResultsColumn(false);
@@ -902,7 +915,8 @@ namespace ADDoctor
             onDashboard = false;
             onDelegation = false;
             onAudit = true;
-            backToAudit = false;
+            netPage = null;
+            backToAudit = false; backToNet = null;
             ++loadToken; ++searchToken;   // a late object load or search must not cover this page
             loadingDn = null;
             ShowResultsColumn(false);
@@ -950,6 +964,8 @@ namespace ADDoctor
                 AuditResult r = await Task.Run(() => AuditService.Run(c, progress));
                 if (c != conn) return;
                 audit = r;
+                if (r.Dns != null) { dnsData = r.Dns; dnsView = null; }
+                if (r.Dhcp != null) { dhcpData = r.Dhcp; dhcpView = null; }
                 SetStatus("Health check finished: " + r.Findings.Count + " finding(s)" +
                     (r.Data.Errors.Count > 0 ? ", " + r.Data.Errors.Count + " check(s) not collected." : "."));
             }
@@ -971,6 +987,7 @@ namespace ADDoctor
         void OpenAuditItem(string kind, string value)
         {
             if (string.IsNullOrEmpty(value) || !EnsureConnected()) return;
+            if (kind == "page") { ShowNet(value, false); return; }
             if (kind == "gpoguid") OpenGpo(value);
             else if (kind == "gponame") OpenGpoByName(value);
             else OpenSam(value);
@@ -991,15 +1008,133 @@ namespace ADDoctor
             catch (Exception ex) { SetStatus(AdActions.Friendly(ex)); }
         }
 
+        // ============================================================ DNS and DHCP (domain-wide)
+
+        public bool ReadOnly { get { return readOnly; } }
+
+        /// <summary>Opens the DNS or DHCP page; the servers are read the first time, or again when refresh is set.</summary>
+        async void ShowNet(string which, bool refresh)
+        {
+            RadioButton nb = which == "DNS" ? navDns : navDhcp;
+            if (!EnsureConnected()) { nb.IsChecked = false; return; }
+            onDashboard = false;
+            onDelegation = false;
+            onAudit = false;
+            netPage = which;
+            backToAudit = false; backToNet = null;
+            ++loadToken; ++searchToken;   // a late object load or search must not cover this page
+            loadingDn = null;
+            ShowResultsColumn(false);
+            nb.IsChecked = true;
+            bool dns = which == "DNS";
+            if (!refresh && (dns ? dnsData != null : dhcpData != null)) { RenderNet(); return; }
+            if (dns ? dnsLoading : dhcpLoading) { RenderNet(); return; }
+
+            AdConnection c = conn;
+            if (dns) dnsLoading = true; else dhcpLoading = true;
+            RenderNet();
+            SetBusy(true, "Reading the " + which + " servers of " + c.DomainDns + "...");
+            try
+            {
+                if (dns)
+                {
+                    DnsData d = await Task.Run(() => DnsService.Collect(c, null, 0, 100));
+                    if (c != conn) return;
+                    dnsData = d; dnsView = null;
+                }
+                else
+                {
+                    DhcpData d = await Task.Run(() => DhcpService.Collect(c, null, 0, 100));
+                    if (c != conn) return;
+                    dhcpData = d; dhcpView = null;
+                }
+                SetStatus(which + " read: " + (dns ? dnsData.Findings.Count : dhcpData.Findings.Count) + " finding(s).");
+            }
+            catch (Exception ex)
+            {
+                if (c != conn) return;
+                SetStatus(which + " could not be read: " + AdActions.Friendly(ex));
+                if (netPage == which) main.Content = EmptyState(which + " could not be read", AdActions.Friendly(ex));
+                return;
+            }
+            finally
+            {
+                if (dns) dnsLoading = false; else dhcpLoading = false;
+                SetBusy(false, null);
+            }
+            if (c == conn && netPage == which) RenderNet();
+        }
+
+        void RenderNet()
+        {
+            if (conn == null || netPage == null) return;
+            bool dns = netPage == "DNS";
+            if (dns ? dnsData == null : dhcpData == null)
+            {
+                main.Content = dns
+                    ? DashboardView.Loading(Glyph.Dns, "Reading the DNS servers of " + conn.DomainDns + "...", "Servers, zones, forwarders, scavenging and the domain controllers' DNS records. This usually takes under a minute.")
+                    : DashboardView.Loading(Glyph.Dhcp, "Reading the DHCP servers of " + conn.DomainDns + "...", "Authorized servers, scopes and usage, options and failover. This usually takes under a minute.");
+                return;
+            }
+            try
+            {
+                if (dns)
+                {
+                    if (dnsView != null) dnsSection = dnsView.Current;
+                    dnsView = new DnsView(dnsData, this, delegate { ShowNet("DNS", true); }, dnsSection);
+                    main.Content = dnsView.Root;
+                }
+                else
+                {
+                    if (dhcpView != null) dhcpSection = dhcpView.Current;
+                    dhcpView = new DhcpView(dhcpData, this, delegate { ShowNet("DHCP", true); }, dhcpSection);
+                    main.Content = dhcpView.Root;
+                }
+            }
+            catch (Exception ex) { main.Content = EmptyState(netPage + " failed to render", ex.Message); }
+        }
+
+        /// <summary>Opens an object or page named on the DNS or DHCP page; Back returns to that page.</summary>
+        public void OpenItem(string kind, string value)
+        {
+            if (string.IsNullOrEmpty(value) || !EnsureConnected()) return;
+            if (kind == "page") { ShowNet(value, false); return; }
+            string from = netPage;
+            if (from == "DNS" && dnsView != null) dnsSection = dnsView.Current;
+            if (from == "DHCP" && dhcpView != null) dhcpSection = dhcpView.Current;
+            if (kind == "gpoguid") OpenGpo(value);
+            else if (kind == "gponame") OpenGpoByName(value);
+            else OpenSam(value);
+            backToNet = from;
+        }
+
+        /// <summary>Runs one DNS or DHCP change: confirm, apply off the UI thread, report. Every change is written to the action log.</summary>
+        public async Task<bool> RunNetChange(string confirm, string done, Action<AdConnection> work)
+        {
+            if (readOnly) { ModernDialog.Alert(this, "Read-only mode", "AD Doctor was started with /readonly, so changes are turned off.", false); return false; }
+            AdConnection c = conn;
+            if (c == null) return false;
+            if (confirm != null && !ModernDialog.Confirm(this, "Confirm change", confirm, "Yes, do it")) return false;
+            if (c != conn) { ModernDialog.Alert(this, "Change cancelled", "The domain changed while the dialog was open, so nothing was modified.", false); return false; }
+            SetBusy(true, "Applying change...");
+            bool ok = false;
+            try { await Task.Run(() => work(c)); ok = true; }
+            catch (Exception ex) { ModernDialog.Alert(this, "Change failed", ex is ArgumentException || ex is InvalidOperationException ? ex.Message : AdActions.Friendly(ex), true); }
+            finally { SetBusy(false, null); }
+            if (ok) SetStatus(done + "  (logged to " + Path.GetFileName(AdActions.LogFile) + ")");
+            return ok;
+        }
+
         // ============================================================ search & browse
 
         /// <summary>Leaving the dashboard: show the open object again (or an empty state) instead of the dashboard.</summary>
         void LeaveDashboard()
         {
-            if (!onDashboard && !onDelegation && !onAudit) return;
+            if (!onDashboard && !onDelegation && !onAudit && netPage == null) return;
             onDashboard = false;
             onDelegation = false;
             onAudit = false;
+            netPage = null;
             if (current != null) ShowDetails(current);
             else main.Content = EmptyState("Pick something to inspect", "Search above or select an item from the list. Double-click items in any table to jump to them.");
         }
@@ -1007,7 +1142,7 @@ namespace ADDoctor
         void Browse(string k)
         {
             kind = k;
-            backToAudit = false;
+            backToAudit = false; backToNet = null;
             if (navAudit.IsChecked == true) navAudit.IsChecked = false;
             LeaveDashboard();
             ShowResultsColumn(true);
@@ -1018,13 +1153,15 @@ namespace ADDoctor
         {
             if (!EnsureConnected()) return;
             string text = search.Text;
-            backToAudit = false;
-            if (onDashboard || onDelegation || onAudit)
+            backToAudit = false; backToNet = null;
+            if (onDashboard || onDelegation || onAudit || netPage != null)
             {
                 kind = "All";                      // the search box covers every object type
                 navDashboard.IsChecked = false;
                 navDelegation.IsChecked = false;
                 navAudit.IsChecked = false;
+                navDhcp.IsChecked = false;
+                navDns.IsChecked = false;
                 LeaveDashboard();
             }
             ShowResultsColumn(true);
@@ -1113,13 +1250,16 @@ namespace ADDoctor
         {
             if (hit == null || !EnsureConnected()) return;
             SearchHit prev = currentHit;
-            bool fromView = !onDashboard && !onDelegation && !onAudit && current != null;
+            bool fromView = !onDashboard && !onDelegation && !onAudit && netPage == null && current != null;
             onDashboard = false;
             onDelegation = false;
             onAudit = false;
+            netPage = null;
             if (navDashboard.IsChecked == true) navDashboard.IsChecked = false;
             if (navDelegation.IsChecked == true) navDelegation.IsChecked = false;
             if (navAudit.IsChecked == true) navAudit.IsChecked = false;
+            if (navDhcp.IsChecked == true) navDhcp.IsChecked = false;
+            if (navDns.IsChecked == true) navDns.IsChecked = false;
             int token = ++loadToken;
             loadingDn = hit.DistinguishedName;
             AdConnection c = conn;
@@ -1156,12 +1296,14 @@ namespace ADDoctor
             if (onDashboard) { ShowDashboard(true); return; }
             if (onDelegation) { DelegationAnalyzer.Invalidate(); ShowDelegation(); return; }
             if (onAudit) { RenderAudit(); return; }   // re-running the audit is a deliberate action (Run again)
+            if (netPage != null) { ShowNet(netPage, true); return; }
             if (currentHit != null) { Task t = LoadObject(currentHit, false); }
         }
 
         void GoBack()
         {
             if (history.Count == 0 && backToAudit && conn != null) { ShowAudit(); return; }
+            if (history.Count == 0 && backToNet != null && conn != null) { ShowNet(backToNet, false); return; }
             if (history.Count == 0) { navDashboard.IsChecked = true; ShowDashboard(false); return; } // IsChecked does not raise Click
             Task t = LoadObject(history.Pop(), false);
         }
@@ -1664,6 +1806,7 @@ namespace ADDoctor
             if (onDashboard) RenderDashboard();
             else if (onDelegation) main.Content = BuildDelegationPage();
             else if (onAudit) RenderAudit();
+            else if (netPage != null) RenderNet();
             else if (current != null) ShowDetails(current);
         }
 
