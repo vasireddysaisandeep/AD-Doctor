@@ -1,4 +1,4 @@
-# AD Doctor: user, group and GPO troubleshooting
+# AD Doctor: Active Directory, DNS and DHCP troubleshooting
 
 Built by **Parityfox Services LLP**. The branding text lives in one place: the `Brand` class in `src\Program.cs`.
 
@@ -50,12 +50,14 @@ Releases are built by GitHub Actions: run **Build and release** from the Actions
 | AD Doctor    | [ Search... ]  |  John Smith   User . jsmith . corp/Sales        |
 |              |                |  [Enabled] [Locked out] [2 critical]            |
 | Dashboard    |  Results       |  [Unlock] [Reset password] [Disable] ...        |
-| Users        |  o John Smith  |  +-----------+ +-----------+                    |
-| Computers    |  o Jane Doe    |  | ! Locked  | | ! Expired |   issue cards with |
-| Groups       |  ...           |  | [Unlock]  | | [Reset]   |   one-click fixes  |
-| Group Policy |                |  +-----------+ +-----------+                    |
-| Delegation   |                |  Overview | Logons | Member of | Group Policy   |
-| Health       |                |  Security events | Change history | Attributes  |
+| Health       |  o John Smith  |  +-----------+ +-----------+                    |
+| Users        |  o Jane Doe    |  | ! Locked  | | ! Expired |   issue cards with |
+| Computers    |  ...           |  | [Unlock]  | | [Reset]   |   one-click fixes  |
+| Groups       |                |  +-----------+ +-----------+                    |
+| Group Policy |                |  Overview | Logons | Member of | Group Policy   |
+| DHCP         |                |  Security events | Change history | Attributes  |
+| DNS          |                |                                                 |
+| Delegation   |                |                                                 |
 | Quick lists  |                |                                                 |
 | [domain]     |                |                                                 |
 +--------------+----------------+-------------------------------------------------+
@@ -148,6 +150,8 @@ Only explicitly granted entries are listed; an inherited entry is reported once,
 | Group Policy | Findings, GPO counts, unlinked, empty and disabled GPOs, GPP passwords in SYSVOL, SYSVOL state and FRS vs DFSR |
 | Security settings | Findings, the default password and lockout policy, LAPS coverage, Recycle Bin, functional levels, and LDAP signing, channel binding and SMBv1 on each DC |
 | Sites and trusts | Findings, sites with their subnet and DC counts, and every trust with SID filtering and selective authentication |
+| DNS | Findings, and a summary of the DNS servers, zones and scavenging, with a link to the DNS page |
+| DHCP | Findings, and a summary of the authorized DHCP servers, scopes and failover, with a link to the DHCP page |
 | Not collected | Checks that could not run, with the reason |
 
 - **Severity tiles** for Critical, High, Medium and Low findings. Click one to open the matching findings.
@@ -164,9 +168,42 @@ Only explicitly granted entries are listed; an inherited entry is reported once,
 | Computer accounts | Stale, unsupported OS, unconstrained delegation, MachineAccountQuota, LAPS coverage |
 | Group Policy | Unlinked / empty GPOs, GPP `cpassword` in SYSVOL, SYSVOL reachability, FRS vs DFSR |
 | Security settings | Password and lockout policy, FGPP, LDAP signing, LDAPS channel binding, SMBv1, LAPS, AD Recycle Bin, functional levels |
-| DNS, sites and trusts | Sites without subnets or DCs, SID filtering, selective authentication |
+| Sites and trusts | Sites without subnets or DCs, SID filtering, selective authentication |
+| DNS | DC locator (SRV) and host records for every DC, nonsecure dynamic updates, zone transfers to any server, file-backed zones, scavenging off everywhere, zones without aging, stale A records, forwarders that differ between DCs, a single forwarder with no root-hint fallback, no reverse zones, paused zones |
+| DHCP | Authorized servers not answering, scopes over 80% and 95% used, failover not in Normal state, a single DHCP server or scopes without failover, scopes without a gateway or DNS servers, DNS servers that are not DCs, DHCP on a DC, inactive scopes |
 
 Nothing in the directory is changed. The health check runs in the background, so you can keep using AD Doctor while it runs.
+
+### DNS
+
+**DNS** in the sidebar reads the Microsoft DNS servers on the domain controllers over WMI. No RSAT or PowerShell is needed.
+
+| Section | What's on it |
+|---|---|
+| Overview | Servers read, zones, findings and stale records; the DNS findings to fix first; every DC's host, LDAP SRV and Kerberos SRV record |
+| Findings | Every DNS finding with the recommended fix |
+| Servers | Each DNS server with forwarders, recursion, scavenging, zone count and version. *Scavenge now* and *Clear cache* |
+| Zones | Type, storage (AD or file), dynamic updates, zone transfers, aging and stale A records. Double-click a zone to see its records |
+| Records | Every record of a zone with type, data, TTL and timestamp, with a filter. *Add record* (A, AAAA, CNAME, PTR, MX, TXT, optionally with the matching PTR) and *Delete* |
+| Scavenging | Scavenging per server, aging per zone, and the stale A records that scavenging would remove |
+| Forwarders | Forwarders per server, timeout and root-hint fallback, and conditional forwarders |
+| Not collected | What could not be read, with the reason |
+
+### DHCP
+
+**DHCP** in the sidebar finds the DHCP servers authorized in Active Directory and reads them with the DHCP Server Management API that is part of Windows.
+
+| Section | What's on it |
+|---|---|
+| Overview | Servers read, active scopes, addresses in use, the fullest scope, the DHCP findings to fix first and the busiest scopes |
+| Findings | Every DHCP finding with the recommended fix |
+| Servers | Each authorized server with address, scopes, addresses in use, failover and whether it is a DC |
+| Scopes | Range, state, addresses in use and free, percentage used and failover. *Activate* and *Deactivate* |
+| Leases | Every lease of a scope with name, MAC, state and expiry, with a filter. *Reserve this address* and *Delete lease* |
+| Reservations | Every reservation with MAC, name, description and whether it is in use. *Add reservation* and *Remove* |
+| Failover | Each failover relationship as each partner sees it: mode, state, MCLT and scopes |
+| Options | Router, DNS servers, DNS domain and lease time per scope, marked when inherited from the server |
+| Not collected | What could not be read, with the reason |
 
 ### Quick lists
 The sidebar quick lists cover:
@@ -189,6 +226,10 @@ The sidebar quick lists cover:
 | User | Unlock, Reset password (strong-password generator, must-change, unlock), Enable/Disable, Add to group, Remove from group |
 | Computer | Enable/Disable, Add to group, Remove from group |
 | Group | Add member, Remove member |
+| DNS | Add record (with optional PTR), Delete record, Scavenge now, Clear server cache |
+| DHCP | Activate or deactivate a scope, Add reservation (also from a lease), Remove reservation, Delete lease |
+
+DNS records that the zone depends on (SOA, and NS at the zone root) cannot be deleted, and deleting a service locator record or a DC's host record shows an extra warning. Reservations in a failover scope come with a reminder to replicate the scope to the partner.
 
 Every action asks for confirmation. Each one is logged to `logs\actions_YYYY-MM.log` next to the EXE, or to `%LOCALAPPDATA%\ADDoctor\logs` if that folder is read-only.
 
@@ -203,9 +244,11 @@ Every action asks for confirmation. Each one is logged to `logs\actions_YYYY-MM.
 | Lockout list, Security events | Event Log Readers (or admin) on the DCs; Remote Event Log Management allowed through the firewall; auditing enabled |
 | Fix actions | The matching delegated rights in AD |
 | GPMC settings report | RSAT Group Policy Management |
+| DNS page and DNS checks | DnsAdmins or administrator rights on the DNS servers (WMI/RPC to each DC). Changes need the same. |
+| DHCP page and DHCP checks | DHCP Users on each DHCP server to read, DHCP Administrators to change (RPC to each server). DHCP is always read with the Windows account AD Doctor runs as, even when you connect with other credentials; use `runas /netonly` to use another account. |
 | Health | Read access for most checks. Administrator rights on the DCs for the service, LDAP signing, SMBv1 and backup checks (WMI/RPC and SMB 445 to each DC). On a DC itself, start AD Doctor with *Run as administrator*. |
 
-Network ports used: LDAP 389 and SMB 445 (SYSVOL) to the DCs, plus RPC for event logs.
+Network ports used: LDAP 389 and SMB 445 (SYSVOL) to the DCs, plus RPC for event logs, DNS (WMI) and DHCP.
 
 ## Reporting a problem
 
@@ -230,6 +273,11 @@ src/
   DashboardService.cs   domain-wide statistics
   AdActions.cs          fix actions + audit log
   AdDecode.cs, ObjectDetails.cs, Models.cs
+  Network/
+    DnsService.cs      DNS over WMI: servers, zones, records, changes
+    DhcpApi.cs         DHCP Server Management API (dhcpsapi.dll) calls
+    DhcpService.cs     DHCP servers, scopes, leases, reservations, failover, changes
+    NetChecks.cs       DNS and DHCP findings
   Audit/
     AuditCollector.cs  read-only health check over LDAP, WMI and SYSVOL
     AuditModel.cs      data model and findings rules
@@ -238,6 +286,10 @@ src/
     MainWindow.cs       shell: sidebar, results, object view, actions
     DashboardView.cs    home dashboard
     AuditView.cs       Health page
+    DnsView.cs          DNS page
+    DhcpView.cs         DHCP page
+    SectionPage.cs      page with a section menu, shared by DNS and DHCP
+    NetDialogs.cs       zone/scope picker, new record, new reservation
     Pages.cs            pluggable object tabs (IDetailPage)
     Charts.cs           donut, legend, bar charts
     Controls.cs         UI helpers, data grid rows

@@ -261,10 +261,10 @@ namespace ADDoctor.DomainAudit
             // --- Sites
             var noSub = R.Sites.Where(s => s.Subnets == 0).Select(s => s.Name).ToList();
             if (noSub.Count > 0)
-                add("Medium", "DNS & Sites", noSub.Count + " AD site(s) without subnets", "Clients cannot be mapped to these sites and may authenticate against distant DCs.", "Define the IP subnets for each site in AD Sites and Services.", noSub);
+                add("Medium", "Sites", noSub.Count + " AD site(s) without subnets", "Clients cannot be mapped to these sites and may authenticate against distant DCs.", "Define the IP subnets for each site in AD Sites and Services.", noSub);
             var noDc = R.Sites.Where(s => s.DCs == 0 && s.Subnets > 0).Select(s => s.Name).ToList();
             if (noDc.Count > 0)
-                add("Low", "DNS & Sites", "Site(s) without a domain controller", "Clients authenticate over the WAN.", "Confirm site coverage settings, or place a DC/RODC if latency matters.", noDc);
+                add("Low", "Sites", "Site(s) without a domain controller", "Clients authenticate over the WAN.", "Confirm site coverage settings, or place a DC/RODC if latency matters.", noDc);
 
             // --- Trusts
             var noSid = R.Trusts.Where(t => !t.IntraForest && !t.SIDFiltering).Select(t => t.Name).ToList();

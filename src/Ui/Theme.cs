@@ -176,7 +176,8 @@ namespace ADDoctor
             Add = "", Remove = "", Warning = "", Error = "", Info = "", Check = "",
             Globe = "", History = "", Theme = "", Key = "", Shield = "", List = "",
             Filter = "", Folder = "", Link = "", Power = "", Home = "", Server = "",
-            Report = "", Org = "", Clock = "", ChevronRight = "", Dashboard = "";
+            Report = "", Org = "", Clock = "", ChevronRight = "", Dashboard = "",
+            Dns = "\uE774", Dhcp = "\uE839", Delete = "\uE74D";
     }
 
     /// <summary>Tiny key=value settings file in %LOCALAPPDATA%\ADDoctor.</summary>

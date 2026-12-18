@@ -20,17 +20,24 @@ namespace ADDoctor
 
         public static FrameworkElement Loading(string domain)
         {
+            return Loading(Glyph.Dashboard, "Building the dashboard for " + domain + "...",
+                "Counting users, computers, groups and GPOs, checking DCs and SYSVOL. Large domains can take a minute.");
+        }
+
+        /// <summary>Centered "working on it" state with an indeterminate bar.</summary>
+        public static FrameworkElement Loading(string glyph, string title, string text)
+        {
             StackPanel sp = new StackPanel();
             sp.HorizontalAlignment = HorizontalAlignment.Center;
             sp.VerticalAlignment = VerticalAlignment.Center;
-            TextBlock ic = U.Icon(Glyph.Dashboard, 44, "Accent");
+            TextBlock ic = U.Icon(glyph, 44, "Accent");
             ic.HorizontalAlignment = HorizontalAlignment.Center;
             sp.Children.Add(ic);
-            TextBlock t = U.Text("Building the dashboard for " + domain + "...", 18, FontWeights.SemiBold, "Text");
+            TextBlock t = U.Text(title, 18, FontWeights.SemiBold, "Text");
             t.Margin = new Thickness(0, 14, 0, 6);
             t.HorizontalAlignment = HorizontalAlignment.Center;
             sp.Children.Add(t);
-            TextBlock s = U.Dim("Counting users, computers, groups and GPOs, checking DCs and SYSVOL. Large domains can take a minute.", 13);
+            TextBlock s = U.Dim(text, 13);
             s.HorizontalAlignment = HorizontalAlignment.Center;
             sp.Children.Add(s);
             ProgressBar pb = new ProgressBar();
