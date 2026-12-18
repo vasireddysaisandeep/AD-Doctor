@@ -18,7 +18,6 @@ namespace ADDoctor
 
         readonly DnsData d;
         readonly INetHost h;
-        readonly Action reload;          // collect everything again
         readonly SectionPage page;
 
         // state of the Records section, kept while the page is open
@@ -33,7 +32,6 @@ namespace ADDoctor
         {
             d = data;
             h = host;
-            this.reload = reload;
             if (recServer != d.ZoneServer) { recServer = d.ZoneServer; records = null; }
             if (recZone != null && !d.Zones.Any(z => z.Name == recZone)) recZone = null;
 

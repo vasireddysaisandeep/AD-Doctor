@@ -14,10 +14,6 @@
     <StartupObject>ADDoctor.Program</StartupObject>
   </PropertyGroup>
   <ItemGroup>
-    <!-- retired WinForms files (safe to delete) -->
-    <Compile Remove="src\MainForm.cs;src\Dialogs.cs;src\UiUtil.cs" />
-  </ItemGroup>
-  <ItemGroup>
     <Reference Include="System.DirectoryServices" />
     <Reference Include="System.Management" />
     <Reference Include="System.Xml.Linq" />
