@@ -7,8 +7,8 @@ using System.Windows.Threading;
 [assembly: System.Reflection.AssemblyProduct("AD Doctor")]
 [assembly: System.Reflection.AssemblyCompany(ADDoctor.Brand.Company)]
 [assembly: System.Reflection.AssemblyCopyright(ADDoctor.Brand.Copyright)]
-[assembly: System.Reflection.AssemblyVersion("2.1.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.3.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.3.0.0")]
 
 namespace ADDoctor
 {
