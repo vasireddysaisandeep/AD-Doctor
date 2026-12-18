@@ -11,13 +11,13 @@ AD Doctor is a portable, single-EXE Windows app. It shows the health of the whol
 
 ![AD Doctor dashboard, Daylight theme](docs/images/dashboard-v3.svg)
 
-![Health page, Overview section (mockup)](docs/images/health-v4.svg)
+![Health page, Overview section (mockup)](docs/images/health-v5.svg)
 
 <sub>Illustrations drawn from the app's own theme colours and layout, with made-up sample data. They are not screenshots of a real domain.</sub>
 
 ## Download
 
-The current version is **2.3.0**. Download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it. There is nothing to install and no build tools are needed.
+The current version is **2.3.1**. Download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it. There is nothing to install and no build tools are needed.
 
 Windows may warn that the program is from an unknown publisher, because it isn't code-signed. Choose *More info → Run anyway*.
 
@@ -134,7 +134,7 @@ Only explicitly granted entries are listed; an inherited entry is reported once,
 
 ### Health
 
-![Health page, Overview section (mockup with sample data)](docs/images/health-v4.svg)
+![Health page, Overview section (mockup with sample data)](docs/images/health-v5.svg)
 
 <sub>Mockup with made-up sample data, not a screenshot.</sub>
 

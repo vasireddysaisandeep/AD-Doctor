@@ -187,7 +187,7 @@
 <path d="M3,4 h18 v6 h-18 z M3,14 h18 v6 h-18 z M7,7 h0.5 M7,17 h0.5" transform="translate(490.5,556.5) scale(0.625)" fill="none" stroke="#C8312B" stroke-width="1.60" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="482" y="616" font-size="28" font-weight="600" fill="#C8312B" text-anchor="start">2</text>
 <text x="482" y="636" font-size="13" font-weight="600" fill="#111827" text-anchor="start">Domain controllers</text>
-<text x="482" y="653" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">worst: critical</text>
+<text x="482" y="653" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">impact: critical</text>
 <rect x="674" y="532" width="196" height="132" rx="10" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
 <rect x="690" y="548" width="32" height="32" rx="8" fill="#E5F6EC"/>
 <path d="M20,12 a8,8 0 1 1 -2.3,-5.7 M20,4 v5 h-5" transform="translate(698.5,556.5) scale(0.625)" fill="none" stroke="#17784A" stroke-width="1.60" stroke-linecap="round" stroke-linejoin="round"/>
@@ -199,43 +199,43 @@
 <path d="M8,15 a4,4 0 1 1 3.5,-6 l9,0 v3 M17,9 v3" transform="translate(906.5,556.5) scale(0.625)" fill="none" stroke="#9A5B00" stroke-width="1.60" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="898" y="616" font-size="28" font-weight="600" fill="#9A5B00" text-anchor="start">4</text>
 <text x="898" y="636" font-size="13" font-weight="600" fill="#111827" text-anchor="start">Privileged access</text>
-<text x="898" y="653" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">worst: high</text>
+<text x="898" y="653" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">impact: high</text>
 <rect x="1090" y="532" width="196" height="132" rx="10" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
 <rect x="1106" y="548" width="32" height="32" rx="8" fill="#FFF4D9"/>
 <path d="M12,12 a4,4 0 1 0 0,-8 a4,4 0 1 0 0,8 M4,21 a8,7 0 0 1 16,0" transform="translate(1114.5,556.5) scale(0.625)" fill="none" stroke="#9A5B00" stroke-width="1.60" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="1106" y="616" font-size="28" font-weight="600" fill="#9A5B00" text-anchor="start">5</text>
 <text x="1106" y="636" font-size="13" font-weight="600" fill="#111827" text-anchor="start">User accounts</text>
-<text x="1106" y="653" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">worst: high</text>
+<text x="1106" y="653" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">impact: high</text>
 <rect x="1298" y="532" width="196" height="132" rx="10" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
 <rect x="1314" y="548" width="32" height="32" rx="8" fill="#FFF4D9"/>
 <path d="M3,4 h18 v12 h-18 z M8,20 h8 M12,16 v4" transform="translate(1322.5,556.5) scale(0.625)" fill="none" stroke="#9A5B00" stroke-width="1.60" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="1314" y="616" font-size="28" font-weight="600" fill="#9A5B00" text-anchor="start">3</text>
 <text x="1314" y="636" font-size="13" font-weight="600" fill="#111827" text-anchor="start">Computer accounts</text>
-<text x="1314" y="653" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">worst: medium</text>
+<text x="1314" y="653" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">impact: medium</text>
 <rect x="466" y="676" width="196" height="132" rx="10" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
 <rect x="482" y="692" width="32" height="32" rx="8" fill="#FFF4D9"/>
 <path d="M6,2 h9 l5,5 v15 h-14 z M15,2 v5 h5 M9,12 h7 M9,16 h7" transform="translate(490.5,700.5) scale(0.625)" fill="none" stroke="#9A5B00" stroke-width="1.60" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="482" y="760" font-size="28" font-weight="600" fill="#9A5B00" text-anchor="start">3</text>
 <text x="482" y="780" font-size="13" font-weight="600" fill="#111827" text-anchor="start">Group Policy</text>
-<text x="482" y="797" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">worst: medium</text>
+<text x="482" y="797" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">impact: medium</text>
 <rect x="674" y="676" width="196" height="132" rx="10" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
 <rect x="690" y="692" width="32" height="32" rx="8" fill="#FFF4D9"/>
 <path d="M12,2 l8,3 v6 c0,5 -3.5,9 -8,11 c-4.5,-2 -8,-6 -8,-11 v-6 z" transform="translate(698.5,700.5) scale(0.625)" fill="none" stroke="#9A5B00" stroke-width="1.60" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="690" y="760" font-size="28" font-weight="600" fill="#9A5B00" text-anchor="start">3</text>
 <text x="690" y="780" font-size="13" font-weight="600" fill="#111827" text-anchor="start">Security settings</text>
-<text x="690" y="797" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">worst: high</text>
+<text x="690" y="797" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">impact: high</text>
 <rect x="882" y="676" width="196" height="132" rx="10" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
 <rect x="898" y="692" width="32" height="32" rx="8" fill="#E8EBFF"/>
 <path d="M12,4 v6 M5,20 v-4 h14 v4 M12,10 v6 M9,4 h6 M3,20 h4 M10,20 h4 M17,20 h4" transform="translate(906.5,700.5) scale(0.625)" fill="none" stroke="#3F4AC4" stroke-width="1.60" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="898" y="760" font-size="28" font-weight="600" fill="#111827" text-anchor="start">1</text>
 <text x="898" y="780" font-size="13" font-weight="600" fill="#111827" text-anchor="start">Sites and trusts</text>
-<text x="898" y="797" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">worst: low</text>
+<text x="898" y="797" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">impact: low</text>
 <rect x="1090" y="676" width="196" height="132" rx="10" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
 <rect x="1106" y="692" width="32" height="32" rx="8" fill="#E8EBFF"/>
 <path d="M12,21 a9,9 0 1 0 0,-18 a9,9 0 1 0 0,18 M3,12 h18 M12,3 a14,14 0 0 1 0,18 a14,14 0 0 1 0,-18" transform="translate(1114.5,700.5) scale(0.625)" fill="none" stroke="#3F4AC4" stroke-width="1.60" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="1106" y="760" font-size="28" font-weight="600" fill="#111827" text-anchor="start">1</text>
 <text x="1106" y="780" font-size="13" font-weight="600" fill="#111827" text-anchor="start">DNS</text>
-<text x="1106" y="797" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">worst: low</text>
+<text x="1106" y="797" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">impact: low</text>
 <rect x="1298" y="676" width="196" height="132" rx="10" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
 <rect x="1314" y="692" width="32" height="32" rx="8" fill="#E5F6EC"/>
 <path d="M12,3 v6 M5,15 v-3 h14 v3 M3,15 h4 v5 h-4 z M10,15 h4 v5 h-4 z M17,15 h4 v5 h-4 z M9,3 h6 v6 h-6 z" transform="translate(1322.5,700.5) scale(0.625)" fill="none" stroke="#17784A" stroke-width="1.60" stroke-linecap="round" stroke-linejoin="round"/>

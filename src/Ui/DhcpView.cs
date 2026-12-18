@@ -125,7 +125,7 @@ namespace ADDoctor
             tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Warning, fullest == null ? "-" : fullest.Percent + "%", "Fullest scope", fullest == null ? "no statistics" : fullest.Id,
                 fullest == null ? (Severity?)null : fullest.Percent >= 95 ? Severity.Critical : fullest.Percent >= 80 ? Severity.Warning : Severity.OK,
                 fullest == null ? null : new Action(delegate { scopeKey = Key(fullest); page.Show("Leases"); })));
-            tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Shield, N(d.Findings.Count), "Findings", worst == null ? "nothing to fix" : "worst: " + worst.ToLowerInvariant(),
+            tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Shield, N(d.Findings.Count), "Findings", worst == null ? "nothing to fix" : "impact: " + worst.ToLowerInvariant(),
                 SectionPage.TileSev(worst), delegate { page.Show("Findings"); }));
             sp.Children.Add(tiles);
 
