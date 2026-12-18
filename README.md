@@ -9,7 +9,9 @@ AD Doctor is a portable, single-EXE Windows app. It shows the health of the whol
 - **Live data.** It queries AD directly, and queries every DC where values are not replicated.
 - **Audited.** Every fix action is logged.
 
-![AD Doctor dashboard, Daylight theme](docs/images/dashboard.svg)
+![AD Doctor dashboard, Daylight theme](docs/images/dashboard-v2.svg)
+
+![Audit page with the High findings shown](docs/images/audit-v2.svg)
 
 <sub>Illustrations drawn from the app's own theme colours and layout, with made-up sample data. They are not screenshots of a real domain.</sub>
 
@@ -83,7 +85,7 @@ The dashboard is a single page for the whole domain. **Every tile, donut slice, 
 
 ### Object view
 
-![Object view for a locked-out user, Midnight theme](docs/images/object-view.svg)
+![Object view for a locked-out user, Midnight theme](docs/images/object-view-v2.svg)
 
 - **Header.** Shows status chips (Enabled/Disabled, Locked out, critical/warning counts) and action buttons. The most urgent fix is highlighted.
 - **Issue cards.** Every critical or warning finding gets a card that explains the problem. Where a fix exists, the card has a button: *Unlock now*, *Enable account*, *Reset password* or *Find lockout source*.
@@ -112,7 +114,7 @@ Double-click a row in any table to jump to that object. Shortcuts:
 
 ### Delegation
 
-![Delegation page with "By user" ticked](docs/images/delegation.svg)
+![Delegation page with "By user" ticked](docs/images/delegation-v2.svg)
 
 Shows who has been delegated rights in the domain, entry by entry: the trustee, the exact permission, what it applies to and where it was granted.
 
@@ -130,7 +132,7 @@ Only explicitly granted entries are listed; an inherited entry is reported once,
 
 ### Audit
 
-![Audit page with the High findings shown](docs/images/audit.svg)
+![Audit page with the High findings shown](docs/images/audit-v2.svg)
 
 **Audit** in the sidebar runs a read-only security and configuration check of the connected domain, using the same credentials AD Doctor is connected with. The results appear right in the app.
 
