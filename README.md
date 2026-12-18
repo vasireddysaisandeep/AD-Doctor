@@ -33,7 +33,7 @@ Double-click **`build.bat`**. It uses the C# compiler built into Windows, and th
 
 Alternative: open `ADDoctor.csproj` in Visual Studio 2019+, or run `dotnet build -c Release`.
 
-Releases are built by GitHub Actions: run **Build and release** from the Actions tab with a version number, or push a tag such as `v2.0.1`. The workflow compiles the app on Windows and attaches `ADDoctor.exe` to a new release.
+Releases are built by GitHub Actions: run **Build and release** from the Actions tab with a version number, or push a tag such as `v2.3.1`. First set `AssemblyVersion` and `AssemblyFileVersion` in `src\Program.cs` to the same number (for example `2.3.1.0`): the workflow stops if they differ, so the EXE always reports the version it is released as. The workflow compiles the app on Windows and attaches `ADDoctor.exe` to a new release.
 
 ## Run
 
@@ -165,14 +165,14 @@ Only explicitly granted entries are listed; an inherited entry is reported once,
 
 | Area | Checks |
 |---|---|
-| Domain controllers | Reachability, core services, Print Spooler, OS support, AD backup age, FSMO roles |
+| Domain controllers | Reachability, core services, Print Spooler, OS support, AD backup age, a single DC |
 | Replication | Failing links, links not replicated in 24 hours |
 | Privileged access | Domain/Enterprise/Schema Admins and built-in admin groups (nested), Kerberoastable admins, krbtgt password age |
 | User accounts | Stale, password never expires / not required, reversible encryption, AS-REP roastable, SPNs, SID history |
-| Computer accounts | Stale, unsupported OS, unconstrained delegation, MachineAccountQuota, LAPS coverage |
+| Computer accounts | Stale, unsupported OS, unconstrained delegation, MachineAccountQuota |
 | Group Policy | Unlinked / empty GPOs, GPP `cpassword` in SYSVOL, SYSVOL reachability, FRS vs DFSR |
-| Security settings | Password and lockout policy, FGPP, LDAP signing, LDAPS channel binding, SMBv1, LAPS, AD Recycle Bin, functional levels |
-| Sites and trusts | Sites without subnets or DCs, SID filtering, selective authentication |
+| Security settings | Password and lockout policy, FGPP, LDAP signing, LDAPS channel binding, SMBv1, LAPS deployment and coverage, AD Recycle Bin, functional levels |
+| Sites and trusts | Sites without subnets or DCs, SID filtering on trusts this domain trusts (outbound or two-way), selective authentication |
 | DNS | DC locator (SRV) and host records for every DC, nonsecure dynamic updates, zone transfers to any server, file-backed zones, scavenging off everywhere, zones without aging, stale A records, forwarders that differ between DCs, a single forwarder with no root-hint fallback, no reverse zones, paused zones |
 | DHCP | Authorized servers not answering, scopes over 80% and 95% used, failover not in Normal state, a single DHCP server or scopes without failover, scopes without a gateway or DNS servers, DNS servers that are not DCs, DHCP on a DC, inactive scopes |
 
@@ -255,7 +255,7 @@ The sidebar quick lists cover:
 
 DNS records that the zone depends on (SOA, and NS at the zone root) cannot be deleted, and deleting a service locator record or a DC's host record shows an extra warning. Reservations in a failover scope come with a reminder to replicate the scope to the partner.
 
-Every action asks for confirmation. Each one is logged to `logs\actions_YYYY-MM.log` next to the EXE, or to `%LOCALAPPDATA%\ADDoctor\logs` if that folder is read-only.
+Every change asks for confirmation, or opens its own dialog (Reset password, Add record, Add reservation), before anything is written. The one exception is **Unlock** on an account that is locked out right now, which is a one-click fix. Each change is logged to `logs\actions_YYYY-MM.log` next to the EXE, or to `%LOCALAPPDATA%\ADDoctor\logs` if that folder is read-only.
 
 ## Permissions
 
@@ -293,32 +293,36 @@ src/
   UserAnalyzer.cs       user/computer checks
   GroupAnalyzer.cs      membership, nesting, group checks
   GpoAnalyzer.cs        GPO inventory, precedence, filtering, SYSVOL
+  DelegationAnalyzer.cs delegated permissions (ACLs) decoded from the schema
+  BitLockerService.cs   BitLocker recovery keys in AD and live volume status (WMI)
   EventAnalyzer.cs      DC Security log queries
   DashboardService.cs   domain-wide statistics
   AdActions.cs          fix actions + audit log
   AdDecode.cs, ObjectDetails.cs, Models.cs
   Network/
-    DnsService.cs      DNS over WMI: servers, zones, records, changes
-    DhcpApi.cs         DHCP Server Management API (dhcpsapi.dll) calls
-    DhcpService.cs     DHCP servers, scopes, leases, reservations, failover, changes
-    NetChecks.cs       DNS and DHCP findings
+    DnsService.cs       DNS over WMI: servers, zones, records, changes
+    DhcpApi.cs          DHCP Server Management API (dhcpsapi.dll) calls
+    DhcpService.cs      DHCP servers, scopes, leases, reservations, failover, changes
+    NetChecks.cs        DNS and DHCP findings
   Audit/
-    AuditCollector.cs  read-only health check over LDAP, WMI and SYSVOL
-    AuditModel.cs      data model and findings rules
-    AuditService.cs    runs the health check with the current connection
+    AuditCollector.cs   read-only health check over LDAP, WMI and SYSVOL
+    AuditModel.cs       data model and findings rules
+    AuditService.cs     runs the health check with the current connection
   Compliance/
     ComplianceEngine.cs  pass / fail / not assessed per control, framework thresholds
     Frameworks.cs        frameworks, control IDs and the checks mapped to each
   Ui/
     MainWindow.cs       shell: sidebar, results, object view, actions
     DashboardView.cs    home dashboard
-    AuditView.cs       Health page
+    AuditView.cs        Health page
     ComplianceView.cs   Health > Compliance section
     DnsView.cs          DNS page
     DhcpView.cs         DHCP page
     SectionPage.cs      page with a section menu, shared by DNS and DHCP
     NetDialogs.cs       zone/scope picker, new record, new reservation
     Pages.cs            pluggable object tabs (IDetailPage)
+    ObjectKpis.cs       number tiles at the top of the object view
+    DelegationView.cs   Delegation page and tabs
     Charts.cs           donut, legend, bar charts
     Controls.cs         UI helpers, data grid rows
     Dialogs.cs          themed dialogs

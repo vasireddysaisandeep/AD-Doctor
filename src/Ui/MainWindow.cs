@@ -575,7 +575,7 @@ namespace ADDoctor
             results.SelectionChanged += delegate
             {
                 ListBoxItem it = results.SelectedItem as ListBoxItem;
-                if (it != null && it.Tag is SearchHit) LoadObject((SearchHit)it.Tag, false);
+                if (it != null && it.Tag is SearchHit) Forget(LoadObject((SearchHit)it.Tag, false));
             };
             // clicking the already-selected row re-opens it (e.g. after Back, the dashboard or a failed load)
             results.PreviewMouseLeftButtonUp += delegate (object s, MouseButtonEventArgs e)
@@ -587,7 +587,7 @@ namespace ADDoctor
                 bool showing = !onDashboard && current != null && currentHit != null &&
                                string.Equals(currentHit.DistinguishedName, h.DistinguishedName, StringComparison.OrdinalIgnoreCase);
                 bool inFlight = string.Equals(loadingDn, h.DistinguishedName, StringComparison.OrdinalIgnoreCase);
-                if (!showing && !inFlight) { Task t = LoadObject(h, false); }
+                if (!showing && !inFlight) Forget(LoadObject(h, false));
             };
             dp.Children.Add(results);
             return col;
@@ -730,7 +730,7 @@ namespace ADDoctor
         {
             ConnectDialog dlg = new ConnectDialog(this, conn != null ? conn.Server : Settings.Get("server", ""), conn != null ? conn.User : "");
             if (dlg.ShowDialog() != true) return;
-            Task t = ConnectFlow(dlg.Server, dlg.User, dlg.Password, false);
+            Forget(ConnectFlow(dlg.Server, dlg.User, dlg.Password, false));
         }
 
         async Task ConnectFlow(string server, string user, string pass, bool startup)
@@ -1305,7 +1305,7 @@ namespace ADDoctor
             if (onDelegation) { DelegationAnalyzer.Invalidate(); ShowDelegation(); return; }
             if (onAudit) { RenderAudit(); return; }   // re-running the audit is a deliberate action (Run again)
             if (netPage != null) { ShowNet(netPage, true); return; }
-            if (currentHit != null) { Task t = LoadObject(currentHit, false); }
+            if (currentHit != null) Forget(LoadObject(currentHit, false));
         }
 
         void GoBack()
@@ -1313,7 +1313,7 @@ namespace ADDoctor
             if (history.Count == 0 && backToAudit && conn != null) { ShowAudit(); return; }
             if (history.Count == 0 && backToNet != null && conn != null) { ShowNet(backToNet, false); return; }
             if (history.Count == 0) { navDashboard.IsChecked = true; ShowDashboard(false); return; } // IsChecked does not raise Click
-            Task t = LoadObject(history.Pop(), false);
+            Forget(LoadObject(history.Pop(), false));
         }
 
         public async void OpenDn(string dn)
@@ -1499,6 +1499,9 @@ namespace ADDoctor
             wrap.Children.Add(bar);
             return wrap;
         }
+
+        /// <summary>Starts a task without waiting for it. The tasks passed here handle their own errors.</summary>
+        static void Forget(Task t) { }
 
         static Button Cmd(Button b)
         {
