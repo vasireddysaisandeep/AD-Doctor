@@ -2,22 +2,22 @@
 
 Built by **Parityfox Services LLP**. The branding text lives in one place: the `Brand` class in `src\Program.cs`.
 
-AD Doctor is a portable, single-EXE Windows app. It shows the health of the whole domain on a dashboard, then gives full detail on any user, computer, group or GPO: what is wrong, how to fix it, and a one-click fix. The **Audit** page runs a read-only security and configuration check of the domain and links every finding to the objects it affects.
+AD Doctor is a portable, single-EXE Windows app. It shows the health of the whole domain on a dashboard, then gives full detail on any user, computer, group or GPO: what is wrong, how to fix it, and a one-click fix. The **Health** page runs a read-only security and configuration check of the domain and links every finding to the objects it affects.
 
 - **No install, no RSAT, no third-party libraries.** It runs on Windows 10/11 or Server 2016+ with .NET Framework 4.8, which those systems already have.
 - **Modern UI.** Built with WPF, with Fluent icons, and sharp on high-DPI screens. There are two themes: **Daylight** (cool white with an indigo accent) and **Midnight** (deep navy). Choose **Light / Dark / System** at the bottom of the sidebar. *System* follows Windows and switches live, and your choice is remembered.
 - **Live data.** It queries AD directly, and queries every DC where values are not replicated.
 - **Audited.** Every fix action is logged.
 
-![AD Doctor dashboard, Daylight theme](docs/images/dashboard-v2.svg)
+![AD Doctor dashboard, Daylight theme](docs/images/dashboard-v3.svg)
 
-![Audit page with the High findings shown](docs/images/audit-v2.svg)
+![Health page, Overview section](docs/images/health-v3.svg)
 
 <sub>Illustrations drawn from the app's own theme colours and layout, with made-up sample data. They are not screenshots of a real domain.</sub>
 
 ## Download
 
-The current version is **2.0.0**. Download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it. There is nothing to install and no build tools are needed.
+The current version is **2.1.0**. Download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it. There is nothing to install and no build tools are needed.
 
 Windows may warn that the program is from an unknown publisher, because it isn't code-signed. Choose *More info → Run anyway*.
 
@@ -55,7 +55,7 @@ Releases are built by GitHub Actions: run **Build and release** from the Actions
 | Groups       |  ...           |  | [Unlock]  | | [Reset]   |   one-click fixes  |
 | Group Policy |                |  +-----------+ +-----------+                    |
 | Delegation   |                |  Overview | Logons | Member of | Group Policy   |
-| Audit        |                |  Security events | Change history | Attributes  |
+| Health       |                |  Security events | Change history | Attributes  |
 | Quick lists  |                |                                                 |
 | [domain]     |                |                                                 |
 +--------------+----------------+-------------------------------------------------+
@@ -85,7 +85,7 @@ The dashboard is a single page for the whole domain. **Every tile, donut slice, 
 
 ### Object view
 
-![Object view for a locked-out user, Midnight theme](docs/images/object-view-v2.svg)
+![Object view for a locked-out user, Midnight theme](docs/images/object-view-v3.svg)
 
 - **Header.** Shows status chips (Enabled/Disabled, Locked out, critical/warning counts) and action buttons. The most urgent fix is highlighted.
 - **Issue cards.** Every critical or warning finding gets a card that explains the problem. Where a fix exists, the card has a button: *Unlock now*, *Enable account*, *Reset password* or *Find lockout source*.
@@ -114,7 +114,7 @@ Double-click a row in any table to jump to that object. Shortcuts:
 
 ### Delegation
 
-![Delegation page with "By user" ticked](docs/images/delegation-v2.svg)
+![Delegation page with "By user" ticked](docs/images/delegation-v3.svg)
 
 Shows who has been delegated rights in the domain, entry by entry: the trustee, the exact permission, what it applies to and where it was granted.
 
@@ -130,18 +130,30 @@ Shows who has been delegated rights in the domain, entry by entry: the trustee, 
 
 Only explicitly granted entries are listed; an inherited entry is reported once, at the place it was granted. Reading permissions needs ordinary read access to the directory.
 
-### Audit
+### Health
 
-![Audit page with the High findings shown](docs/images/audit-v2.svg)
+![Health page, Overview section](docs/images/health-v3.svg)
 
-**Audit** in the sidebar runs a read-only security and configuration check of the connected domain, using the same credentials AD Doctor is connected with. The results appear right in the app.
+**Health** in the sidebar runs a read-only security and configuration check of the connected domain, using the same credentials AD Doctor is connected with. The results appear right in the app, organised in their own menu:
 
-- **Severity tiles** for Critical, High, Medium and Low findings. Click one to show only those findings; click an area chip to narrow down further.
-- **Finding cards** explain each problem, give the recommended fix, and list the affected objects. Click an affected user, computer, DC or GPO to open it in the object view, where the fix actions are. **Back** returns to the audit.
-- **Domain controllers:** reachability, core services, Print Spooler, LDAP signing, SMBv1, last backup and FSMO roles for every DC.
-- **Domain summary** and **Privileged groups** (with nested members counted).
-- **Change since last run:** the finding count is compared with the previous audit of the same domain on this PC.
-- **Honest about gaps:** a check that cannot run, for example because WMI is blocked to one DC, is listed under *Checks not collected* with the reason. It is never reported as a pass or a failure.
+| Section | What's on it |
+|---|---|
+| Overview | Severity tiles, findings by area, domain summary, and the critical and high findings to fix first |
+| Findings | Every finding, filtered by severity and area |
+| Domain controllers | Findings, plus every DC with site, OS, reachability, services, LDAP signing, SMBv1, last backup and roles; FSMO role holders |
+| Replication | Findings, plus every replication link with last success, failure count and last result |
+| Privileged access | Findings, privileged group sizes, krbtgt and built-in Administrator status, and every member with nesting resolved |
+| User accounts | Findings, counts, account issues, Kerberoastable accounts and stale users |
+| Computer accounts | Findings, counts, operating systems, unsupported OS, unconstrained delegation and stale computers |
+| Group Policy | Findings, GPO counts, unlinked, empty and disabled GPOs, GPP passwords in SYSVOL, SYSVOL state and FRS vs DFSR |
+| Security settings | Findings, the default password and lockout policy, LAPS coverage, Recycle Bin, functional levels, and LDAP signing, channel binding and SMBv1 on each DC |
+| Sites and trusts | Findings, sites with their subnet and DC counts, and every trust with SID filtering and selective authentication |
+| Not collected | Checks that could not run, with the reason |
+
+- **Severity tiles** for Critical, High, Medium and Low findings. Click one to open the matching findings.
+- **Finding cards** explain each problem, give the recommended fix, and list the affected objects. Click an affected user, computer, DC or GPO, or double-click a row in any table, to open it in the object view, where the fix actions are. **Back** returns to the same Health section.
+- **Change since last run:** the finding count is compared with the previous health check of the same domain on this PC.
+- **Honest about gaps:** a check that cannot run, for example because WMI is blocked to one DC, is listed under *Not collected* with the reason. It is never reported as a pass or a failure.
 
 | Area | Checks |
 |---|---|
@@ -154,7 +166,7 @@ Only explicitly granted entries are listed; an inherited entry is reported once,
 | Security settings | Password and lockout policy, FGPP, LDAP signing, LDAPS channel binding, SMBv1, LAPS, AD Recycle Bin, functional levels |
 | DNS, sites and trusts | Sites without subnets or DCs, SID filtering, selective authentication |
 
-Nothing in the directory is changed. The audit runs in the background, so you can keep using AD Doctor while it runs.
+Nothing in the directory is changed. The health check runs in the background, so you can keep using AD Doctor while it runs.
 
 ### Quick lists
 The sidebar quick lists cover:
@@ -191,13 +203,13 @@ Every action asks for confirmation. Each one is logged to `logs\actions_YYYY-MM.
 | Lockout list, Security events | Event Log Readers (or admin) on the DCs; Remote Event Log Management allowed through the firewall; auditing enabled |
 | Fix actions | The matching delegated rights in AD |
 | GPMC settings report | RSAT Group Policy Management |
-| Audit | Read access for most checks. Administrator rights on the DCs for the service, LDAP signing, SMBv1 and backup checks (WMI/RPC and SMB 445 to each DC). On a DC itself, start AD Doctor with *Run as administrator*. |
+| Health | Read access for most checks. Administrator rights on the DCs for the service, LDAP signing, SMBv1 and backup checks (WMI/RPC and SMB 445 to each DC). On a DC itself, start AD Doctor with *Run as administrator*. |
 
 Network ports used: LDAP 389 and SMB 445 (SYSVOL) to the DCs, plus RPC for event logs.
 
 ## Reporting a problem
 
-Open an issue on this repository with what you clicked, what you expected and what happened. For the audit, include the *Checks not collected* list if it is shown.
+Open an issue on this repository with what you clicked, what you expected and what happened. For the Health page, include the *Not collected* list if it is shown.
 
 ## Extending
 
@@ -219,13 +231,13 @@ src/
   AdActions.cs          fix actions + audit log
   AdDecode.cs, ObjectDetails.cs, Models.cs
   Audit/
-    AuditCollector.cs  read-only audit collection over LDAP, WMI and SYSVOL
-    AuditModel.cs      audit data model and findings rules
-    AuditService.cs    runs the audit with the current connection
+    AuditCollector.cs  read-only health check over LDAP, WMI and SYSVOL
+    AuditModel.cs      data model and findings rules
+    AuditService.cs    runs the health check with the current connection
   Ui/
     MainWindow.cs       shell: sidebar, results, object view, actions
     DashboardView.cs    home dashboard
-    AuditView.cs       Audit page
+    AuditView.cs       Health page
     Pages.cs            pluggable object tabs (IDetailPage)
     Charts.cs           donut, legend, bar charts
     Controls.cs         UI helpers, data grid rows

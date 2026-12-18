@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="780" viewBox="0 0 1280 780" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif">
+<rect width="1280" height="780" rx="12" fill="#F4F6FB"/>
+<rect x="0" y="0" width="1280" height="36" rx="0" fill="#ECEFF6"/>
+<path d="M0 12 A12 12 0 0 1 12 0 H1268 A12 12 0 0 1 1280 12 V36 H0Z" fill="#ECEFF6"/>
+<text x="16" y="23" font-size="12.5" font-weight="500" fill="#5B6477" text-anchor="start">AD Doctor</text>
+<text x="1264" y="23" font-size="11" font-weight="400" fill="#5B6477" text-anchor="end">Illustration · sample data</text>
+<rect x="0" y="36" width="220" height="744" rx="0" fill="#ECEFF6"/>
+<rect x="16" y="52" width="26" height="26" rx="7" fill="#4F5BD5"/>
+<text x="29" y="70" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle">AD</text>
+<text x="52" y="70" font-size="15" font-weight="700" fill="#111827" text-anchor="start">AD Doctor</text>
+<text x="22" y="104" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Dashboard</text>
+<text x="22" y="136" font-size="12" font-weight="600" fill="#5B6477" text-anchor="start">Browse</text>
+<text x="36" y="168" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Users</text>
+<text x="36" y="200" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Computers</text>
+<text x="36" y="232" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Groups</text>
+<text x="36" y="264" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">GPOs</text>
+<rect x="10" y="311" width="200" height="28" rx="6" fill="#E4E8FF"/>
+<rect x="10" y="317" width="3" height="16" rx="2" fill="#4F5BD5"/>
+<text x="22" y="296" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Delegation</text>
+<text x="22" y="328" font-size="13.5" font-weight="600" fill="#4F5BD5" text-anchor="start">Health</text>
+<text x="22" y="360" font-size="12" font-weight="600" fill="#5B6477" text-anchor="start">Quick lists</text>
+<text x="36" y="392" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Locked-out users</text>
+<text x="36" y="424" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Disabled users</text>
+<text x="36" y="456" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Pwd never expires</text>
+<text x="36" y="488" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Inactive 90+ days</text>
+<text x="36" y="520" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">No BitLocker key</text>
+<rect x="16" y="688" width="188" height="30" rx="8" fill="#FFFFFF" stroke="#E1E6EF"/>
+<rect x="18" y="690" width="60" height="26" rx="6" fill="#E4E8FF"/>
+<text x="48" y="708" font-size="12" font-weight="500" fill="#111827" text-anchor="middle">Light</text>
+<text x="110" y="708" font-size="12" font-weight="500" fill="#111827" text-anchor="middle">Dark</text>
+<text x="172" y="708" font-size="12" font-weight="500" fill="#111827" text-anchor="middle">System</text>
+<text x="18" y="736" font-size="12" font-weight="400" fill="#5B6477" text-anchor="start">corp.example.com</text>
+<text x="18" y="754" font-size="11" font-weight="400" fill="#5B6477" text-anchor="start">DC01 · PDC · 12 ms</text>
+<rect x="236" y="50" width="1028" height="40" rx="8" fill="#FFFFFF" stroke="#E1E6EF"/>
+<text x="254" y="75" font-size="13.5" font-weight="400" fill="#5B6477" text-anchor="start">Search users, computers, groups, GPOs…</text>
+<rect x="1206" y="59" width="44" height="22" rx="5" fill="#F6F8FC" stroke="#E1E6EF"/>
+<text x="1228" y="74" font-size="10.5" font-weight="500" fill="#5B6477" text-anchor="middle">Ctrl+K</text>
+<text x="236" y="122" font-size="22" font-weight="700" fill="#111827" text-anchor="start">Health</text>
+<text x="236" y="144" font-size="13" font-weight="400" fill="#5B6477" text-anchor="start">corp.example.com   ·   run 18 Dec 2026 09:42 in 1 min 12 s   ·   DC01</text>
+<rect x="1142" y="104" width="106" height="30" rx="6" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
+<text x="1195" y="124" font-size="13" font-weight="500" fill="#111827" text-anchor="middle">Run again</text>
+<rect x="236" y="156" width="236" height="24" rx="12" fill="#E5F6EC"/>
+<text x="354" y="172" font-size="11.5" font-weight="600" fill="#17784A" text-anchor="middle">3 fewer findings than on 11 Dec 2026</text>
+<rect x="236" y="196" width="214" height="30" rx="8" fill="#E4E8FF"/>
+<text x="250" y="216" font-size="13" font-weight="600" fill="#4F5BD5" text-anchor="start">Overview</text>
+<text x="250" y="250" font-size="13" font-weight="400" fill="#111827" text-anchor="start">Findings</text>
+<rect x="420" y="236" width="24" height="18" rx="9" fill="#FFF4D9"/>
+<text x="432" y="249" font-size="11" font-weight="600" fill="#9A5B00" text-anchor="middle">22</text>
+<text x="250" y="284" font-size="13" font-weight="400" fill="#111827" text-anchor="start">Domain controllers</text>
+<rect x="420" y="270" width="24" height="18" rx="9" fill="#FDECEC"/>
+<text x="432" y="283" font-size="11" font-weight="600" fill="#C8312B" text-anchor="middle">2</text>
+<text x="250" y="318" font-size="13" font-weight="400" fill="#111827" text-anchor="start">Replication</text>
+<text x="250" y="352" font-size="13" font-weight="400" fill="#111827" text-anchor="start">Privileged access</text>
+<rect x="420" y="338" width="24" height="18" rx="9" fill="#FFF4D9"/>
+<text x="432" y="351" font-size="11" font-weight="600" fill="#9A5B00" text-anchor="middle">4</text>
+<text x="250" y="386" font-size="13" font-weight="400" fill="#111827" text-anchor="start">User accounts</text>
+<rect x="420" y="372" width="24" height="18" rx="9" fill="#FFF4D9"/>
+<text x="432" y="385" font-size="11" font-weight="600" fill="#9A5B00" text-anchor="middle">5</text>
+<text x="250" y="420" font-size="13" font-weight="400" fill="#111827" text-anchor="start">Computer accounts</text>
+<rect x="420" y="406" width="24" height="18" rx="9" fill="#FFF4D9"/>
+<text x="432" y="419" font-size="11" font-weight="600" fill="#9A5B00" text-anchor="middle">3</text>
+<text x="250" y="454" font-size="13" font-weight="400" fill="#111827" text-anchor="start">Group Policy</text>
+<rect x="420" y="440" width="24" height="18" rx="9" fill="#FDECEC"/>
+<text x="432" y="453" font-size="11" font-weight="600" fill="#C8312B" text-anchor="middle">3</text>
+<text x="250" y="488" font-size="13" font-weight="400" fill="#111827" text-anchor="start">Security settings</text>
+<rect x="420" y="474" width="24" height="18" rx="9" fill="#FDECEC"/>
+<text x="432" y="487" font-size="11" font-weight="600" fill="#C8312B" text-anchor="middle">4</text>
+<text x="250" y="522" font-size="13" font-weight="400" fill="#111827" text-anchor="start">Sites and trusts</text>
+<rect x="420" y="508" width="24" height="18" rx="9" fill="#F6F8FC"/>
+<text x="432" y="521" font-size="11" font-weight="600" fill="#5B6477" text-anchor="middle">1</text>
+<text x="250" y="556" font-size="13" font-weight="400" fill="#111827" text-anchor="start">Not collected</text>
+<rect x="420" y="542" width="24" height="18" rx="9" fill="#FFF4D9"/>
+<text x="432" y="555" font-size="11" font-weight="600" fill="#9A5B00" text-anchor="middle">1</text>
+<rect x="466" y="196" width="190" height="92" rx="10" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
+<rect x="480" y="208" width="28" height="28" rx="7" fill="#FDECEC"/>
+<text x="494" y="227" font-size="14" font-weight="700" fill="#C8312B" text-anchor="middle">!</text>
+<text x="480" y="272" font-size="26" font-weight="600" fill="#C8312B" text-anchor="start">2</text>
+<text x="518" y="262" font-size="13" font-weight="600" fill="#111827" text-anchor="start">Critical</text>
+<text x="518" y="279" font-size="11.5" font-weight="400" fill="#5B6477" text-anchor="start">click to show these</text>
+<rect x="668" y="196" width="190" height="92" rx="10" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
+<rect x="682" y="208" width="28" height="28" rx="7" fill="#FEEDE3"/>
+<text x="696" y="227" font-size="14" font-weight="700" fill="#B4501C" text-anchor="middle">!</text>
+<text x="682" y="272" font-size="26" font-weight="600" fill="#B4501C" text-anchor="start">5</text>
+<text x="720" y="262" font-size="13" font-weight="600" fill="#111827" text-anchor="start">High</text>
+<text x="720" y="279" font-size="11.5" font-weight="400" fill="#5B6477" text-anchor="start">click to show these</text>
+<rect x="870" y="196" width="190" height="92" rx="10" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
+<rect x="884" y="208" width="28" height="28" rx="7" fill="#FFF4D9"/>
+<text x="898" y="227" font-size="14" font-weight="700" fill="#8A5A00" text-anchor="middle">!</text>
+<text x="884" y="272" font-size="26" font-weight="600" fill="#8A5A00" text-anchor="start">9</text>
+<text x="922" y="262" font-size="13" font-weight="600" fill="#111827" text-anchor="start">Medium</text>
+<text x="922" y="279" font-size="11.5" font-weight="400" fill="#5B6477" text-anchor="start">click to show these</text>
+<rect x="1072" y="196" width="190" height="92" rx="10" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
+<rect x="1086" y="208" width="28" height="28" rx="7" fill="#EBEFFF"/>
+<text x="1100" y="227" font-size="14" font-weight="700" fill="#3F4AC4" text-anchor="middle">i</text>
+<text x="1086" y="272" font-size="26" font-weight="600" fill="#3F4AC4" text-anchor="start">6</text>
+<text x="1124" y="262" font-size="13" font-weight="600" fill="#111827" text-anchor="start">Low</text>
+<text x="1124" y="279" font-size="11.5" font-weight="400" fill="#5B6477" text-anchor="start">click to show these</text>
+<rect x="466" y="302" width="392" height="300" rx="10" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
+<text x="482" y="328" font-size="14" font-weight="600" fill="#111827" text-anchor="start">Findings by area</text>
+<text x="482" y="352" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Domain controllers</text>
+<text x="842" y="352" font-size="12" font-weight="600" fill="#5B6477" text-anchor="end">2</text>
+<rect x="482" y="357" width="340" height="6" rx="3" fill="#F1F3F8"/>
+<rect x="482" y="357" width="136.0" height="6" rx="3" fill="#E5484D"/>
+<text x="482" y="383" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Replication</text>
+<text x="842" y="383" font-size="12" font-weight="600" fill="#5B6477" text-anchor="end">0</text>
+<rect x="482" y="388" width="340" height="6" rx="3" fill="#F1F3F8"/>
+<text x="482" y="414" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Privileged access</text>
+<text x="842" y="414" font-size="12" font-weight="600" fill="#5B6477" text-anchor="end">4</text>
+<rect x="482" y="419" width="340" height="6" rx="3" fill="#F1F3F8"/>
+<rect x="482" y="419" width="272.0" height="6" rx="3" fill="#F07B3F"/>
+<text x="482" y="445" font-size="12" font-weight="400" fill="#111827" text-anchor="start">User accounts</text>
+<text x="842" y="445" font-size="12" font-weight="600" fill="#5B6477" text-anchor="end">5</text>
+<rect x="482" y="450" width="340" height="6" rx="3" fill="#F1F3F8"/>
+<rect x="482" y="450" width="340.0" height="6" rx="3" fill="#F07B3F"/>
+<text x="482" y="476" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Computer accounts</text>
+<text x="842" y="476" font-size="12" font-weight="600" fill="#5B6477" text-anchor="end">3</text>
+<rect x="482" y="481" width="340" height="6" rx="3" fill="#F1F3F8"/>
+<rect x="482" y="481" width="204.0" height="6" rx="3" fill="#F07B3F"/>
+<text x="482" y="507" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Group Policy</text>
+<text x="842" y="507" font-size="12" font-weight="600" fill="#5B6477" text-anchor="end">3</text>
+<rect x="482" y="512" width="340" height="6" rx="3" fill="#F1F3F8"/>
+<rect x="482" y="512" width="204.0" height="6" rx="3" fill="#E5484D"/>
+<text x="482" y="538" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Security settings</text>
+<text x="842" y="538" font-size="12" font-weight="600" fill="#5B6477" text-anchor="end">4</text>
+<rect x="482" y="543" width="340" height="6" rx="3" fill="#F1F3F8"/>
+<rect x="482" y="543" width="272.0" height="6" rx="3" fill="#E5484D"/>
+<text x="482" y="569" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Sites and trusts</text>
+<text x="842" y="569" font-size="12" font-weight="600" fill="#5B6477" text-anchor="end">1</text>
+<rect x="482" y="574" width="340" height="6" rx="3" fill="#F1F3F8"/>
+<rect x="482" y="574" width="68.0" height="6" rx="3" fill="#5B6CF0"/>
+<rect x="872" y="302" width="392" height="300" rx="10" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
+<text x="888" y="328" font-size="14" font-weight="600" fill="#111827" text-anchor="start">Domain summary</text>
+<text x="888" y="356" font-size="12.5" font-weight="400" fill="#5B6477" text-anchor="start">Domain</text>
+<text x="1032" y="356" font-size="12.5" font-weight="600" fill="#111827" text-anchor="start">corp.example.com (CORP)</text>
+<text x="888" y="380" font-size="12.5" font-weight="400" fill="#5B6477" text-anchor="start">Functional level</text>
+<text x="1032" y="380" font-size="12.5" font-weight="600" fill="#111827" text-anchor="start">Windows2016Domain</text>
+<text x="888" y="404" font-size="12.5" font-weight="400" fill="#5B6477" text-anchor="start">Users</text>
+<text x="1032" y="404" font-size="12.5" font-weight="600" fill="#111827" text-anchor="start">4,412 enabled of 4,812</text>
+<text x="888" y="428" font-size="12.5" font-weight="400" fill="#5B6477" text-anchor="start">Computers</text>
+<text x="1032" y="428" font-size="12.5" font-weight="600" fill="#111827" text-anchor="start">3,051 enabled of 3,207</text>
+<text x="888" y="452" font-size="12.5" font-weight="400" fill="#5B6477" text-anchor="start">Domain controllers</text>
+<text x="1032" y="452" font-size="12.5" font-weight="600" fill="#111827" text-anchor="start">3</text>
+<text x="888" y="476" font-size="12.5" font-weight="400" fill="#5B6477" text-anchor="start">Password policy</text>
+<text x="1032" y="476" font-size="12.5" font-weight="600" fill="#111827" text-anchor="start">min 8 chars, complexity on</text>
+<text x="888" y="500" font-size="12.5" font-weight="400" fill="#5B6477" text-anchor="start">Lockout</text>
+<text x="1032" y="500" font-size="12.5" font-weight="600" fill="#111827" text-anchor="start">after 10 bad attempts</text>
+<text x="888" y="524" font-size="12.5" font-weight="400" fill="#5B6477" text-anchor="start">LAPS</text>
+<text x="1032" y="524" font-size="12.5" font-weight="600" fill="#111827" text-anchor="start">Windows LAPS, 92% of computers</text>
+<text x="888" y="548" font-size="12.5" font-weight="400" fill="#5B6477" text-anchor="start">AD Recycle Bin</text>
+<text x="1032" y="548" font-size="12.5" font-weight="600" fill="#111827" text-anchor="start">Enabled</text>
+<text x="888" y="572" font-size="12.5" font-weight="400" fill="#5B6477" text-anchor="start">krbtgt password</text>
+<text x="1032" y="572" font-size="12.5" font-weight="600" fill="#111827" text-anchor="start">changed 412 days ago</text>
+<text x="466" y="632" font-size="16" font-weight="600" fill="#111827" text-anchor="start">Fix first</text>
+<rect x="466" y="646" width="798" height="118" rx="10" fill="#FFFFFF" stroke="#E1E6EF" stroke-width="1"/>
+<clipPath id="cf"><rect x="466" y="646" width="798" height="118" rx="10"/></clipPath>
+<rect x="466" y="646" width="5" height="118" fill="#E5484D" clip-path="url(#cf)"/>
+<rect x="486" y="660" width="62" height="20" rx="10" fill="#FDECEC"/>
+<text x="517" y="674" font-size="11.5" font-weight="600" fill="#C8312B" text-anchor="middle">Critical</text>
+<text x="558" y="674" font-size="12.5" font-weight="400" fill="#5B6477" text-anchor="start">Group Policy</text>
+<text x="1248" y="674" font-size="12" font-weight="400" fill="#5B6477" text-anchor="end">1 affected</text>
+<text x="486" y="702" font-size="15" font-weight="600" fill="#111827" text-anchor="start">GPP passwords (cpassword) found in SYSVOL</text>
+<text x="486" y="722" font-size="13" font-weight="400" fill="#5B6477" text-anchor="start">Group Policy Preferences passwords can be decrypted by any domain user.</text>
+<rect x="486" y="734" width="762" height="22" rx="6" fill="#F6F8FC"/>
+<text x="498" y="750" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Recommended fix: delete the preference items, then change every password that was stored.</text>
+</svg>

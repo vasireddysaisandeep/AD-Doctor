@@ -17,7 +17,7 @@
 <text x="36" y="232" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">Groups</text>
 <text x="36" y="264" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">GPOs</text>
 <text x="22" y="296" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">Delegation</text>
-<text x="22" y="328" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">Audit</text>
+<text x="22" y="328" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">Health</text>
 <text x="22" y="360" font-size="12" font-weight="600" fill="#94A0B8" text-anchor="start">Quick lists</text>
 <text x="36" y="392" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">Locked-out users</text>
 <text x="36" y="424" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">Disabled users</text>

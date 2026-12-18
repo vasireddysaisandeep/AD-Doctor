@@ -14,6 +14,7 @@ namespace ADDoctor
         public DateTime Started, Finished;
         public int? PreviousTotal;          // finding count of the last run on this PC, if any
         public DateTime? PreviousRun;
+        public string Section;              // the Health menu section last shown
     }
 
     /// <summary>Runs the read-only audit with the credentials AD Doctor is already connected with.</summary>

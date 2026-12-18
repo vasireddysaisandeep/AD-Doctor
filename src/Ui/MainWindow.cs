@@ -42,7 +42,7 @@ namespace ADDoctor
         DashboardData dash;
         bool onDashboard = true;
         bool onDelegation;            // the domain-wide "Delegation" page is showing
-        bool onAudit;                // the "Audit" page is showing
+        bool onAudit;                // the "Health" page is showing
         AuditResult audit;          // last completed audit of the connected domain
         AuditProgressView auditRun; // non-null while an audit is running
         string auditError;           // why the last audit failed, shown on the intro page
@@ -465,7 +465,7 @@ namespace ADDoctor
             nav.Children.Add(navGroups); nav.Children.Add(navGpos);
             navDelegation = Nav("Delegation", Glyph.Shield, ShowDelegation);
             nav.Children.Add(navDelegation);
-            navAudit = Nav("Audit", Glyph.Report, ShowAudit);
+            navAudit = Nav("Health", Glyph.Report, ShowAudit);
             nav.Children.Add(navAudit);
 
             // ---- quick lists (collapsible, with live counts)
@@ -917,7 +917,7 @@ namespace ADDoctor
             if (audit != null)
             {
                 try { main.Content = new AuditView(audit, OpenAuditItem, RunAudit).Root; }
-                catch (Exception ex) { main.Content = EmptyState("Audit failed to render", ex.Message); }
+                catch (Exception ex) { main.Content = EmptyState("Health failed to render", ex.Message); }
                 return;
             }
             main.Content = AuditView.Intro(conn.DomainDns, RunAudit, auditError, NeedsElevationTip());
@@ -944,20 +944,20 @@ namespace ADDoctor
             {
                 Dispatcher.BeginInvoke(new Action(delegate { pv.Update(m, p); }));
             };
-            SetBusy(true, "Running the audit of " + c.DomainDns + "...");
+            SetBusy(true, "Running the health check of " + c.DomainDns + "...");
             try
             {
                 AuditResult r = await Task.Run(() => AuditService.Run(c, progress));
                 if (c != conn) return;
                 audit = r;
-                SetStatus("Audit finished: " + r.Findings.Count + " finding(s)" +
+                SetStatus("Health check finished: " + r.Findings.Count + " finding(s)" +
                     (r.Data.Errors.Count > 0 ? ", " + r.Data.Errors.Count + " check(s) not collected." : "."));
             }
             catch (Exception ex)
             {
                 if (c != conn) return;
                 auditError = AdActions.Friendly(ex);
-                SetStatus("Audit failed.");
+                SetStatus("Health check failed.");
             }
             finally
             {

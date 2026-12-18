@@ -10,7 +10,7 @@ using System.Windows.Media;
 namespace ADDoctor
 {
     /// <summary>
-    /// Domain-wide "Audit" page: the read-only security and configuration check,
+    /// Domain-wide "Health" page: the read-only security and configuration check,
     /// shown natively. Affected objects open in the object view, so a finding leads straight to its fix.
     /// </summary>
     public class AuditView
@@ -19,8 +19,6 @@ namespace ADDoctor
 
         readonly AuditResult r;
         readonly Action<string, string> open;      // (kind, value): "sam", "gpoguid" or "gponame"
-        readonly StackPanel filterHost = new StackPanel();
-        readonly StackPanel list = new StackPanel();
         string sevFilter, catFilter;
 
         public FrameworkElement Root { get; private set; }
@@ -81,12 +79,12 @@ namespace ADDoctor
             ic.Child = g;
             sp.Children.Add(ic);
 
-            sp.Children.Add(U.M(U.Text("Audit", 26, FontWeights.SemiBold, "Text"), 0, 16, 0, 4));
+            sp.Children.Add(U.M(U.Text("Health", 26, FontWeights.SemiBold, "Text"), 0, 16, 0, 4));
             sp.Children.Add(U.Wrap(U.Dim("A read-only security and configuration check of " + domain + ". Every finding is scored by severity, " +
                 "comes with a recommendation, and lists the affected objects, which you can open here to fix them.", 14)));
 
             if (!string.IsNullOrEmpty(error))
-                sp.Children.Add(U.M(U.Banner("The last audit failed: " + error, Glyph.Error, "CritBg", "CritFg"), 0, 16, 0, 0));
+                sp.Children.Add(U.M(U.Banner("The last health check failed: " + error, Glyph.Error, "CritBg", "CritFg"), 0, 16, 0, 0));
             if (elevationTip)
                 sp.Children.Add(U.M(U.Banner("AD Doctor is running on a domain controller without administrator rights. " +
                     "To include the local service, LDAP signing and SMBv1 checks, restart it with Run as administrator.", Glyph.Warning, "WarnBg", "WarnFg"), 0, 16, 0, 0));
@@ -120,7 +118,7 @@ namespace ADDoctor
             card.Margin = new Thickness(0, 20, 0, 18);
             sp.Children.Add(card);
 
-            Button go = U.Btn("Run audit", Glyph.Shield, run, "AccentBtn");
+            Button go = U.Btn("Run health check", Glyph.Shield, run, "AccentBtn");
             go.HorizontalAlignment = HorizontalAlignment.Left;
             go.Padding = new Thickness(18, 9, 18, 9);
             sp.Children.Add(go);
@@ -136,23 +134,76 @@ namespace ADDoctor
 
         // ============================================================ results
 
+        /// <summary>The Health menu, in report order. Each section lists its own findings first, then the collected data.</summary>
+        static readonly string[] Sections =
+        {
+            "Overview", "Findings", "Domain controllers", "Replication", "Privileged access", "User accounts",
+            "Computer accounts", "Group Policy", "Security settings", "Sites and trusts", "Not collected"
+        };
+
+        /// <summary>Finding categories shown under each section.</summary>
+        static string[] CategoriesOf(string section)
+        {
+            switch (section)
+            {
+                case "Domain controllers": return new string[] { "Domain Controllers" };
+                case "Replication": return new string[] { "Replication" };
+                case "Privileged access": return new string[] { "Privileged Access" };
+                case "User accounts": return new string[] { "User Accounts" };
+                case "Computer accounts": return new string[] { "Computer Accounts" };
+                case "Group Policy": return new string[] { "Group Policy" };
+                case "Security settings": return new string[] { "Security Settings" };
+                case "Sites and trusts": return new string[] { "DNS & Sites", "Trusts" };
+                default: return new string[0];
+            }
+        }
+
+        static string SectionOf(string category)
+        {
+            foreach (string s in Sections)
+                if (Array.IndexOf(CategoriesOf(s), category) >= 0) return s;
+            return "Findings";
+        }
+
+        static string SectionGlyph(string s)
+        {
+            switch (s)
+            {
+                case "Overview": return Glyph.Dashboard;
+                case "Findings": return Glyph.Warning;
+                case "Domain controllers": return Glyph.Server;
+                case "Replication": return Glyph.Refresh;
+                case "Privileged access": return Glyph.Key;
+                case "User accounts": return Glyph.User;
+                case "Computer accounts": return Glyph.Computer;
+                case "Group Policy": return Glyph.Gpo;
+                case "Security settings": return Glyph.Shield;
+                case "Sites and trusts": return Glyph.Globe;
+                default: return Glyph.Info;
+            }
+        }
+
+        readonly Dictionary<string, RadioButton> menu = new Dictionary<string, RadioButton>();
+        readonly ScrollViewer bodyScroll = new ScrollViewer();
+        StackPanel filterHost, list;
+
         public AuditView(AuditResult result, Action<string, string> open, Action rerun)
         {
             r = result;
             this.open = open;
 
-            StackPanel root = new StackPanel();
-            root.Margin = new Thickness(28, 22, 16, 24);
+            DockPanel root = new DockPanel();
 
             // ---------------- header
             DockPanel head = new DockPanel();
-            head.Margin = new Thickness(0, 0, 12, 16);
+            head.Margin = new Thickness(28, 22, 28, 14);
+            DockPanel.SetDock(head, Dock.Top);
             StackPanel btns = U.Row(U.Btn("Run again", Glyph.Refresh, rerun, "Btn"));
             btns.VerticalAlignment = VerticalAlignment.Top;
             DockPanel.SetDock(btns, Dock.Right);
             head.Children.Add(btns);
             StackPanel titles = new StackPanel();
-            titles.Children.Add(U.Text("Audit", 26, FontWeights.SemiBold, "Text"));
+            titles.Children.Add(U.Text("Health", 26, FontWeights.SemiBold, "Text"));
             TimeSpan took = r.Finished - r.Started;
             titles.Children.Add(U.Trim(U.Dim(r.Domain + "   ·   run " + r.Finished.ToString("dd MMM yyyy HH:mm", CultureInfo.CurrentCulture) +
                 " in " + (took.TotalMinutes >= 1 ? ((int)took.TotalMinutes) + " min " + took.Seconds + " s" : ((int)took.TotalSeconds) + " s") +
@@ -171,36 +222,464 @@ namespace ADDoctor
             head.Children.Add(titles);
             root.Children.Add(head);
 
-            // ---------------- not collected
+            // ---------------- section menu
+            StackPanel nav = new StackPanel();
+            nav.Margin = new Thickness(0, 0, 10, 0);
+            foreach (string s in Sections)
+            {
+                string sec = s;
+                int count = sec == "Findings" ? r.Findings.Count : sec == "Not collected" ? r.Data.Errors.Count : CountIn(sec);
+                RadioButton rb = new RadioButton();
+                Style st = U.S("Nav");
+                if (st != null) rb.Style = st;
+                rb.GroupName = "health-sections";
+                Grid g = new Grid();
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                g.Children.Add(U.Icon(SectionGlyph(sec), 14, null));
+                TextBlock t = U.Trim(U.Text(sec, 13, FontWeights.Normal, null));
+                t.Margin = new Thickness(10, 0, 6, 0);
+                Grid.SetColumn(t, 1);
+                g.Children.Add(t);
+                if (sec != "Overview" && count > 0)
+                {
+                    string worst = sec == "Not collected" ? null : WorstIn(sec);
+                    Border badge = U.Chip(N(count), null, worst == "Critical" ? "CritBg" : sec == "Not collected" || worst == "High" || worst == "Medium" ? "WarnBg" : "Surface2",
+                        worst == "Critical" ? "CritFg" : sec == "Not collected" || worst == "High" || worst == "Medium" ? "WarnFg" : "TextDim");
+                    badge.Margin = new Thickness(0);
+                    Grid.SetColumn(badge, 2);
+                    g.Children.Add(badge);
+                }
+                rb.Content = g;
+                rb.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+                rb.Click += delegate { Show(sec); };
+                menu[sec] = rb;
+                nav.Children.Add(rb);
+            }
+            Border navHost = new Border();
+            navHost.Width = 230;
+            navHost.Padding = new Thickness(18, 4, 0, 16);
+            navHost.Child = nav;
+            DockPanel.SetDock(navHost, Dock.Left);
+            root.Children.Add(navHost);
+
+            // ---------------- section body
+            bodyScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            root.Children.Add(bodyScroll);
+
+            Root = root;
+            Show(string.IsNullOrEmpty(r.Section) || Array.IndexOf(Sections, r.Section) < 0 ? "Overview" : r.Section);
+        }
+
+        /// <summary>Opens one section of the Health menu. The choice is kept on the result, so Back from an object returns to it.</summary>
+        void Show(string section)
+        {
+            r.Section = section;
+            RadioButton rb;
+            if (menu.TryGetValue(section, out rb)) rb.IsChecked = true;
+
+            StackPanel sp = new StackPanel();
+            sp.Margin = new Thickness(8, 4, 28, 28);
+            if (section != "Overview" && section != "Findings")
+                sp.Children.Add(U.M(U.Text(section, 18, FontWeights.SemiBold, "Text"), 0, 0, 0, 12));
+
+            switch (section)
+            {
+                case "Overview": Overview(sp); break;
+                case "Findings":
+                    filterHost = new StackPanel();
+                    list = new StackPanel();
+                    list.Margin = new Thickness(0, 4, 0, 0);
+                    sp.Children.Add(filterHost);
+                    sp.Children.Add(list);
+                    Render();
+                    break;
+                case "Domain controllers": SectionFindings(sp, section); DomainControllers(sp); break;
+                case "Replication": SectionFindings(sp, section); Replication(sp); break;
+                case "Privileged access": SectionFindings(sp, section); Privileged(sp); break;
+                case "User accounts": SectionFindings(sp, section); Users(sp); break;
+                case "Computer accounts": SectionFindings(sp, section); Computers(sp); break;
+                case "Group Policy": SectionFindings(sp, section); GroupPolicy(sp); break;
+                case "Security settings": SectionFindings(sp, section); SecuritySettings(sp); break;
+                case "Sites and trusts": SectionFindings(sp, section); SitesAndTrusts(sp); break;
+                default: NotCollected(sp); break;
+            }
+            bodyScroll.Content = sp;
+            bodyScroll.ScrollToTop();
+        }
+
+        int CountIn(string section)
+        {
+            string[] cats = CategoriesOf(section);
+            int n = 0;
+            foreach (DomainAudit.Finding f in r.Findings) if (Array.IndexOf(cats, f.Category) >= 0) n++;
+            return n;
+        }
+
+        string WorstIn(string section)
+        {
+            string[] cats = CategoriesOf(section);
+            int best = 99; string worst = null;
+            foreach (DomainAudit.Finding f in r.Findings)
+            {
+                if (Array.IndexOf(cats, f.Category) < 0) continue;
+                int i = Array.IndexOf(Sevs, f.Severity);
+                if (i >= 0 && i < best) { best = i; worst = f.Severity; }
+            }
+            return worst;
+        }
+
+        // ============================================================ sections
+
+        void Overview(StackPanel sp)
+        {
             if (r.Data.Errors.Count > 0)
             {
                 Border b = U.Banner(r.Data.Errors.Count + " check(s) could not be collected, so they are left out of the findings rather than reported as passed. " +
-                    "Details are at the bottom of this page.", Glyph.Warning, "WarnBg", "WarnFg");
-                b.Margin = new Thickness(0, 0, 12, 14);
-                root.Children.Add(b);
+                    "See Not collected for the reasons.", Glyph.Warning, "WarnBg", "WarnFg");
+                b.Cursor = Cursors.Hand;
+                b.MouseLeftButtonUp += delegate { Show("Not collected"); };
+                sp.Children.Add(b);
             }
 
-            root.Children.Add(filterHost);
-            list.Margin = new Thickness(0, 4, 12, 0);
-            root.Children.Add(list);
-            Render();
+            WrapPanel tiles = new WrapPanel();
+            foreach (string s in Sevs)
+            {
+                string sev = s;
+                tiles.Children.Add(SevTile(sev, Count(sev, null), false, delegate { sevFilter = sev; catFilter = null; Show("Findings"); }));
+            }
+            sp.Children.Add(tiles);
 
-            // ---------------- domain controllers, summary, privileged groups
             WrapPanel more = new WrapPanel();
-            more.Margin = new Thickness(0, 18, 0, 0);
-            Border dcs = DashboardView.Card("Domain controllers", Glyph.Server, DcTable(), double.NaN);
-            dcs.MinWidth = 820;
-            more.Children.Add(dcs);
-            more.Children.Add(DashboardView.Card("Domain summary", Glyph.Info, Summary(), 460));
-            more.Children.Add(DashboardView.Card("Privileged groups", Glyph.Shield, PrivBars(), 400));
-            if (r.Data.Errors.Count > 0)
-                more.Children.Add(DashboardView.Card("Checks not collected", Glyph.Warning, ErrorTable(), 820));
-            root.Children.Add(more);
+            more.Margin = new Thickness(0, 8, 0, 0);
+            List<DashItem> areas = new List<DashItem>();
+            foreach (string s in Sections)
+            {
+                if (CategoriesOf(s).Length == 0) continue;
+                int n = CountIn(s);
+                string w = WorstIn(s);
+                areas.Add(new DashItem(s, n, n == 0 ? DashboardService.Green : SevHex(w), s));
+            }
+            StackPanel areaBox = new StackPanel();
+            areaBox.Children.Add(Charts.Bars(areas, delegate (DashItem i) { if (i != null) Show(i.ListKey); }));
+            areaBox.Children.Add(U.M(U.Wrap(U.Dim("Findings per area, coloured by the most severe one. Click an area to open it.", 12)), 0, 8, 0, 0));
+            more.Children.Add(Card("Findings by area", Glyph.List, areaBox, 460));
+            more.Children.Add(Card("Domain summary", Glyph.Info, Summary(), 460));
+            sp.Children.Add(more);
 
-            ScrollViewer sv = new ScrollViewer();
-            sv.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-            sv.Content = root;
-            Root = sv;
+            // the most urgent findings, so the overview answers "what do I fix first"
+            List<DomainAudit.Finding> top = new List<DomainAudit.Finding>();
+            foreach (DomainAudit.Finding f in r.Findings)
+                if ((f.Severity == "Critical" || f.Severity == "High") && top.Count < 5) top.Add(f);
+            sp.Children.Add(U.M(U.Text(top.Count > 0 ? "Fix first" : "No critical or high findings", 16, FontWeights.SemiBold, "Text"), 0, 14, 0, 10));
+            foreach (DomainAudit.Finding f in top) sp.Children.Add(FindingCard(f));
+            if (top.Count > 0 && r.Findings.Count > top.Count)
+            {
+                Button all = U.Btn("Show all " + N(r.Findings.Count) + " findings", Glyph.ChevronRight, delegate { sevFilter = null; catFilter = null; Show("Findings"); }, "Btn");
+                all.HorizontalAlignment = HorizontalAlignment.Left;
+                sp.Children.Add(all);
+            }
+        }
+
+        void SectionFindings(StackPanel sp, string section)
+        {
+            string[] cats = CategoriesOf(section);
+            int n = 0;
+            foreach (DomainAudit.Finding f in r.Findings)
+            {
+                if (Array.IndexOf(cats, f.Category) < 0) continue;
+                sp.Children.Add(FindingCard(f));
+                n++;
+            }
+            if (n == 0) sp.Children.Add(U.Banner("No findings in this area. Every check here that could run passed.", Glyph.Check, "OkBg", "OkFg"));
+            sp.Children.Add(new Border { Height = 8 });
+        }
+
+        void DomainControllers(StackPanel sp)
+        {
+            sp.Children.Add(Block("Domain controllers", Glyph.Server, DcTable()));
+            DomainAudit.FsmoInfo f = r.Data.Domain.FSMO;
+            sp.Children.Add(Block("FSMO roles", Glyph.Key, Kv(
+                Pair("PDC emulator", f.PDC), Pair("RID master", f.RID), Pair("Infrastructure master", f.Infrastructure),
+                Pair("Schema master", f.Schema), Pair("Domain naming master", f.Naming))));
+        }
+
+        void Replication(StackPanel sp)
+        {
+            List<GridRow> rows = new List<GridRow>();
+            foreach (DomainAudit.ReplLink l in r.Data.Replication)
+            {
+                GridRow row = new GridRow(l.Server, l.Partner, l.Partition, When(l.LastSuccess), N(l.ConsecutiveFailures),
+                    l.LastResult == 0 ? "Success" : "Error " + l.LastResult).WithTag(l.Server);
+                if (l.ConsecutiveFailures > 0) row.Sev(Severity.Critical);
+                else if (!l.LastSuccess.HasValue || (DateTime.UtcNow - l.LastSuccess.Value).TotalHours > 24) row.Sev(Severity.Warning);
+                rows.Add(row);
+            }
+            sp.Children.Add(Block("Replication links", Glyph.Refresh, TableOf(rows, OpenComputer,
+                "Server|140", "Partner|140", "Partition|*", "Last success|150", "Failures|80", "Last result|110")));
+        }
+
+        void Privileged(StackPanel sp)
+        {
+            DomainAudit.PrivInfo p = r.Data.Privileged;
+            WrapPanel w = new WrapPanel();
+            w.Children.Add(Card("Privileged groups", Glyph.Shield, PrivBars(), 460));
+            DomainAudit.AdminAccount a = p.Administrator;
+            w.Children.Add(Card("Key accounts", Glyph.Key, Kv(
+                Pair("krbtgt password", p.KrbtgtPwdLastSet.HasValue ? "changed " + Days(p.KrbtgtPwdLastSet.Value) + " ago" : "Not collected"),
+                Pair("Built-in Administrator", string.IsNullOrEmpty(a.Sam) ? "Not collected" : a.Sam + (a.Enabled ? ", enabled" : ", disabled")),
+                Pair("Administrator password", a.PwdLastSet.HasValue ? "changed " + Days(a.PwdLastSet.Value) + " ago" : "-"),
+                Pair("Administrator last logon", When(a.LastLogon))), 460));
+            sp.Children.Add(w);
+
+            List<GridRow> rows = new List<GridRow>();
+            foreach (DomainAudit.PrivGroup g in p.Groups)
+                foreach (DomainAudit.PrivMember m in g.Members)
+                {
+                    GridRow row = new GridRow(g.Name, m.Sam, m.Enabled ? "Yes" : "No", When(m.PwdLastSet), m.PwdNeverExpires ? "Yes" : "No",
+                        m.HasSPN ? "Yes" : "No", When(m.LastLogon)).WithTag(m.Sam);
+                    if (m.HasSPN) row.Sev(Severity.Warning);
+                    rows.Add(row);
+                }
+            sp.Children.Add(Block("Members (nesting resolved)", Glyph.Group, TableOf(rows, OpenSam,
+                "Group|190", "Account|160", "Enabled|80", "Password set|150", "Never expires|110", "SPN|60", "Last logon|*")));
+        }
+
+        void Users(StackPanel sp)
+        {
+            DomainAudit.UserInfo u = r.Data.Users;
+            sp.Children.Add(Block("Summary", Glyph.User, Kv(
+                Pair("Users", N(u.Enabled) + " enabled of " + N(u.Total)),
+                Pair("Stale (inactive > " + r.Options.StaleUserDays + " days)", N(u.Stale.Count)),
+                Pair("Password never expires", N(u.PwdNeverExpires.Count)),
+                Pair("Password not required", N(u.PwdNotRequired.Count)),
+                Pair("Reversible encryption", N(u.ReversibleEncryption.Count)),
+                Pair("AS-REP roastable", N(u.AsRepRoastable.Count)),
+                Pair("With SPNs (Kerberoastable)", N(u.Kerberoastable.Count)),
+                Pair("With SID history", N(u.SIDHistory.Count)))));
+
+            List<GridRow> issues = new List<GridRow>();
+            AddNames(issues, u.PwdNotRequired, "Password not required", Severity.Critical);
+            AddNames(issues, u.ReversibleEncryption, "Reversible encryption", Severity.Critical);
+            AddNames(issues, u.AsRepRoastable, "AS-REP roastable", Severity.Critical);
+            AddNames(issues, u.SIDHistory, "SID history", Severity.Warning);
+            AddNames(issues, u.PwdNeverExpires, "Password never expires", Severity.Info);
+            sp.Children.Add(Block("Account issues", Glyph.Warning, TableOf(issues, OpenSam, "Account|220", "Issue|*")));
+
+            List<GridRow> kerb = new List<GridRow>();
+            foreach (DomainAudit.SpnUser k in u.Kerberoastable)
+            {
+                GridRow row = new GridRow(k.Sam, k.SPN, k.Privileged ? "Yes" : "No").WithTag(k.Sam);
+                if (k.Privileged) row.Sev(Severity.Critical);
+                kerb.Add(row);
+            }
+            sp.Children.Add(Block("Kerberoastable accounts", Glyph.Key, TableOf(kerb, OpenSam, "Account|200", "Service principal name|*", "Privileged|90")));
+
+            List<GridRow> stale = new List<GridRow>();
+            foreach (DomainAudit.StaleUser s in u.Stale) stale.Add(new GridRow(s.Sam, When(s.LastLogon)).WithTag(s.Sam));
+            sp.Children.Add(Block("Stale users", Glyph.Clock, TableOf(stale, OpenSam, "Account|240", "Last logon|*")));
+        }
+
+        void Computers(StackPanel sp)
+        {
+            DomainAudit.ComputerInfo c = r.Data.Computers;
+            WrapPanel w = new WrapPanel();
+            w.Children.Add(Card("Summary", Glyph.Computer, Kv(
+                Pair("Computers", N(c.Enabled) + " enabled of " + N(c.Total)),
+                Pair("Stale (inactive > " + r.Options.StaleComputerDays + " days)", N(c.Stale.Count)),
+                Pair("Unsupported OS", N(c.Unsupported.Count)),
+                Pair("Unconstrained delegation", N(c.UnconstrainedDelegation.Count)),
+                Pair("Machine account quota", N(r.Data.Domain.MachineAccountQuota))), 460));
+            List<DashItem> os = new List<DashItem>();
+            string[] pal = { DashboardService.Blue, DashboardService.Teal, DashboardService.Purple, DashboardService.Orange, DashboardService.Pink, DashboardService.Green, DashboardService.Amber, DashboardService.Slate };
+            for (int i = 0; i < c.OSBreakdown.Count && i < 10; i++)
+                os.Add(new DashItem(c.OSBreakdown[i].OS ?? "Unknown", c.OSBreakdown[i].Count, pal[i % pal.Length], null));
+            w.Children.Add(Card("Operating systems", Glyph.Computer, os.Count > 0 ? Charts.Bars(os, null) : (UIElement)U.Dim("Not collected.", 12.5), 460));
+            sp.Children.Add(w);
+
+            List<GridRow> un = new List<GridRow>();
+            foreach (DomainAudit.NamedOS n in c.Unsupported) un.Add(new GridRow(n.Name, n.OS).WithTag(n.Name).Sev(Severity.Warning));
+            sp.Children.Add(Block("Unsupported operating systems", Glyph.Warning, TableOf(un, OpenComputer, "Computer|220", "Operating system|*")));
+
+            List<GridRow> ud = new List<GridRow>();
+            foreach (string n in c.UnconstrainedDelegation) ud.Add(new GridRow(n).WithTag(n).Sev(Severity.Critical));
+            sp.Children.Add(Block("Unconstrained delegation (not DCs)", Glyph.Key, TableOf(ud, OpenComputer, "Computer|*")));
+
+            List<GridRow> st = new List<GridRow>();
+            foreach (DomainAudit.StaleComputer s in c.Stale) st.Add(new GridRow(s.Name, s.OS, When(s.LastLogon)).WithTag(s.Name));
+            sp.Children.Add(Block("Stale computers", Glyph.Clock, TableOf(st, OpenComputer, "Computer|200", "Operating system|*", "Last logon|150")));
+        }
+
+        void GroupPolicy(StackPanel sp)
+        {
+            DomainAudit.GpoInfo g = r.Data.GPO;
+            if (g == null) { sp.Children.Add(U.Banner("Group Policy was not collected. See Not collected for the reason.", Glyph.Warning, "WarnBg", "WarnFg")); return; }
+            sp.Children.Add(Block("Summary", Glyph.Gpo, Kv(
+                Pair("GPOs", N(g.Total) + " in total, " + N(g.Linked) + " linked"),
+                Pair("Unlinked", N(g.Unlinked.Count)), Pair("Empty", N(g.Empty.Count)), Pair("Disabled", N(g.Disabled.Count)),
+                Pair("GPP passwords in SYSVOL", N(g.CPassword.Count)),
+                Pair("SYSVOL share", g.SysvolOk ? "Reachable on every DC" : "Not reachable on every DC (or not checked)"),
+                Pair("SYSVOL replication", g.SysvolDFSR == true ? "DFSR" : g.SysvolDFSR == false ? "FRS" : "Not collected"))));
+
+            List<GridRow> rows = new List<GridRow>();
+            foreach (DomainAudit.GpoRef x in g.Unlinked) rows.Add(new GridRow(x.Name, "Unlinked", When(x.Modified)).WithTag(x.Name));
+            foreach (DomainAudit.GpoRef x in g.Empty) rows.Add(new GridRow(x.Name, "Empty", When(x.Modified)).WithTag(x.Name));
+            foreach (DomainAudit.GpoRef x in g.Disabled) rows.Add(new GridRow(x.Name, "All settings disabled", When(x.Modified)).WithTag(x.Name));
+            sp.Children.Add(Block("GPOs to review", Glyph.Gpo, TableOf(rows, delegate (GridRow row) { string n = row.Tag as string; if (!string.IsNullOrEmpty(n)) open("gponame", n); },
+                "GPO|*", "Issue|180", "Modified|150")));
+
+            List<GridRow> cp = new List<GridRow>();
+            foreach (DomainAudit.PathRef x in g.CPassword) cp.Add(new GridRow(x.Path).Sev(Severity.Critical));
+            sp.Children.Add(Block("GPP passwords (cpassword) in SYSVOL", Glyph.Lock, TableOf(cp, null, "File|*")));
+        }
+
+        void SecuritySettings(StackPanel sp)
+        {
+            DomainAudit.SecurityInfo s = r.Data.Security;
+            DomainAudit.PasswordPolicyInfo p = s.PasswordPolicy;
+            WrapPanel w = new WrapPanel();
+            w.Children.Add(Card("Default password policy", Glyph.Lock, Kv(
+                Pair("Minimum length", p.MinLength + " characters"),
+                Pair("Complexity", p.Complexity ? "On" : "Off"),
+                Pair("Maximum age", p.MaxAgeDays == 0 ? "Never expires" : p.MaxAgeDays + " days"),
+                Pair("History", p.History + " passwords"),
+                Pair("Lockout", p.LockoutThreshold == 0 ? "Disabled" : "after " + p.LockoutThreshold + " bad attempts"),
+                Pair("Reversible encryption", p.ReversibleEncryption ? "On" : "Off"),
+                Pair("Fine-grained policies", N(s.FGPPCount))), 460));
+            string laps = !s.LapsWindows && !s.LapsLegacy ? "Not deployed" : (s.LapsWindows && s.LapsLegacy ? "Windows LAPS and legacy LAPS" : s.LapsWindows ? "Windows LAPS" : "Legacy LAPS");
+            w.Children.Add(Card("Domain features", Glyph.Shield, Kv(
+                Pair("LAPS", laps),
+                Pair("LAPS coverage", s.LapsEligible > 0 ? N(s.LapsCovered) + " of " + N(s.LapsEligible) + " computers (" + (int)Math.Round(100.0 * s.LapsCovered / s.LapsEligible) + "%)" : "-"),
+                Pair("AD Recycle Bin", r.Data.Domain.RecycleBin == true ? "Enabled" : r.Data.Domain.RecycleBin == false ? "Not enabled" : "Not collected"),
+                Pair("Domain functional level", r.Data.Domain.DomainMode),
+                Pair("Forest functional level", r.Data.Domain.ForestMode)), 460));
+            sp.Children.Add(w);
+
+            List<GridRow> rows = new List<GridRow>();
+            foreach (DomainAudit.DcInfo d in r.Data.DCs)
+            {
+                string signing = !d.Reachable ? "-" : !d.LdapCollected ? "Not collected" : d.LdapSigning == 2 ? "Required" : d.LdapSigning == 1 ? "Negotiated" : "None";
+                string cbt = !d.Reachable ? "-" : !d.LdapCollected ? "Not collected" : d.ChannelBinding == 2 ? "Always" : d.ChannelBinding == 1 ? "When supported" : "Never";
+                string smb = !d.Reachable ? "-" : !d.SMB1.HasValue ? "Not collected" : d.SMB1.Value ? "Enabled" : "Disabled";
+                GridRow row = new GridRow(d.Name, signing, cbt, smb).WithTag(d.Name);
+                if ((d.LdapCollected && d.LdapSigning != 2) || d.SMB1 == true) row.Sev(Severity.Critical);
+                rows.Add(row);
+            }
+            sp.Children.Add(Block("Domain controller hardening", Glyph.Server, TableOf(rows, OpenComputer,
+                "Domain controller|*", "LDAP signing|140", "LDAPS channel binding|170", "SMBv1|120")));
+        }
+
+        void SitesAndTrusts(StackPanel sp)
+        {
+            List<GridRow> sites = new List<GridRow>();
+            foreach (DomainAudit.SiteInfo s in r.Data.Sites)
+            {
+                GridRow row = new GridRow(s.Name, N(s.Subnets), N(s.DCs));
+                if (s.Subnets == 0) row.Sev(Severity.Warning);
+                sites.Add(row);
+            }
+            sp.Children.Add(Block("Sites", Glyph.Globe, TableOf(sites, null, "Site|*", "Subnets|100", "Domain controllers|150")));
+
+            List<GridRow> trusts = new List<GridRow>();
+            foreach (DomainAudit.TrustInfo t in r.Data.Trusts)
+            {
+                GridRow row = new GridRow(t.Name, t.Direction, t.Type, t.IntraForest ? "Yes" : "No", t.ForestTransitive ? "Yes" : "No",
+                    t.SIDFiltering ? "On" : "Off", t.SelectiveAuth ? "On" : "Off");
+                if (!t.IntraForest && !t.SIDFiltering) row.Sev(Severity.Critical);
+                trusts.Add(row);
+            }
+            sp.Children.Add(Block("Trusts", Glyph.Link, TableOf(trusts, null,
+                "Trusted domain|*", "Direction|110", "Type|110", "Same forest|100", "Forest trust|100", "SID filtering|110", "Selective auth|110")));
+        }
+
+        void NotCollected(StackPanel sp)
+        {
+            if (r.Data.Errors.Count == 0)
+            {
+                sp.Children.Add(U.Banner("Every check was collected.", Glyph.Check, "OkBg", "OkFg"));
+                return;
+            }
+            sp.Children.Add(U.Banner("These checks could not run, so they are left out of the findings. They are never reported as a pass or a failure. " +
+                "Most need administrator rights on the domain controllers, or WMI/RPC and SMB 445 open to them.", Glyph.Info, "Surface2", "TextDim"));
+            sp.Children.Add(Block("Checks not collected", Glyph.Warning, ErrorTable()));
+        }
+
+        // ============================================================ section helpers
+
+        void OpenSam(GridRow row) { string n = row.Tag as string; if (!string.IsNullOrEmpty(n)) open("sam", n); }
+
+        void OpenComputer(GridRow row)
+        {
+            string n = row.Tag as string;
+            if (string.IsNullOrEmpty(n)) return;
+            n = n.Split('.')[0];
+            open("sam", n.EndsWith("$", StringComparison.Ordinal) ? n : n + "$");
+        }
+
+        static void AddNames(List<GridRow> rows, List<string> names, string issue, Severity sev)
+        {
+            foreach (string n in names)
+            {
+                GridRow row = new GridRow(n, issue).WithTag(n);
+                if (sev != Severity.Info) row.Sev(sev);
+                rows.Add(row);
+            }
+        }
+
+        static string When(DateTime? d)
+        {
+            if (!d.HasValue) return "Never";
+            return d.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm", CultureInfo.CurrentCulture);
+        }
+
+        static KeyValuePair<string, string> Pair(string k, string v) { return new KeyValuePair<string, string>(k, string.IsNullOrEmpty(v) ? "-" : v); }
+
+        static Border Card(string title, string glyph, UIElement content, double width)
+        {
+            Border b = DashboardView.Card(title, glyph, content, width);
+            return b;
+        }
+
+        /// <summary>A full-width titled card.</summary>
+        static Border Block(string title, string glyph, UIElement content)
+        {
+            Border b = U.TitledCard(title, glyph, content, null);
+            b.Margin = new Thickness(0, 0, 0, 14);
+            return b;
+        }
+
+        static FrameworkElement TableOf(List<GridRow> rows, Action<GridRow> onOpen, params string[] cols)
+        {
+            if (rows.Count == 0) return U.Dim("None.", 12.5);
+            DataGrid g = U.Table(cols);
+            g.ItemsSource = rows;
+            g.MaxHeight = 420;
+            if (onOpen != null) U.OnOpen(g, onOpen);
+            if (rows.Count < 2 || onOpen == null) return g;
+            StackPanel sp = new StackPanel();
+            sp.Children.Add(g);
+            sp.Children.Add(U.M(U.Dim(N(rows.Count) + " rows. Double-click a row to open it.", 12), 0, 6, 0, 0));
+            return sp;
+        }
+
+        static FrameworkElement Kv(params KeyValuePair<string, string>[] items)
+        {
+            Grid g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(200) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (int i = 0; i < items.Length; i++)
+            {
+                g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                TextBlock k = U.Dim(items[i].Key, 12.5);
+                k.Margin = new Thickness(0, 4, 8, 4);
+                k.VerticalAlignment = VerticalAlignment.Top;
+                TextBlock v = U.Wrap(U.Text(items[i].Value, 12.5, FontWeights.SemiBold, "Text"));
+                v.Margin = new Thickness(0, 4, 0, 4);
+                Grid.SetRow(k, i); Grid.SetRow(v, i); Grid.SetColumn(v, 1);
+                g.Children.Add(k); g.Children.Add(v);
+            }
+            return g;
         }
 
         int Count(string sev, string cat)
@@ -584,7 +1063,7 @@ namespace ADDoctor
             TextBlock ic = U.Icon(Glyph.Shield, 44, "Accent");
             ic.HorizontalAlignment = HorizontalAlignment.Center;
             sp.Children.Add(ic);
-            TextBlock t = U.Text("Auditing " + domain + "...", 18, FontWeights.SemiBold, "Text");
+            TextBlock t = U.Text("Checking the health of " + domain + "...", 18, FontWeights.SemiBold, "Text");
             t.HorizontalAlignment = HorizontalAlignment.Center;
             t.Margin = new Thickness(0, 14, 0, 6);
             sp.Children.Add(t);

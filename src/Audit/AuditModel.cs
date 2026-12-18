@@ -130,7 +130,7 @@ namespace ADDoctor.DomainAudit
             {
                 if (!dc.Reachable)
                 {
-                    add("Critical", "Domain Controllers", dc.Name + " is unreachable", "The domain controller did not answer on ICMP or LDAP (389) from the audit host.", "Confirm the DC is online and responding; if it was decommissioned, perform metadata cleanup.", new[] { dc.Name });
+                    add("Critical", "Domain Controllers", dc.Name + " is unreachable", "The domain controller did not answer on ICMP or LDAP (389) from the PC running the check.", "Confirm the DC is online and responding; if it was decommissioned, perform metadata cleanup.", new[] { dc.Name });
                     continue;
                 }
                 if (dc.RemoteCollected)
