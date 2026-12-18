@@ -17,12 +17,13 @@
 <text x="36" y="232" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Groups</text>
 <text x="36" y="264" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">GPOs</text>
 <text x="22" y="296" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Delegation</text>
-<text x="22" y="328" font-size="12" font-weight="600" fill="#5B6477" text-anchor="start">Quick lists</text>
-<text x="36" y="360" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Locked-out users</text>
-<text x="36" y="392" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Disabled users</text>
-<text x="36" y="424" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Pwd never expires</text>
-<text x="36" y="456" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Inactive 90+ days</text>
-<text x="36" y="488" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">No BitLocker key</text>
+<text x="22" y="328" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Audit</text>
+<text x="22" y="360" font-size="12" font-weight="600" fill="#5B6477" text-anchor="start">Quick lists</text>
+<text x="36" y="392" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Locked-out users</text>
+<text x="36" y="424" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Disabled users</text>
+<text x="36" y="456" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Pwd never expires</text>
+<text x="36" y="488" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Inactive 90+ days</text>
+<text x="36" y="520" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">No BitLocker key</text>
 <rect x="16" y="688" width="188" height="30" rx="8" fill="#FFFFFF" stroke="#E1E6EF"/>
 <rect x="18" y="690" width="60" height="26" rx="6" fill="#E4E8FF"/>
 <text x="48" y="708" font-size="12" font-weight="500" fill="#111827" text-anchor="middle">Light</text>

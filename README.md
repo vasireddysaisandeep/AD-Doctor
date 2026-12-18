@@ -15,9 +15,15 @@ AD Doctor is a portable, single-EXE Windows app. It shows the health of the whol
 
 ## Download
 
-Get the latest **ADDoctor.exe** from the [Releases page](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest). No build tools needed.
+The current version is **2.0.0**. Download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it. There is nothing to install and no build tools are needed.
 
 Windows may warn that the program is from an unknown publisher, because it isn't code-signed. Choose *More info → Run anyway*.
+
+## Requirements
+
+- Windows 10/11 or Windows Server 2016 or later, with .NET Framework 4.8 (already part of those systems).
+- A domain-joined PC, or a PC that can reach a domain controller with domain credentials.
+- No RSAT. The GPMC settings report is the only feature that uses it.
 
 ## Build
 
@@ -25,7 +31,7 @@ Double-click **`build.bat`**. It uses the C# compiler built into Windows, and th
 
 Alternative: open `ADDoctor.csproj` in Visual Studio 2019+, or run `dotnet build -c Release`.
 
-The files `src\MainForm.cs`, `src\Dialogs.cs` and `src\UiUtil.cs` are leftovers from the old WinForms UI. They are now empty and can be deleted.
+Releases are built by GitHub Actions: run **Build and release** from the Actions tab with a version number, or push a tag such as `v2.0.1`. The workflow compiles the app on Windows and attaches `ADDoctor.exe` to a new release.
 
 ## Run
 
@@ -38,18 +44,19 @@ The files `src\MainForm.cs`, `src\Dialogs.cs` and `src\UiUtil.cs` are leftovers 
 ## The interface
 
 ```
-+-------------+----------------+------------------------------------------------+
-| AD Doctor | [ Search... ]  |  John Smith   User . jsmith . corp/Sales        |
-|             |                |  [Enabled] [Locked out] [2 critical]            |
-| Dashboard   |  Results       |  [Unlock] [Reset password] [Disable] ...        |
-| Browse      |  o John Smith  |  +-----------+ +-----------+                    |
-|  Users      |  o Jane Doe    |  | ! Locked  | | ! Expired |   issue cards with  |
-|  Computers  |  ...           |  | [Unlock]  | | [Reset]   |   one-click fixes   |
-|  Groups     |                |  +-----------+ +-----------+                    |
-|  GPOs       |                |  Overview | Logons | Member of | Group Policy | |
-| Quick lists |                |  Security events | Change history | Attributes  |
-| [domain]    |                |                                                 |
-+-------------+----------------+------------------------------------------------+
++--------------+----------------+-------------------------------------------------+
+| AD Doctor    | [ Search... ]  |  John Smith   User . jsmith . corp/Sales        |
+|              |                |  [Enabled] [Locked out] [2 critical]            |
+| Dashboard    |  Results       |  [Unlock] [Reset password] [Disable] ...        |
+| Users        |  o John Smith  |  +-----------+ +-----------+                    |
+| Computers    |  o Jane Doe    |  | ! Locked  | | ! Expired |   issue cards with |
+| Groups       |  ...           |  | [Unlock]  | | [Reset]   |   one-click fixes  |
+| Group Policy |                |  +-----------+ +-----------+                    |
+| Delegation   |                |  Overview | Logons | Member of | Group Policy   |
+| Audit        |                |  Security events | Change history | Attributes  |
+| Quick lists  |                |                                                 |
+| [domain]     |                |                                                 |
++--------------+----------------+-------------------------------------------------+
 ```
 
 ### Dashboard (home)
@@ -123,6 +130,8 @@ Only explicitly granted entries are listed; an inherited entry is reported once,
 
 ### Audit
 
+![Audit page with the High findings shown](docs/images/audit.svg)
+
 **Audit** in the sidebar runs a read-only security and configuration check of the connected domain, using the same credentials AD Doctor is connected with. The results appear right in the app.
 
 - **Severity tiles** for Critical, High, Medium and Low findings. Click one to show only those findings; click an area chip to narrow down further.
@@ -183,6 +192,10 @@ Every action asks for confirmation. Each one is logged to `logs\actions_YYYY-MM.
 | Audit | Read access for most checks. Administrator rights on the DCs for the service, LDAP signing, SMBv1 and backup checks (WMI/RPC and SMB 445 to each DC). On a DC itself, start AD Doctor with *Run as administrator*. |
 
 Network ports used: LDAP 389 and SMB 445 (SYSVOL) to the DCs, plus RPC for event logs.
+
+## Reporting a problem
+
+Open an issue on this repository with what you clicked, what you expected and what happened. For the audit, include the *Checks not collected* list if it is shown.
 
 ## Extending
 
