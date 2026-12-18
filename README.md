@@ -241,7 +241,8 @@ The sidebar quick lists cover:
 - Disabled computers
 - Computers with no BitLocker key in AD
 - Empty groups
-- All GPOs
+
+GPOs are listed from **Group Policy** in the sidebar.
 
 ## Fix actions (full mode)
 
