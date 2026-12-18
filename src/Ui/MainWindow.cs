@@ -1538,11 +1538,20 @@ namespace ADDoctor
                 string path = d.Gpo.FileSysPath;
                 a.Children.Add(Cmd(U.Btn("Open SYSVOL folder", Glyph.Folder, delegate
                 {
+                    // gPCFileSysPath is data anyone who can edit the GPO controls: only ever open an existing folder,
+                    // so a path pointing at a program or document can never be run from here
+                    if (!IsSafeFolder(path)) { ModernDialog.Alert(this, "SYSVOL", "The GPO's file path is not a folder that can be opened:\n\n" + (path ?? "(empty)"), true); return; }
                     try { Process.Start("explorer.exe", "\"" + path + "\""); }
                     catch (Exception ex) { ModernDialog.Alert(this, "SYSVOL", ex.Message, true); }
                 }, "GhostBtn")));
             }
             return a;
+        }
+
+        static bool IsSafeFolder(string path)
+        {
+            if (string.IsNullOrEmpty(path) || path.IndexOf('"') >= 0 || !path.StartsWith(@"\\", StringComparison.Ordinal)) return false;
+            try { return Directory.Exists(path); } catch { return false; }
         }
 
         FrameworkElement BuildIssues(ObjectDetails d)
@@ -1661,6 +1670,8 @@ namespace ADDoctor
         /// <param name="work">receives the connection captured when the action started, so the change can never land in another domain</param>
         async Task RunAction(ObjectDetails target, string confirm, string done, Action<AdConnection> work)
         {
+            // the buttons are hidden in read-only mode; refuse here too so no other path can make a change
+            if (readOnly) { ModernDialog.Alert(this, "Read-only mode", "AD Doctor was started with /readonly, so changes are turned off.", false); return; }
             AdConnection c = conn;
             if (confirm != null && !ModernDialog.Confirm(this, "Confirm change", confirm, "Yes, do it")) return;
             // never apply a change if the domain or the open object changed while a dialog was up

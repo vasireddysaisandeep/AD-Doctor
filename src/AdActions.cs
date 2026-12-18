@@ -162,7 +162,10 @@ namespace ADDoctor
             {
                 using (DirectoryEntry g = c.Entry(groupDn))
                 {
-                    g.Properties["member"].Remove(memberDn);
+                    // Properties["member"].Remove only sees the first 1500 values ADSI loads for a large group and throws
+                    // "not found in the collection" for the rest; PutEx(ADS_PROPERTY_DELETE) removes the value on the server.
+                    const int ADS_PROPERTY_DELETE = 4;
+                    g.Invoke("PutEx", new object[] { ADS_PROPERTY_DELETE, "member", new object[] { memberDn } });
                     g.CommitChanges();
                 }
             });
