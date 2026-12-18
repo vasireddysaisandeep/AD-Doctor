@@ -764,7 +764,7 @@ namespace ADDoctor
                 Pair("GPOs", N(g.Total) + " in total, " + N(g.Linked) + " linked"),
                 Pair("Unlinked", N(g.Unlinked.Count)), Pair("Empty", N(g.Empty.Count)), Pair("Disabled", N(g.Disabled.Count)),
                 Pair("GPP passwords in SYSVOL", N(g.CPassword.Count)),
-                Pair("SYSVOL share", g.SysvolOk ? "Reachable on every DC" : "Not reachable on every DC (or not checked)"),
+                Pair("SYSVOL share", g.SysvolMissing.Count > 0 ? "Not reachable on " + string.Join(", ", g.SysvolMissing.ToArray()) : g.SysvolNotTested > 0 ? "Not checked on " + g.SysvolNotTested + " server(s); see Not collected" : "Reachable on every DC"),
                 Pair("SYSVOL replication", g.SysvolDFSR == true ? "DFSR" : g.SysvolDFSR == false ? "FRS" : "Not collected"))));
 
             List<GridRow> rows = new List<GridRow>();

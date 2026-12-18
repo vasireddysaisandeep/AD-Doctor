@@ -79,7 +79,9 @@ namespace ADDoctor.DomainAudit
         public int Total, Linked;
         public List<GpoRef> Unlinked = new List<GpoRef>(), Empty = new List<GpoRef>(), Disabled = new List<GpoRef>();
         public List<PathRef> CPassword = new List<PathRef>();
-        public bool SysvolOk;
+        public bool SysvolOk;                                   // every share was tested and found
+        public List<string> SysvolMissing = new List<string>(); // tested and not reachable (raises the finding)
+        public int SysvolNotTested;                             // could not be tested; listed under Not collected only
         public bool? SysvolDFSR;
     }
     public class PasswordPolicyInfo { public int MinLength, MaxAgeDays, History; public bool Complexity; public int LockoutThreshold; public bool ReversibleEncryption; }
@@ -212,8 +214,9 @@ namespace ADDoctor.DomainAudit
             {
                 if (G.CPassword.Count > 0)
                     add("GPO-CPASSWORD", "Critical", "Group Policy", "GPP passwords (cpassword) found in SYSVOL", "Group Policy Preferences passwords can be decrypted by any domain user.", "Delete the preference items, then change every password that was stored.", G.CPassword.Select(x => x.Path));
-                if (!G.SysvolOk)
-                    add("GPO-SYSVOL", "High", "Group Policy", "SYSVOL not reachable on all DCs", "Clients may fail to apply Group Policy.", "Check DFSR replication state (dfsrdiag) and SYSVOL shares on each DC.", none);
+                // a share that could not be tested is listed under Not collected, never reported as missing
+                if (G.SysvolMissing.Count > 0)
+                    add("GPO-SYSVOL", "High", "Group Policy", "SYSVOL not reachable on all DCs", "Clients may fail to apply Group Policy.", "Check DFSR replication state (dfsrdiag) and SYSVOL shares on each DC.", G.SysvolMissing);
                 if (G.SysvolDFSR == false)
                     add("GPO-FRS", "High", "Group Policy", "SYSVOL still replicated with FRS", "FRS is deprecated and unsupported on newer Windows Server.", "Migrate SYSVOL replication to DFSR (dfsrmig).", none);
                 if (G.Unlinked.Count > 0)
@@ -268,7 +271,9 @@ namespace ADDoctor.DomainAudit
                 add("SITE-NO-DC", "Low", "Sites", "Site(s) without a domain controller", "Clients authenticate over the WAN.", "Confirm site coverage settings, or place a DC/RODC if latency matters.", noDc);
 
             // --- Trusts
-            var noSid = R.Trusts.Where(t => !t.IntraForest && !t.SIDFiltering).Select(t => t.Name).ToList();
+            // SID filtering is applied by the trusting side, so it only matters where this domain trusts the other one
+            // (outbound or two-way). Kerberos realm (MIT) trusts carry no Windows SIDs.
+            var noSid = R.Trusts.Where(t => !t.IntraForest && !t.SIDFiltering && t.Type != "MIT" && (t.Direction == "Outbound" || t.Direction == "BiDirectional")).Select(t => t.Name).ToList();
             if (noSid.Count > 0)
                 add("TRUST-SID-FILTER", "High", "Trusts", "External trust without SID filtering", "A compromised trusted domain could inject privileged SIDs.", "Enable SID filtering (netdom trust /quarantine:yes).", noSid);
             var bi = R.Trusts.Where(t => !t.IntraForest && t.Direction == "BiDirectional" && !t.SelectiveAuth).Select(t => t.Name).ToList();
