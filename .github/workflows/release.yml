@@ -1,0 +1,53 @@
+name: Build and release
+
+# Publishes a GitHub Release with the ready-to-run program attached.
+#  - Push a tag like v2.0.0 (git tag v2.0.0 && git push origin v2.0.0), or
+#  - Actions tab -> "Build and release" -> Run workflow -> enter a version.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number only, e.g. 2.0.0'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Work out the version tag
+        shell: bash
+        env:
+          INPUT: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            v=$(printf '%s' "$INPUT" | grep -oE '[0-9]+(\.[0-9]+)+' | head -1)
+            if [ -z "$v" ]; then echo "::error::Type a version number such as 1.0.0"; exit 1; fi
+            echo "TAG=v$v" >> "$GITHUB_ENV"
+          else
+            echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Build ADDoctor.exe
+        shell: cmd
+        run: |
+          call build.bat < NUL
+          if not exist bin\ADDoctor.exe exit /b 1
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: AD Doctor ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
+          body: "Built by Parityfox Services LLP.\n\nDownload the file below and run it. The program isn't code-signed, so Windows SmartScreen may say it's from an unknown publisher: choose **More info → Run anyway**."
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            bin/ADDoctor.exe

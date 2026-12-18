@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Optional: open in Visual Studio 2019+/Rider or run "dotnet build -c Release".
+       build.bat does the same with no tools installed. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>ADDoctor</AssemblyName>
+    <RootNamespace>ADDoctor</RootNamespace>
+    <LangVersion>5</LangVersion>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <StartupObject>ADDoctor.Program</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- retired WinForms files (safe to delete) -->
+    <Compile Remove="src\MainForm.cs;src\Dialogs.cs;src\UiUtil.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.DirectoryServices" />
+    <Reference Include="System.Management" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="Microsoft.CSharp" />
+  </ItemGroup>
+</Project>

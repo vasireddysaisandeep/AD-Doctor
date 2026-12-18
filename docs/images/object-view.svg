@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="780" viewBox="0 0 1280 780" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif">
+<rect width="1280" height="780" rx="12" fill="#0F1420"/>
+<rect x="0" y="0" width="1280" height="36" rx="0" fill="#0B0F19"/>
+<path d="M0 12 A12 12 0 0 1 12 0 H1268 A12 12 0 0 1 1280 12 V36 H0Z" fill="#0B0F19"/>
+<text x="16" y="23" font-size="12.5" font-weight="500" fill="#94A0B8" text-anchor="start">AD Doctor</text>
+<text x="1264" y="23" font-size="11" font-weight="400" fill="#94A0B8" text-anchor="end">Illustration · sample data</text>
+<rect x="0" y="36" width="220" height="744" rx="0" fill="#0B0F19"/>
+<rect x="16" y="52" width="26" height="26" rx="7" fill="#8C94FF"/>
+<text x="29" y="70" font-size="11" font-weight="700" fill="#0B0F19" text-anchor="middle">AD</text>
+<text x="52" y="70" font-size="15" font-weight="700" fill="#E7EBF3" text-anchor="start">AD Doctor</text>
+<text x="22" y="104" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">Dashboard</text>
+<text x="22" y="136" font-size="12" font-weight="600" fill="#94A0B8" text-anchor="start">Browse</text>
+<rect x="10" y="151" width="200" height="28" rx="6" fill="#272F5C"/>
+<rect x="10" y="157" width="3" height="16" rx="2" fill="#8C94FF"/>
+<text x="36" y="168" font-size="13.5" font-weight="600" fill="#8C94FF" text-anchor="start">Users</text>
+<text x="36" y="200" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">Computers</text>
+<text x="36" y="232" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">Groups</text>
+<text x="36" y="264" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">GPOs</text>
+<text x="22" y="296" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">Delegation</text>
+<text x="22" y="328" font-size="12" font-weight="600" fill="#94A0B8" text-anchor="start">Quick lists</text>
+<text x="36" y="360" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">Locked-out users</text>
+<text x="36" y="392" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">Disabled users</text>
+<text x="36" y="424" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">Pwd never expires</text>
+<text x="36" y="456" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">Inactive 90+ days</text>
+<text x="36" y="488" font-size="13.5" font-weight="400" fill="#E7EBF3" text-anchor="start">No BitLocker key</text>
+<rect x="16" y="688" width="188" height="30" rx="8" fill="#161C2B" stroke="#262F44"/>
+<text x="48" y="708" font-size="12" font-weight="500" fill="#E7EBF3" text-anchor="middle">Light</text>
+<rect x="80" y="690" width="60" height="26" rx="6" fill="#272F5C"/>
+<text x="110" y="708" font-size="12" font-weight="500" fill="#E7EBF3" text-anchor="middle">Dark</text>
+<text x="172" y="708" font-size="12" font-weight="500" fill="#E7EBF3" text-anchor="middle">System</text>
+<text x="18" y="736" font-size="12" font-weight="400" fill="#94A0B8" text-anchor="start">corp.example.com</text>
+<text x="18" y="754" font-size="11" font-weight="400" fill="#94A0B8" text-anchor="start">DC01 · PDC · 12 ms</text>
+<rect x="236" y="50" width="1028" height="40" rx="8" fill="#161C2B" stroke="#262F44"/>
+<text x="254" y="75" font-size="13.5" font-weight="400" fill="#94A0B8" text-anchor="start">Search users, computers, groups, GPOs…</text>
+<rect x="1206" y="59" width="44" height="22" rx="5" fill="#1C2334" stroke="#262F44"/>
+<text x="1228" y="74" font-size="10.5" font-weight="500" fill="#94A0B8" text-anchor="middle">Ctrl+K</text>
+<rect x="236" y="104" width="260" height="660" rx="10" fill="#161C2B" stroke="#262F44"/>
+<text x="250" y="128" font-size="12" font-weight="600" fill="#94A0B8" text-anchor="start">Results · 3</text>
+<rect x="244" y="142" width="244" height="48" rx="7" fill="#272F5C"/>
+<circle cx="266" cy="166" r="13" fill="#1C2334"/>
+<text x="266" y="170" font-size="10" font-weight="700" fill="#8C94FF" text-anchor="middle">JS</text>
+<text x="288" y="163" font-size="13.5" font-weight="600" fill="#E7EBF3" text-anchor="start">John Smith</text>
+<text x="288" y="180" font-size="11.5" font-weight="400" fill="#94A0B8" text-anchor="start">jsmith · Sales</text>
+<circle cx="266" cy="220" r="13" fill="#1C2334"/>
+<text x="266" y="224" font-size="10" font-weight="700" fill="#8C94FF" text-anchor="middle">JS</text>
+<text x="288" y="217" font-size="13.5" font-weight="600" fill="#E7EBF3" text-anchor="start">John Smithers</text>
+<text x="288" y="234" font-size="11.5" font-weight="400" fill="#94A0B8" text-anchor="start">jsmithers · IT</text>
+<circle cx="266" cy="274" r="13" fill="#1C2334"/>
+<text x="266" y="278" font-size="10" font-weight="700" fill="#8C94FF" text-anchor="middle">JS</text>
+<text x="288" y="271" font-size="13.5" font-weight="600" fill="#E7EBF3" text-anchor="start">Joanna Smith</text>
+<text x="288" y="288" font-size="11.5" font-weight="400" fill="#94A0B8" text-anchor="start">josmith · Finance</text>
+<rect x="512" y="104" width="752" height="660" rx="10" fill="#161C2B" stroke="#262F44"/>
+<circle cx="552" cy="148" r="24" fill="#272F5C"/>
+<text x="552" y="154" font-size="15" font-weight="700" fill="#8C94FF" text-anchor="middle">JS</text>
+<text x="588" y="142" font-size="22" font-weight="700" fill="#E7EBF3" text-anchor="start">John Smith</text>
+<text x="588" y="164" font-size="12.5" font-weight="400" fill="#94A0B8" text-anchor="start">User · jsmith · corp.example.com/Sales/Users</text>
+<rect x="588" y="176" width="66.19999999999999" height="22" rx="11" fill="#143127"/>
+<text x="598" y="191" font-size="11.5" font-weight="600" fill="#5FDC9C" text-anchor="start">Enabled</text>
+<rect x="660.2" y="176" width="86.0" height="22" rx="11" fill="#3B1D25"/>
+<text x="670.2" y="191" font-size="11.5" font-weight="600" fill="#FF8E8E" text-anchor="start">Locked out</text>
+<rect x="752.2" y="176" width="86.0" height="22" rx="11" fill="#3B1D25"/>
+<text x="762.2" y="191" font-size="11.5" font-weight="600" fill="#FF8E8E" text-anchor="start">2 critical</text>
+<rect x="844.2" y="176" width="79.4" height="22" rx="11" fill="#3A2E16"/>
+<text x="854.2" y="191" font-size="11.5" font-weight="600" fill="#FFC964" text-anchor="start">1 warning</text>
+<rect x="532" y="214" width="98" height="30" rx="6" fill="#8C94FF"/>
+<text x="546" y="234" font-size="13" font-weight="600" fill="#0B0F19" text-anchor="start">Unlock now</text>
+<rect x="638" y="214" width="126" height="30" rx="6" fill="#161C2B" stroke="#262F44"/>
+<text x="652" y="234" font-size="13" font-weight="500" fill="#E7EBF3" text-anchor="start">Reset password</text>
+<rect x="772" y="214" width="77" height="30" rx="6" fill="#161C2B" stroke="#262F44"/>
+<text x="786" y="234" font-size="13" font-weight="500" fill="#E7EBF3" text-anchor="start">Disable</text>
+<rect x="857" y="214" width="112" height="30" rx="6" fill="#161C2B" stroke="#262F44"/>
+<text x="871" y="234" font-size="13" font-weight="500" fill="#E7EBF3" text-anchor="start">Add to group</text>
+<rect x="977" y="214" width="161" height="30" rx="6" fill="#161C2B" stroke="#262F44"/>
+<text x="991" y="234" font-size="13" font-weight="500" fill="#E7EBF3" text-anchor="start">Find lockout source</text>
+<rect x="532.0" y="262" width="229.33333333333334" height="128" rx="10" fill="#3B1D25"/>
+<text x="546.0" y="288" font-size="14" font-weight="700" fill="#FF8E8E" text-anchor="start">!  Account is locked out</text>
+<text x="546.0" y="310" font-size="12" font-weight="400" fill="#E7EBF3" text-anchor="start">Locked at 09:32 on DC02 after 5</text>
+<text x="546.0" y="327" font-size="12" font-weight="400" fill="#E7EBF3" text-anchor="start">bad passwords. The source is</text>
+<text x="546.0" y="344" font-size="12" font-weight="400" fill="#E7EBF3" text-anchor="start">WS-FIN-022.</text>
+<rect x="546.0" y="352" width="98" height="30" rx="6" fill="#8C94FF"/>
+<text x="560.0" y="372" font-size="13" font-weight="600" fill="#0B0F19" text-anchor="start">Unlock now</text>
+<rect x="773.3333333333334" y="262" width="229.33333333333334" height="128" rx="10" fill="#3B1D25"/>
+<text x="787.3333333333334" y="288" font-size="14" font-weight="700" fill="#FF8E8E" text-anchor="start">!  Password expired</text>
+<text x="787.3333333333334" y="310" font-size="12" font-weight="400" fill="#E7EBF3" text-anchor="start">Expired 3 days ago (90-day domain</text>
+<text x="787.3333333333334" y="327" font-size="12" font-weight="400" fill="#E7EBF3" text-anchor="start">policy). The user can't sign in</text>
+<text x="787.3333333333334" y="344" font-size="12" font-weight="400" fill="#E7EBF3" text-anchor="start">until it is reset.</text>
+<rect x="787.3333333333334" y="352" width="126" height="30" rx="6" fill="#8C94FF"/>
+<text x="801.3333333333334" y="372" font-size="13" font-weight="600" fill="#0B0F19" text-anchor="start">Reset password</text>
+<rect x="1014.6666666666667" y="262" width="229.33333333333334" height="128" rx="10" fill="#3A2E16"/>
+<text x="1028.6666666666667" y="288" font-size="14" font-weight="700" fill="#FFC964" text-anchor="start">!  No logon in 41 days</text>
+<text x="1028.6666666666667" y="310" font-size="12" font-weight="400" fill="#E7EBF3" text-anchor="start">lastLogon is the newest value</text>
+<text x="1028.6666666666667" y="327" font-size="12" font-weight="400" fill="#E7EBF3" text-anchor="start">across all 3 DCs.</text>
+<text x="532" y="424" font-size="13" font-weight="500" fill="#94A0B8" text-anchor="start">Overview</text>
+<text x="609.6" y="424" font-size="13" font-weight="600" fill="#8C94FF" text-anchor="start">Logons &amp; lockout</text>
+<rect x="609.6" y="432" width="115.2" height="3" rx="1.5" fill="#8C94FF"/>
+<text x="744.8" y="424" font-size="13" font-weight="500" fill="#94A0B8" text-anchor="start">Member of</text>
+<text x="829.5999999999999" y="424" font-size="13" font-weight="500" fill="#94A0B8" text-anchor="start">Group Policy</text>
+<text x="935.9999999999999" y="424" font-size="13" font-weight="500" fill="#94A0B8" text-anchor="start">Security events</text>
+<text x="1064.0" y="424" font-size="13" font-weight="500" fill="#94A0B8" text-anchor="start">History</text>
+<text x="1134.4" y="424" font-size="13" font-weight="500" fill="#94A0B8" text-anchor="start">Attributes</text>
+<line x1="532" y1="436" x2="1244" y2="436" stroke="#262F44"/>
+<rect x="532" y="452" width="712" height="32" rx="6" fill="#1C2334"/>
+<text x="542" y="473" font-size="12" font-weight="600" fill="#94A0B8" text-anchor="start">Domain controller</text>
+<text x="772" y="473" font-size="12" font-weight="600" fill="#94A0B8" text-anchor="start">lastLogon</text>
+<text x="932" y="473" font-size="12" font-weight="600" fill="#94A0B8" text-anchor="start">badPwdCount</text>
+<text x="1052" y="473" font-size="12" font-weight="600" fill="#94A0B8" text-anchor="start">Locked out at</text>
+<text x="542" y="508" font-size="12.5" font-weight="700" fill="#E7EBF3" text-anchor="start">DC01.corp.example.com  (PDC)</text>
+<text x="772" y="508" font-size="12.5" font-weight="400" fill="#E7EBF3" text-anchor="start">2026-10-26 08:14</text>
+<text x="932" y="508" font-size="12.5" font-weight="400" fill="#FF8E8E" text-anchor="start">5</text>
+<text x="1052" y="508" font-size="12.5" font-weight="400" fill="#FF8E8E" text-anchor="start">2026-12-06 09:32</text>
+<line x1="532" y1="522" x2="1244" y2="522" stroke="#262F44"/>
+<text x="542" y="544" font-size="12.5" font-weight="400" fill="#E7EBF3" text-anchor="start">DC02.corp.example.com</text>
+<text x="772" y="544" font-size="12.5" font-weight="400" fill="#E7EBF3" text-anchor="start">2026-10-25 17:40</text>
+<text x="932" y="544" font-size="12.5" font-weight="400" fill="#FF8E8E" text-anchor="start">5</text>
+<text x="1052" y="544" font-size="12.5" font-weight="400" fill="#FF8E8E" text-anchor="start">2026-12-06 09:32</text>
+<line x1="532" y1="558" x2="1244" y2="558" stroke="#262F44"/>
+<text x="542" y="580" font-size="12.5" font-weight="400" fill="#E7EBF3" text-anchor="start">DC03.corp.example.com</text>
+<text x="772" y="580" font-size="12.5" font-weight="400" fill="#E7EBF3" text-anchor="start">2026-10-22 09:03</text>
+<text x="932" y="580" font-size="12.5" font-weight="400" fill="#E7EBF3" text-anchor="start">0</text>
+<text x="1052" y="580" font-size="12.5" font-weight="400" fill="#E7EBF3" text-anchor="start">—</text>
+<line x1="532" y1="594" x2="1244" y2="594" stroke="#262F44"/>
+<rect x="532" y="632" width="712" height="100" rx="10" fill="#1E2750"/>
+<text x="548" y="658" font-size="13.5" font-weight="700" fill="#A3AEFF" text-anchor="start">How to fix</text>
+<text x="548" y="682" font-size="12.5" font-weight="400" fill="#E7EBF3" text-anchor="start">1.  Find lockout source: WS-FIN-022 is sending an old password (mapped drive or saved credential).</text>
+<text x="548" y="704" font-size="12.5" font-weight="400" fill="#E7EBF3" text-anchor="start">2.  Unlock the account, then reset the password with “must change at next logon”.</text>
+</svg>

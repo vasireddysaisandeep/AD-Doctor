@@ -1,0 +1,220 @@
+# AD Doctor: user, group and GPO troubleshooting
+
+Built by **Parityfox Services LLP**. The branding text lives in one place: the `Brand` class in `src\Program.cs`.
+
+AD Doctor is a portable, single-EXE Windows app. It shows the health of the whole domain on a dashboard, then gives full detail on any user, computer, group or GPO: what is wrong, how to fix it, and a one-click fix. The **Audit** page runs a read-only security and configuration check of the domain and links every finding to the objects it affects.
+
+- **No install, no RSAT, no third-party libraries.** It runs on Windows 10/11 or Server 2016+ with .NET Framework 4.8, which those systems already have.
+- **Modern UI.** Built with WPF, with Fluent icons, and sharp on high-DPI screens. There are two themes: **Daylight** (cool white with an indigo accent) and **Midnight** (deep navy). Choose **Light / Dark / System** at the bottom of the sidebar. *System* follows Windows and switches live, and your choice is remembered.
+- **Live data.** It queries AD directly, and queries every DC where values are not replicated.
+- **Audited.** Every fix action is logged.
+
+![AD Doctor dashboard, Daylight theme](docs/images/dashboard.svg)
+
+<sub>Illustrations drawn from the app's own theme colours and layout, with made-up sample data. They are not screenshots of a real domain.</sub>
+
+## Download
+
+Get the latest **ADDoctor.exe** from the [Releases page](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest). No build tools needed.
+
+Windows may warn that the program is from an unknown publisher, because it isn't code-signed. Choose *More info → Run anyway*.
+
+## Build
+
+Double-click **`build.bat`**. It uses the C# compiler built into Windows, and the output is **`bin\ADDoctor.exe`**. Copy that one file anywhere and run it.
+
+Alternative: open `ADDoctor.csproj` in Visual Studio 2019+, or run `dotnet build -c Release`.
+
+The files `src\MainForm.cs`, `src\Dialogs.cs` and `src\UiUtil.cs` are leftovers from the old WinForms UI. They are now empty and can be deleted.
+
+## Run
+
+| Command | Effect |
+|---|---|
+| `ADDoctor.exe` | Full mode: dashboard, diagnostics, fix actions |
+| `ADDoctor.exe /readonly` | Helpdesk mode: every fix action is hidden |
+| `ADDoctor.exe /light` or `/dark` | Force a theme |
+
+## The interface
+
+```
++-------------+----------------+------------------------------------------------+
+| AD Doctor | [ Search... ]  |  John Smith   User . jsmith . corp/Sales        |
+|             |                |  [Enabled] [Locked out] [2 critical]            |
+| Dashboard   |  Results       |  [Unlock] [Reset password] [Disable] ...        |
+| Browse      |  o John Smith  |  +-----------+ +-----------+                    |
+|  Users      |  o Jane Doe    |  | ! Locked  | | ! Expired |   issue cards with  |
+|  Computers  |  ...           |  | [Unlock]  | | [Reset]   |   one-click fixes   |
+|  Groups     |                |  +-----------+ +-----------+                    |
+|  GPOs       |                |  Overview | Logons | Member of | Group Policy | |
+| Quick lists |                |  Security events | Change history | Attributes  |
+| [domain]    |                |                                                 |
++-------------+----------------+------------------------------------------------+
+```
+
+### Dashboard (home)
+The dashboard is a single page for the whole domain. **Every tile, donut slice, bar and row is clickable**, and opens the matching objects in the list.
+
+- **Number tiles:**
+  - Users, locked out now, expired passwords
+  - Computers, groups, GPOs
+  - DCs online, Domain Admins
+- **Donut charts:**
+  - User accounts: active, inactive 90d+, locked, disabled
+  - Password health: valid, expiring in 14 days, expired, must change, never expires
+  - Computers: active, stale, disabled
+  - GPO health: healthy, AD/SYSVOL version mismatch, MS16-072 no-read, unlinked, disabled, empty
+  - Groups: security, distribution, empty
+- **Bar charts:**
+  - Needs attention: issues ranked by severity
+  - Computers by operating system
+  - Privileged access: Domain/Enterprise/Schema Admins, Administrators, operators, adminCount
+- **Live lists:**
+  - Lockouts in the last 24 hours, with the top caller computers (from PDC event 4740)
+  - DC status and response time
+  - The domain password and lockout policy
+
+### Object view
+
+![Object view for a locked-out user, Midnight theme](docs/images/object-view.svg)
+
+- **Header.** Shows status chips (Enabled/Disabled, Locked out, critical/warning counts) and action buttons. The most urgent fix is highlighted.
+- **Issue cards.** Every critical or warning finding gets a card that explains the problem. Where a fix exists, the card has a button: *Unlock now*, *Enable account*, *Reset password* or *Find lockout source*.
+- **Tabs:**
+
+| Tab | Shown for | What's on it |
+|---|---|---|
+| Overview | all | Detail sheet, plus every check with "how to fix" |
+| BitLocker | computers | Recovery keys escrowed in AD; search by the Key ID from the recovery screen; reveal a password (audited); live per-volume encryption status from the device |
+| Logons & lockout | users, computers | lastLogon, badPwdCount, lockout and pwdLastSet from every DC (PDC in bold) |
+| Member of | users, computers, groups | Nesting tree (circular nesting flagged) and effective Kerberos token groups |
+| Members | groups | Direct, nested and primary-group members, plus the nested group tree |
+| Group Policy | users, computers | Simulated GPO precedence: links, enforced, block inheritance, security filtering, MS16-072, WMI, broken links |
+| Links / Delegation & filtering / Replication | GPOs | Where it's linked, Read/Apply/Edit/Deny, AD vs SYSVOL version on every DC |
+| Security events | users, computers, groups | Lockout source (4740/4771/4776/4625, top sources ranked); who changed, reset, disabled or unlocked the account; group membership changes |
+| Change history | all | Replication metadata: what changed, when, on which DC; member added/removed times |
+| All attributes | all | Every attribute decoded, with a filter |
+
+Double-click a row in any table to jump to that object. Shortcuts:
+
+| Key | Action |
+|---|---|
+| Ctrl+K | Search |
+| F5 | Refresh |
+| Alt+Left | Back |
+
+### Delegation
+
+![Delegation page with "By user" ticked](docs/images/delegation.svg)
+
+Shows who has been delegated rights in the domain, entry by entry: the trustee, the exact permission, what it applies to and where it was granted.
+
+- **Delegation (sidebar):** every permission granted on the domain root, OUs, containers and AdminSDHolder. Filter by trustee, permission or location, and export to CSV.
+- **By user:** tick "By user" on the Delegation page (or on an OU's Delegation tab) to expand groups into their user members, so each row names a person, the group the right comes through, and the permission. Nested groups are included, and the CSV export follows the same view.
+- **Delegated rights tab (users, computers, groups):** everything that principal may do, directly or through any group it is in.
+- **Delegation tab (domain root, OUs, containers):** who can manage that container, including rights inherited from above.
+- **Readable permissions:** rights are decoded from the schema, for example *Reset Password*, *Create/delete user objects*, *Write member*, *Full control*, and "applies to descendant user objects".
+- **Sensitive rights are highlighted:** full control, reset password, write all properties, change group members, modify permissions or owner, and directory replication.
+- **Orphaned SIDs:** entries whose trustee no longer exists are labelled so they can be cleaned up.
+- **Filters:** built-in principals (Domain Admins, SYSTEM, Authenticated Users and so on) and read-only rights are hidden until you tick the boxes.
+- **Deep scan:** also reads the permissions set directly on every user, group and computer. It is slower in large domains.
+
+Only explicitly granted entries are listed; an inherited entry is reported once, at the place it was granted. Reading permissions needs ordinary read access to the directory.
+
+### Audit
+
+**Audit** in the sidebar runs a read-only security and configuration check of the connected domain, using the same credentials AD Doctor is connected with. The results appear right in the app.
+
+- **Severity tiles** for Critical, High, Medium and Low findings. Click one to show only those findings; click an area chip to narrow down further.
+- **Finding cards** explain each problem, give the recommended fix, and list the affected objects. Click an affected user, computer, DC or GPO to open it in the object view, where the fix actions are. **Back** returns to the audit.
+- **Domain controllers:** reachability, core services, Print Spooler, LDAP signing, SMBv1, last backup and FSMO roles for every DC.
+- **Domain summary** and **Privileged groups** (with nested members counted).
+- **Change since last run:** the finding count is compared with the previous audit of the same domain on this PC.
+- **Honest about gaps:** a check that cannot run, for example because WMI is blocked to one DC, is listed under *Checks not collected* with the reason. It is never reported as a pass or a failure.
+
+| Area | Checks |
+|---|---|
+| Domain controllers | Reachability, core services, Print Spooler, OS support, AD backup age, FSMO roles |
+| Replication | Failing links, links not replicated in 24 hours |
+| Privileged access | Domain/Enterprise/Schema Admins and built-in admin groups (nested), Kerberoastable admins, krbtgt password age |
+| User accounts | Stale, password never expires / not required, reversible encryption, AS-REP roastable, SPNs, SID history |
+| Computer accounts | Stale, unsupported OS, unconstrained delegation, MachineAccountQuota, LAPS coverage |
+| Group Policy | Unlinked / empty GPOs, GPP `cpassword` in SYSVOL, SYSVOL reachability, FRS vs DFSR |
+| Security settings | Password and lockout policy, FGPP, LDAP signing, LDAPS channel binding, SMBv1, LAPS, AD Recycle Bin, functional levels |
+| DNS, sites and trusts | Sites without subnets or DCs, SID filtering, selective authentication |
+
+Nothing in the directory is changed. The audit runs in the background, so you can keep using AD Doctor while it runs.
+
+### Quick lists
+The sidebar quick lists cover:
+
+- Locked-out users
+- Disabled users
+- Passwords that never expire
+- Users who must change their password
+- Users and computers inactive 90+ days
+- adminCount users and groups
+- Disabled computers
+- Computers with no BitLocker key in AD
+- Empty groups
+- All GPOs
+
+## Fix actions (full mode)
+
+| Object | Actions |
+|---|---|
+| User | Unlock, Reset password (strong-password generator, must-change, unlock), Enable/Disable, Add to group, Remove from group |
+| Computer | Enable/Disable, Add to group, Remove from group |
+| Group | Add member, Remove member |
+
+Every action asks for confirmation. Each one is logged to `logs\actions_YYYY-MM.log` next to the EXE, or to `%LOCALAPPDATA%\ADDoctor\logs` if that folder is read-only.
+
+## Permissions
+
+| Feature | What's needed |
+|---|---|
+| Dashboard, viewing objects | Any domain user (read access) |
+| LAPS info, PSO settings | Delegated read rights |
+| BitLocker recovery keys | Read access to `msFVE-RecoveryInformation` / `msFVE-RecoveryPassword` (Domain Admins by default). Every password view is written to the action log. |
+| BitLocker live status | Device online, WMI/RPC (port 135) reachable, local admin on the device |
+| Lockout list, Security events | Event Log Readers (or admin) on the DCs; Remote Event Log Management allowed through the firewall; auditing enabled |
+| Fix actions | The matching delegated rights in AD |
+| GPMC settings report | RSAT Group Policy Management |
+| Audit | Read access for most checks. Administrator rights on the DCs for the service, LDAP signing, SMBv1 and backup checks (WMI/RPC and SMB 445 to each DC). On a DC itself, start AD Doctor with *Run as administrator*. |
+
+Network ports used: LDAP 389 and SMB 445 (SYSVOL) to the DCs, plus RPC for event logs.
+
+## Extending
+
+Each tab in the object view is a class that implements `IDetailPage` (in `src\Ui\Pages.cs`). To add a view, write one class and add it to `PageRegistry.Pages`. Dashboard metrics come from `DashboardService` (data) and `DashboardView` (visuals), and the charts in `Charts.cs` take any list of `DashItem`. Colours are named theme brushes in `Theme.cs`.
+
+## Project layout
+
+```
+build.bat / ADDoctor.csproj
+src/
+  Program.cs            entry point, /readonly /light /dark
+  AdConnection.cs       binding, DCs, PDC, policy, LDAP helpers
+  AdSearch.cs           search + quick lists
+  UserAnalyzer.cs       user/computer checks
+  GroupAnalyzer.cs      membership, nesting, group checks
+  GpoAnalyzer.cs        GPO inventory, precedence, filtering, SYSVOL
+  EventAnalyzer.cs      DC Security log queries
+  DashboardService.cs   domain-wide statistics
+  AdActions.cs          fix actions + audit log
+  AdDecode.cs, ObjectDetails.cs, Models.cs
+  Audit/
+    AuditCollector.cs  read-only audit collection over LDAP, WMI and SYSVOL
+    AuditModel.cs      audit data model and findings rules
+    AuditService.cs    runs the audit with the current connection
+  Ui/
+    MainWindow.cs       shell: sidebar, results, object view, actions
+    DashboardView.cs    home dashboard
+    AuditView.cs       Audit page
+    Pages.cs            pluggable object tabs (IDetailPage)
+    Charts.cs           donut, legend, bar charts
+    Controls.cs         UI helpers, data grid rows
+    Dialogs.cs          themed dialogs
+    Theme.cs, Styles.cs light/dark theme, control templates, settings
+    HtmlReport.cs       HTML export
+```
