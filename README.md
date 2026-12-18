@@ -5,11 +5,11 @@ Built by **Parityfox Services LLP**. The branding text lives in one place: the `
 AD Doctor is a portable, single-EXE Windows app. It shows the health of the whole domain on a dashboard, then gives full detail on any user, computer, group or GPO: what is wrong, how to fix it, and a one-click fix. The **Health** page runs a read-only security and configuration check of the domain and links every finding to the objects it affects.
 
 - **No install, no RSAT, no third-party libraries.** It runs on Windows 10/11 or Server 2016+ with .NET Framework 4.8, which those systems already have.
-- **Modern UI.** Built with WPF, with Fluent icons, and sharp on high-DPI screens. There are two themes: **Daylight** (cool white with an indigo accent) and **Midnight** (deep navy). Choose **Light / Dark / System** at the bottom of the sidebar. *System* follows Windows and switches live, and your choice is remembered.
+- **Modern UI.** Built with WPF, with Fluent icons, and sharp on high-DPI screens. There are two themes: **Daylight** (cool white with an indigo accent) and **Midnight** (deep navy). Choose **Light / Dark / System** in the menu under your domain name at the bottom of the sidebar. *System* follows Windows and switches live, and your choice is remembered.
 - **Live data.** It queries AD directly, and queries every DC where values are not replicated.
 - **Audited.** Every fix action is logged.
 
-![AD Doctor dashboard, Daylight theme](docs/images/dashboard-v3.svg)
+![AD Doctor dashboard, Daylight theme (mockup)](docs/images/dashboard-v4.svg)
 
 ![Health page, Overview section (mockup)](docs/images/health-v5.svg)
 
@@ -40,7 +40,7 @@ Releases are built by GitHub Actions: run **Build and release** from the Actions
 | Command | Effect |
 |---|---|
 | `ADDoctor.exe` | Full mode: dashboard, diagnostics, fix actions |
-| `ADDoctor.exe /readonly` | Helpdesk mode: every fix action is hidden |
+| `ADDoctor.exe /readonly` | Helpdesk mode: every fix action is hidden, DNS and DHCP changes included |
 | `ADDoctor.exe /light` or `/dark` | Force a theme |
 
 ## The interface
@@ -76,6 +76,7 @@ The dashboard is a single page for the whole domain. **Every tile, donut slice, 
   - Computers: active, stale, disabled
   - GPO health: healthy, AD/SYSVOL version mismatch, MS16-072 no-read, unlinked, disabled, empty
   - Groups: security, distribution, empty
+  - BitLocker (workstations): recovery key in AD or not. Shown when your account can read the keys
 - **Bar charts:**
   - Needs attention: issues ranked by severity
   - Computers by operating system
@@ -87,9 +88,9 @@ The dashboard is a single page for the whole domain. **Every tile, donut slice, 
 
 ### Object view
 
-![Object view for a locked-out user, Midnight theme](docs/images/object-view-v3.svg)
+![Object view for a locked-out user, Midnight theme (mockup)](docs/images/object-view-v4.svg)
 
-- **Header.** Shows status chips (Enabled/Disabled, Locked out, critical/warning counts) and action buttons. The most urgent fix is highlighted.
+- **Header.** Shows status chips (Enabled/Disabled, Locked out, critical/warning counts) and action buttons. The most urgent fix is highlighted. Every object also has *Refresh*, *Copy DN* and *Export* (an HTML report of the object). A GPO has *Settings report* (needs RSAT) and *Open SYSVOL folder*.
 - **Issue cards.** Every critical or warning finding gets a card that explains the problem. Where a fix exists, the card has a button: *Unlock now*, *Enable account*, *Reset password* or *Find lockout source*.
 - **Tabs:**
 
@@ -100,6 +101,8 @@ The dashboard is a single page for the whole domain. **Every tile, donut slice, 
 | Logons & lockout | users, computers | lastLogon, badPwdCount, lockout and pwdLastSet from every DC (PDC in bold) |
 | Member of | users, computers, groups | Nesting tree (circular nesting flagged) and effective Kerberos token groups |
 | Members | groups | Direct, nested and primary-group members, plus the nested group tree |
+| Delegated rights | users, computers, groups | Everything the object may do, directly or through its groups (see Delegation) |
+| Delegation | domain root, OUs, containers | Who can manage that container, including inherited rights |
 | Group Policy | users, computers | Simulated GPO precedence: links, enforced, block inheritance, security filtering, MS16-072, WMI, broken links |
 | Links / Delegation & filtering / Replication | GPOs | Where it's linked, Read/Apply/Edit/Deny, AD vs SYSVOL version on every DC |
 | Security events | users, computers, groups | Lockout source (4740/4771/4776/4625, top sources ranked); who changed, reset, disabled or unlocked the account; group membership changes |
@@ -114,9 +117,13 @@ Double-click a row in any table to jump to that object. Shortcuts:
 | F5 | Refresh |
 | Alt+Left | Back |
 
+### Connection and menu
+
+AD Doctor connects to the domain of the PC it runs on, as the signed-in user. The menu under your domain name at the bottom of the sidebar has *Connect to another domain...* (a specific domain or DC, optionally with other credentials), *Domain information*, *Refresh dashboard*, *Open action log* and the theme switch.
+
 ### Delegation
 
-![Delegation page with "By user" ticked](docs/images/delegation-v3.svg)
+![Delegation page with "By user" ticked (mockup)](docs/images/delegation-v4.svg)
 
 Shows who has been delegated rights in the domain, entry by entry: the trustee, the exact permission, what it applies to and where it was granted.
 
@@ -326,7 +333,7 @@ src/
     DelegationView.cs   Delegation page and tabs
     Charts.cs           donut, legend, bar charts
     Controls.cs         UI helpers, data grid rows
-    Dialogs.cs          themed dialogs
+    Dialogs.cs          themed dialogs: confirm, connect, password, pickers
     Theme.cs, Styles.cs light/dark theme, control templates, settings
-    HtmlReport.cs       HTML export
+    HtmlReport.cs       object view HTML export
 ```

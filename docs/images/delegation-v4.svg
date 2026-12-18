@@ -8,22 +8,32 @@
 <rect x="16" y="52" width="26" height="26" rx="7" fill="#4F5BD5"/>
 <text x="29" y="70" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle">AD</text>
 <text x="52" y="70" font-size="15" font-weight="700" fill="#111827" text-anchor="start">AD Doctor</text>
-<text x="22" y="104" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Dashboard</text>
-<text x="22" y="136" font-size="12" font-weight="600" fill="#5B6477" text-anchor="start">Browse</text>
-<text x="36" y="168" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Users</text>
-<text x="36" y="200" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Computers</text>
-<text x="36" y="232" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Groups</text>
-<text x="36" y="264" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">GPOs</text>
-<rect x="10" y="279" width="200" height="28" rx="6" fill="#E4E8FF"/>
-<rect x="10" y="285" width="3" height="16" rx="2" fill="#4F5BD5"/>
-<text x="22" y="296" font-size="13.5" font-weight="600" fill="#4F5BD5" text-anchor="start">Delegation</text>
-<text x="22" y="328" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Health</text>
-<text x="22" y="360" font-size="12" font-weight="600" fill="#5B6477" text-anchor="start">Quick lists</text>
-<text x="36" y="392" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Locked-out users</text>
-<text x="36" y="424" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Disabled users</text>
-<text x="36" y="456" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Pwd never expires</text>
-<text x="36" y="488" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Inactive 90+ days</text>
-<text x="36" y="520" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">No BitLocker key</text>
+<path d="M3,3 h8 v8 h-8 z M13,3 h8 v5 h-8 z M13,10 h8 v11 h-8 z M3,13 h8 v8 h-8 z" transform="translate(24,108) scale(0.6666666666666666)" fill="none" stroke="#111827" stroke-width="1.50" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="52" y="121" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Dashboard</text>
+<path d="M5,4 H7 M13,4 H15 M6,4 V10 A4,4 0 0 0 14,10 V4 M10,14 V17 A3.5,3.5 0 0 0 17,17 V15.5 A2,2 0 1 1 17,11.5 A2,2 0 1 1 17,15.5" transform="translate(24,144) scale(0.6666666666666666)" fill="none" stroke="#111827" stroke-width="1.50" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="52" y="157" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Health</text>
+<path d="M12,12 a4,4 0 1 0 0,-8 a4,4 0 1 0 0,8 M4,21 a8,7 0 0 1 16,0" transform="translate(24,180) scale(0.6666666666666666)" fill="none" stroke="#111827" stroke-width="1.50" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="52" y="193" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Users</text>
+<path d="M3,4 h18 v12 h-18 z M8,20 h8 M12,16 v4" transform="translate(24,216) scale(0.6666666666666666)" fill="none" stroke="#111827" stroke-width="1.50" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="52" y="229" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Computers</text>
+<path d="M9,11 a3.5,3.5 0 1 0 0,-7 a3.5,3.5 0 1 0 0,7 M2,20 a7,6 0 0 1 14,0 M16,4.5 a3.5,3.5 0 0 1 0,6.5 M18,14 a6,6 0 0 1 4,6" transform="translate(24,252) scale(0.6666666666666666)" fill="none" stroke="#111827" stroke-width="1.50" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="52" y="265" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Groups</text>
+<path d="M6,2 h9 l5,5 v15 h-14 z M15,2 v5 h5 M9,12 h7 M9,16 h7" transform="translate(24,288) scale(0.6666666666666666)" fill="none" stroke="#111827" stroke-width="1.50" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="52" y="301" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">Group Policy</text>
+<path d="M12,3 v6 M5,15 v-3 h14 v3 M3,15 h4 v5 h-4 z M10,15 h4 v5 h-4 z M17,15 h4 v5 h-4 z M9,3 h6 v6 h-6 z" transform="translate(24,324) scale(0.6666666666666666)" fill="none" stroke="#111827" stroke-width="1.50" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="52" y="337" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">DHCP</text>
+<path d="M12,21 a9,9 0 1 0 0,-18 a9,9 0 1 0 0,18 M3,12 h18 M12,3 a14,14 0 0 1 0,18 a14,14 0 0 1 0,-18" transform="translate(24,360) scale(0.6666666666666666)" fill="none" stroke="#111827" stroke-width="1.50" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="52" y="373" font-size="13.5" font-weight="400" fill="#111827" text-anchor="start">DNS</text>
+<rect x="10" y="388" width="200" height="32" rx="6" fill="#E4E8FF"/>
+<rect x="10" y="396" width="3" height="16" rx="2" fill="#4F5BD5"/>
+<path d="M12,2 l8,3 v6 c0,5 -3.5,9 -8,11 c-4.5,-2 -8,-6 -8,-11 v-6 z" transform="translate(24,396) scale(0.6666666666666666)" fill="none" stroke="#4F5BD5" stroke-width="1.50" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="52" y="409" font-size="13.5" font-weight="600" fill="#4F5BD5" text-anchor="start">Delegation</text>
+<text x="22" y="444" font-size="11" font-weight="600" fill="#5B6477" text-anchor="start">QUICK LISTS</text>
+<text x="52" y="476" font-size="13" font-weight="400" fill="#111827" text-anchor="start">Locked-out users</text>
+<text x="52" y="506" font-size="13" font-weight="400" fill="#111827" text-anchor="start">Disabled users</text>
+<text x="52" y="536" font-size="13" font-weight="400" fill="#111827" text-anchor="start">Pwd never expires</text>
+<text x="52" y="566" font-size="13" font-weight="400" fill="#111827" text-anchor="start">Inactive 90+ days</text>
+<text x="52" y="596" font-size="13" font-weight="400" fill="#111827" text-anchor="start">No BitLocker key</text>
 <rect x="16" y="688" width="188" height="30" rx="8" fill="#FFFFFF" stroke="#E1E6EF"/>
 <rect x="18" y="690" width="60" height="26" rx="6" fill="#E4E8FF"/>
 <text x="48" y="708" font-size="12" font-weight="500" fill="#111827" text-anchor="middle">Light</text>
