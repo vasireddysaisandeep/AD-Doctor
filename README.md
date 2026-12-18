@@ -11,7 +11,7 @@ AD Doctor is a portable, single-EXE Windows app. It shows the health of the whol
 
 ![AD Doctor dashboard, Daylight theme](docs/images/dashboard-v3.svg)
 
-![Health page, Overview section](docs/images/health-v3.svg)
+![Health page, Overview section (mockup)](docs/images/health-v4.svg)
 
 <sub>Illustrations drawn from the app's own theme colours and layout, with made-up sample data. They are not screenshots of a real domain.</sub>
 
@@ -134,13 +134,15 @@ Only explicitly granted entries are listed; an inherited entry is reported once,
 
 ### Health
 
-![Health page, Overview section](docs/images/health-v3.svg)
+![Health page, Overview section (mockup with sample data)](docs/images/health-v4.svg)
+
+<sub>Mockup with made-up sample data, not a screenshot.</sub>
 
 **Health** in the sidebar runs a read-only security and configuration check of the connected domain, using the same credentials AD Doctor is connected with. The results appear right in the app, organised in their own menu:
 
 | Section | What's on it |
 |---|---|
-| Overview | Severity tiles, findings by area, domain summary, and the critical and high findings to fix first |
+| Overview | A graphical summary like the main Dashboard: a 0-100 health score gauge with a grade, findings by severity (donut), the trend over the last 10 runs, a tile per area, findings by area as stacked bars, domain controller status, a compliance summary per framework, the domain summary, and the critical and high findings to fix first. Every chart opens the findings or section behind it |
 | Findings | Every finding, filtered by severity and area |
 | Compliance | The results mapped to ISO 27001, NIST SP 800-53, NIST CSF 2.0, SOC 2, PCI DSS v4, HIPAA, CERT-In, GDPR and DPDP controls (see below) |
 | Domain controllers | Findings, plus every DC with site, OS, reachability, services, LDAP signing, SMBv1, last backup and roles; FSMO role holders |
@@ -155,9 +157,10 @@ Only explicitly granted entries are listed; an inherited entry is reported once,
 | DHCP | Findings, and a summary of the authorized DHCP servers, scopes and failover, with a link to the DHCP page |
 | Not collected | Checks that could not run, with the reason |
 
-- **Severity tiles** for Critical, High, Medium and Low findings. Click one to open the matching findings.
+- **Health score** from 0 to 100, with a grade from A to F. It is 100 with no findings and drops with each one (Critical 10 points of weight, High 5, Medium 2, Low 0.5, on a curve that flattens so big domains still see progress). Any Critical finding keeps it under 75. Checks that could not run do not count.
+- **Severity donut and area tiles.** Click a slice to open those findings, or a tile to open that section.
 - **Finding cards** explain each problem, give the recommended fix, and list the affected objects. Click an affected user, computer, DC or GPO, or double-click a row in any table, to open it in the object view, where the fix actions are. **Back** returns to the same Health section.
-- **Change since last run:** the finding count is compared with the previous health check of the same domain on this PC.
+- **Trend:** the score and the findings by severity of the last 10 health checks of the same domain on this PC, as a column chart, plus the change since the previous run.
 - **Honest about gaps:** a check that cannot run, for example because WMI is blocked to one DC, is listed under *Not collected* with the reason. It is never reported as a pass or a failure.
 
 | Area | Checks |
