@@ -232,9 +232,17 @@ namespace ADDoctor
             else items.Add(new KeyValuePair<string, string>("IP address", "unknown (" + (v.DnsError ?? "no DNS record") + ")"));
             if (v.Reachable)
             {
-                items.Add(new KeyValuePair<string, string>("Signed in now", string.IsNullOrEmpty(v.CurrentUser) ? "Nobody at the console" : v.CurrentUser));
-                string last = string.IsNullOrEmpty(v.LastUser) ? "Not recorded on the device"
-                    : v.LastUser + (string.IsNullOrEmpty(v.LastUserName) ? "" : "  (" + v.LastUserName + ")");
+                items.Add(new KeyValuePair<string, string>("Signed in now", string.IsNullOrEmpty(v.CurrentUser) ? "Nobody" : v.CurrentUser));
+                string lu = v.LastUser ?? "";
+                if (lu.StartsWith(".\\", StringComparison.Ordinal))
+                {
+                    // ".\name" = an account of the machine itself; a DC has no local accounts, so there it is the domain account
+                    bool isDc = d.Row != null && (d.Row.Int("userAccountControl") & 0x2000) != 0;
+                    lu = isDc ? (host.Conn != null && !string.IsNullOrEmpty(host.Conn.NetbiosName) ? host.Conn.NetbiosName : "domain") + "\\" + lu.Substring(2)
+                              : lu.Substring(2) + " (local account)";
+                }
+                string last = lu.Length == 0 ? "Not recorded on the device"
+                    : lu + (string.IsNullOrEmpty(v.LastUserName) ? "" : "  (" + v.LastUserName + ")");
                 items.Add(new KeyValuePair<string, string>("Last signed-in user", last));
                 if (v.LastBoot.HasValue) items.Add(new KeyValuePair<string, string>("Last boot", AdDecode.Fmt(v.LastBoot) + " (" + AdDecode.Ago(v.LastBoot) + ")"));
             }

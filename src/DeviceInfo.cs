@@ -21,7 +21,7 @@ namespace ADDoctor
         public List<string> LiveIps = new List<string>();    // what the device's network adapters say (WMI)
         public bool Reachable;                               // WMI answered
         public string DeviceError;
-        public string CurrentUser;                           // signed in at the console now (Win32_ComputerSystem.UserName)
+        public string CurrentUser;                           // signed in now: console and remote desktop sessions (owners of explorer.exe)
         public string LastUser;                              // last user shown on the sign-in screen (LogonUI registry)
         public string LastUserName;                          // display name of LastUser, when Windows stores it
         public DateTime? LastBoot;
@@ -173,11 +173,30 @@ namespace ADDoctor
                 }
                 ManagementScope cim = Scope(c, host, @"root\cimv2");
                 d.Reachable = true;
-                foreach (ManagementBaseObject o in Query(cim, "SELECT UserName FROM Win32_ComputerSystem"))
+                // every interactive session (console or remote desktop) runs an explorer.exe owned by its user;
+                // Win32_ComputerSystem.UserName only knows the console session
+                List<string> users = new List<string>();
+                try
                 {
-                    string u = o["UserName"] as string;
-                    if (!string.IsNullOrEmpty(u)) d.CurrentUser = u;
+                    foreach (ManagementBaseObject o in Query(cim, "SELECT Handle FROM Win32_Process WHERE Name = 'explorer.exe'"))
+                    {
+                        ManagementObject mo = o as ManagementObject;
+                        if (mo == null) continue;
+                        object[] args = new object[2];
+                        object rc = mo.InvokeMethod("GetOwner", args);
+                        if (Convert.ToUInt32(rc, CultureInfo.InvariantCulture) != 0 || args[0] == null) continue;
+                        string u = (args[1] != null ? args[1] + "\\" : "") + args[0];
+                        if (!users.Exists(delegate (string x) { return string.Equals(x, u, StringComparison.OrdinalIgnoreCase); })) users.Add(u);
+                    }
                 }
+                catch { }
+                if (users.Count == 0)
+                    foreach (ManagementBaseObject o in Query(cim, "SELECT UserName FROM Win32_ComputerSystem"))
+                    {
+                        string u = o["UserName"] as string;
+                        if (!string.IsNullOrEmpty(u)) users.Add(u);
+                    }
+                if (users.Count > 0) d.CurrentUser = string.Join(", ", users.ToArray());
                 try
                 {
                     foreach (ManagementBaseObject o in Query(cim, "SELECT LastBootUpTime FROM Win32_OperatingSystem"))
