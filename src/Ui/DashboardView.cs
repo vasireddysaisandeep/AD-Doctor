@@ -52,7 +52,7 @@ namespace ADDoctor
             return sp;
         }
 
-        public static FrameworkElement Build(DashboardData d, AdConnection c, Action<string> showList, Action<string> openSam, Action refresh)
+        public static FrameworkElement Build(DashboardData d, AdConnection c, Action<string> showList, Action<string> openSam, Action<string> openDn, Action refresh)
         {
             Action<DashItem> drill = delegate (DashItem i) { if (i != null && i.ListKey != null) showList(i.ListKey); };
             StackPanel root = new StackPanel();
@@ -93,7 +93,12 @@ namespace ADDoctor
             tiles.Children.Add(Tile(Glyph.Computer, N(d.Computers), "Computers", N(stale) + " stale " + DashboardService.InactiveDays + "d+", null, delegate { showList("comp.all"); }));
             tiles.Children.Add(Tile(Glyph.Group, N(d.Groups), "Groups", N(emptyGroups) + " empty", null, delegate { showList("grp.all"); }));
             tiles.Children.Add(Tile(Glyph.Gpo, N(d.Gpos), "GPOs", gpoProblems > 0 ? N(gpoProblems) + " need attention" : "all healthy", gpoProblems > 0 ? (Severity?)Severity.Warning : null, delegate { showList("gpo.all"); }));
-            tiles.Children.Add(Tile(Glyph.Server, d.DcOnline + " / " + d.Dcs.Count, "DCs online", dcDown > 0 ? dcDown + " unreachable" : "all reachable", dcDown > 0 ? (Severity?)Severity.Critical : Severity.OK, dcDown > 0 ? new Action(delegate { showList("dc.down"); }) : null));
+            tiles.Children.Add(Tile(Glyph.Server, d.DcOnline + " / " + d.Dcs.Count, "DCs online", dcDown > 0 ? dcDown + " unreachable" : "all reachable", dcDown > 0 ? (Severity?)Severity.Critical : Severity.OK, delegate
+            {
+                if (dcDown > 0) showList("dc.down");
+                else if (d.Dcs.Count == 1 && !string.IsNullOrEmpty(d.Dcs[0].ComputerDn)) openDn(d.Dcs[0].ComputerDn);
+                else showList("dc.all");
+            }));
             tiles.Children.Add(Tile(Glyph.Shield, N(domainAdmins), "Domain Admins", "direct + nested users", domainAdmins > 10 ? (Severity?)Severity.Warning : null, delegate { showList("priv.domainadmins"); }));
             root.Children.Add(tiles);
 
@@ -122,7 +127,7 @@ namespace ADDoctor
             // ---------------- live lists
             WrapPanel lists = new WrapPanel();
             lists.Children.Add(Card("Lockouts in the last 24 hours", Glyph.Lock, LockoutList(d, openSam), 600));
-            lists.Children.Add(Card("Domain controllers", Glyph.Server, DcList(d), 400));
+            lists.Children.Add(Card("Domain controllers", Glyph.Server, DcList(d, openDn), 400));
             lists.Children.Add(Card("Password & lockout policy", Glyph.Key, PolicyList(c), 400));
             root.Children.Add(lists);
 
@@ -237,16 +242,17 @@ namespace ADDoctor
             return dp;
         }
 
-        static FrameworkElement DcList(DashboardData d)
+        static FrameworkElement DcList(DashboardData d, Action<string> openDn)
         {
             StackPanel sp = new StackPanel();
             foreach (DcStatus s in d.Dcs)
             {
                 Grid row = new Grid();
-                row.Margin = new Thickness(0, 4, 0, 4);
+                row.Margin = new Thickness(0, 1, 0, 1);
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
                 Border dot = new Border();
                 dot.Width = 9; dot.Height = 9; dot.CornerRadius = new CornerRadius(5);
                 dot.HorizontalAlignment = HorizontalAlignment.Left;
@@ -263,11 +269,19 @@ namespace ADDoctor
                 dcName.ToolTip = s.Name;
                 line.Children.Add(dcName);
                 txt.Children.Add(line);
-                txt.Children.Add(U.Trim(U.Dim(s.Site + (s.Online ? "" : "   " + s.Error), 11.5)));
+                txt.Children.Add(U.Trim(U.Dim(s.Site + (string.IsNullOrEmpty(s.Ip) ? "" : "   ·   " + s.Ip) + (s.Online ? "" : "   " + s.Error), 11.5)));
                 TextBlock lat = U.Dim(s.Online ? s.LatencyMs + " ms" : "offline", 11.5);
-                Grid.SetColumn(txt, 1); Grid.SetColumn(lat, 2);
-                row.Children.Add(dot); row.Children.Add(txt); row.Children.Add(lat);
-                sp.Children.Add(row);
+                lat.VerticalAlignment = VerticalAlignment.Center;
+                TextBlock chev = U.Icon(Glyph.ChevronRight, 10, "TextDim");
+                chev.HorizontalAlignment = HorizontalAlignment.Right;
+                chev.VerticalAlignment = VerticalAlignment.Center;
+                Grid.SetColumn(txt, 1); Grid.SetColumn(lat, 2); Grid.SetColumn(chev, 3);
+                row.Children.Add(dot); row.Children.Add(txt); row.Children.Add(lat); row.Children.Add(chev);
+                string dn = s.ComputerDn;
+                Border click = Charts.Clickable(row, delegate { openDn(dn); }, !string.IsNullOrEmpty(dn));
+                click.Margin = new Thickness(-8, 0, -8, 0);
+                click.ToolTip = string.IsNullOrEmpty(dn) ? null : "Open " + s.Name;
+                sp.Children.Add(click);
             }
             if (d.Dcs.Count == 0) sp.Children.Add(U.Dim("No domain controllers found.", 12.5));
             return sp;

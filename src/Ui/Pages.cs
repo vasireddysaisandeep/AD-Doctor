@@ -172,6 +172,7 @@ namespace ADDoctor
             StackPanel right = new StackPanel();
             FrameworkElement chart = ObjectKpis.Chart(d, host);
             if (chart != null) right.Children.Add(chart);
+            if (d.Kind == AdObjectKind.Computer) right.Children.Add(DeviceCard.Build(d, host));
             right.Children.Add(detailsCard);
             Grid.SetColumn(right, 1);
             checksCard.VerticalAlignment = VerticalAlignment.Top;
@@ -183,6 +184,99 @@ namespace ADDoctor
             sv.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             sv.Content = root;
             return sv;
+        }
+    }
+
+    // ===================================================================== Device (live IP and signed-in user)
+
+    /// <summary>
+    /// AD does not record a computer's IP address or who signs in to it, so this card asks the device itself (WMI),
+    /// and falls back to DNS and the DCs' Kerberos logon events. Loaded in the background the first time it is shown.
+    /// </summary>
+    public static class DeviceCard
+    {
+        public static Border Build(ObjectDetails d, IHost host)
+        {
+            StackPanel body = new StackPanel();
+            Border card = DashboardView.Card("Device", Glyph.Computer, body, double.NaN);
+            if (d.Device != null) Fill(body, d, host);
+            else Load(body, d, host);
+            return card;
+        }
+
+        static async void Load(StackPanel body, ObjectDetails d, IHost host)
+        {
+            body.Children.Clear();
+            body.Children.Add(U.Dim("Asking the device who is signed in and which IP it has...", 12.5));
+            ProgressBar pb = new ProgressBar();
+            pb.IsIndeterminate = true; pb.Height = 3; pb.Margin = new Thickness(0, 8, 0, 4);
+            pb.BorderThickness = new Thickness(0);
+            pb.SetResourceReference(Control.ForegroundProperty, "Accent");
+            pb.SetResourceReference(Control.BackgroundProperty, "Surface2");
+            body.Children.Add(pb);
+            AdConnection c = host.Conn;
+            string dns = d.Row != null ? d.Row.Str("dNSHostName") : "";
+            if (dns.Length == 0) dns = d.Name;
+            try { d.Device = await Task.Run(() => DeviceInfo.Collect(c, dns)); }
+            catch (Exception ex) { d.Device = new DeviceLive(); d.Device.Host = dns; d.Device.DeviceError = ex.Message; }
+            Fill(body, d, host);
+        }
+
+        static void Fill(StackPanel body, ObjectDetails d, IHost host)
+        {
+            DeviceLive v = d.Device;
+            body.Children.Clear();
+            List<KeyValuePair<string, string>> items = new List<KeyValuePair<string, string>>();
+            if (v.LiveIps.Count > 0) items.Add(new KeyValuePair<string, string>("IP address", v.IpText));
+            else if (v.DnsIps.Count > 0) items.Add(new KeyValuePair<string, string>("IP address", v.IpText + "  (from DNS)"));
+            else items.Add(new KeyValuePair<string, string>("IP address", "unknown (" + (v.DnsError ?? "no DNS record") + ")"));
+            if (v.Reachable)
+            {
+                items.Add(new KeyValuePair<string, string>("Signed in now", string.IsNullOrEmpty(v.CurrentUser) ? "Nobody at the console" : v.CurrentUser));
+                string last = string.IsNullOrEmpty(v.LastUser) ? "Not recorded on the device"
+                    : v.LastUser + (string.IsNullOrEmpty(v.LastUserName) ? "" : "  (" + v.LastUserName + ")");
+                items.Add(new KeyValuePair<string, string>("Last signed-in user", last));
+                if (v.LastBoot.HasValue) items.Add(new KeyValuePair<string, string>("Last boot", AdDecode.Fmt(v.LastBoot) + " (" + AdDecode.Ago(v.LastBoot) + ")"));
+            }
+            else
+            {
+                items.Add(new KeyValuePair<string, string>("Device", "Not reachable: " + (v.DeviceError ?? "unknown error")));
+                items.Add(new KeyValuePair<string, string>("Last signed-in user", !string.IsNullOrEmpty(v.EventUser)
+                    ? v.EventUser + "  (" + AdDecode.Fmt(v.EventUserTime) + ", " + AdDecode.Ago(v.EventUserTime) + ")"
+                    : "Unknown"));
+            }
+
+            Grid kv = new Grid();
+            kv.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
+            kv.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (int i = 0; i < items.Count; i++)
+            {
+                kv.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                TextBlock l = U.Dim(items[i].Key, 12.5);
+                l.Margin = new Thickness(0, 5, 8, 5);
+                l.VerticalAlignment = VerticalAlignment.Top;
+                TextBox val = U.Value(items[i].Value);
+                val.Margin = new Thickness(0, 5, 0, 5);
+                Grid.SetRow(l, i);
+                Grid.SetRow(val, i); Grid.SetColumn(val, 1);
+                kv.Children.Add(l); kv.Children.Add(val);
+            }
+            body.Children.Add(kv);
+
+            string note;
+            if (v.Reachable)
+                note = "Read live from the device (WMI). The last signed-in user is the one Windows shows on its sign-in screen.";
+            else if (!string.IsNullOrEmpty(v.EventUser))
+                note = "The device could not be asked, so this is the last user who got a Kerberos ticket from its IP address" +
+                       (string.IsNullOrEmpty(v.EventUserDc) ? "" : " (Security log on " + v.EventUserDc + ")") + ". If the IP comes from DHCP it may have belonged to another device then.";
+            else
+                note = "AD does not store who signs in to a computer. AD Doctor asks the device (needs local admin and WMI/RPC through the firewall) " +
+                       "or, failing that, the DCs' Kerberos logon events from its IP (needs 'Audit Kerberos Authentication Service' and 'Event Log Readers')." +
+                       (string.IsNullOrEmpty(v.EventError) ? "" : " Event log: " + v.EventError);
+            body.Children.Add(U.M(U.Wrap(U.Dim(note, 11.5)), 0, 6, 0, 8));
+            Button again = U.Btn("Check again", Glyph.Refresh, delegate { d.Device = null; Load(body, d, host); }, "Btn");
+            again.HorizontalAlignment = HorizontalAlignment.Left;
+            body.Children.Add(again);
         }
     }
 
