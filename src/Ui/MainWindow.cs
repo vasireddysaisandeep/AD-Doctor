@@ -78,6 +78,7 @@ namespace ADDoctor
             Content = BuildLayout();
 
             SourceInitialized += delegate { Theme.ApplyTitleBar(this); };
+            Loaded += delegate { CheckForUpdate(); };
             Loaded += async delegate { await ConnectFlow(Settings.Get("server", ""), "", "", true); };
             Theme.Changed += OnThemeChanged;
             PreviewKeyDown += OnKey;
@@ -442,7 +443,42 @@ namespace ADDoctor
 
         void UpdateTitle()
         {
-            Title = "AD Doctor  -  " + Brand.Company + (readOnly ? "  (read-only)" : "");
+            string t = "AD Doctor " + Brand.Version;
+            if (update != null && update.Available) t += "   ·   Update available: v" + update.Latest;
+            else if (update != null && update.Checked) t += "   ·   Up to date";
+            else if (update == null && UpdateCheck.Enabled) t += "   ·   Checking for updates...";
+            if (readOnly) t += "   ·   Read-only";
+            Title = t;
+        }
+
+        UpdateInfo update;
+        TextBlock updateLink;
+
+        /// <summary>Asks GitHub for the latest release; the answer goes in the title bar, and a download link in the status bar.</summary>
+        async void CheckForUpdate()
+        {
+            if (!UpdateCheck.Enabled) { UpdateTitle(); return; }
+            UpdateInfo u;
+            try { u = await UpdateCheck.RunAsync(); }
+            catch (Exception ex) { u = new UpdateInfo(); u.Error = ex.Message; }
+            update = u;
+            UpdateTitle();
+            if (u.Available)
+            {
+                string url = u.Url ?? UpdateCheck.ReleasesUrl;
+                updateLink.Inlines.Clear();
+                System.Windows.Documents.Hyperlink h = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run("Download v" + u.Latest));
+                h.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Accent");
+                h.Click += delegate
+                {
+                    try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+                    catch (Exception ex) { SetStatus("Could not open " + url + ": " + ex.Message); }
+                };
+                updateLink.Inlines.Add(h);
+                updateLink.ToolTip = "AD Doctor " + u.Latest + " is out (you have " + Brand.Version + "). Opens the release page.";
+                updateLink.Visibility = Visibility.Visible;
+            }
+            else if (!u.Checked) updateLink.Visibility = Visibility.Collapsed;
         }
 
         void UpdateConnDetail()
@@ -525,12 +561,6 @@ namespace ADDoctor
             StackPanel footer = new StackPanel();
             DockPanel.SetDock(footer, Dock.Bottom);
 
-            // ---- version (hidden in rail mode)
-            TextBlock version = U.Dim("Version " + Brand.Version, 11.5);
-            version.Margin = new Thickness(12, 0, 8, 8);
-            version.ToolTip = "AD Doctor " + Brand.Version + "  ·  " + Brand.Copyright;
-            sideTexts.Add(version);
-            footer.Children.Add(version);
 
             collapseIcon = (TextBlock)FixedIcon("", 12, null);
             collapseText = SideText("Collapse sidebar", 12.5, FontWeights.Normal, null);
@@ -754,6 +784,11 @@ namespace ADDoctor
             credit.ToolTip = Brand.Copyright;
             DockPanel.SetDock(credit, Dock.Right);
             statusBar.Children.Add(credit);
+            updateLink = U.Text("", 11.5, FontWeights.SemiBold, "Accent");
+            updateLink.Margin = new Thickness(16, 0, 0, 0);
+            updateLink.Visibility = Visibility.Collapsed;
+            DockPanel.SetDock(updateLink, Dock.Right);
+            statusBar.Children.Add(updateLink);
             status = U.Trim(U.Dim("Starting...", 11.5));
             statusBar.Children.Add(status);
             Grid.SetRow(statusBar, 2);

@@ -21,7 +21,7 @@ Built by **Parityfox Services LLP**.
 
 ## Download
 
-The current version is **2.5.1**. Download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it.
+The current version is **2.6.0**. Download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it.
 
 The EXE isn't code-signed, so Windows may say it is from an unknown publisher. Choose *More info → Run anyway*.
 
@@ -38,6 +38,9 @@ The EXE isn't code-signed, so Windows may say it is from an unknown publisher. C
 | `ADDoctor.exe` | Full mode: everything, including fix actions |
 | `ADDoctor.exe /readonly` | Helpdesk mode: read-only, and it can't be switched off in the app until AD Doctor is restarted without the switch |
 | `ADDoctor.exe /light` or `/dark` | Start with a theme |
+| `ADDoctor.exe /noupdatecheck` | Don't ask GitHub for a newer version (for offline networks; `updatecheck=0` in `%LOCALAPPDATA%\ADDoctor\settings.ini` does the same for good) |
+
+The title bar shows the version you are running and, after a quick check of the latest GitHub release at start-up, **Up to date** or **Update available: vX.Y.Z**. When an update is out, a *Download* link appears at the bottom right and opens the release page.
 
 AD Doctor connects to the domain of the PC it runs on, as the signed-in user. The menu under the domain name at the bottom of the sidebar has:
 
