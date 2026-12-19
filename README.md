@@ -17,7 +17,7 @@ AD Doctor is a portable, single-EXE Windows app. It shows the health of the whol
 
 ## Download
 
-The current version is **2.3.1**. Download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it. There is nothing to install and no build tools are needed.
+The current version is **2.3.2**. Download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it. There is nothing to install and no build tools are needed.
 
 Windows may warn that the program is from an unknown publisher, because it isn't code-signed. Choose *More info → Run anyway*.
 
