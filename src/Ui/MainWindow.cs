@@ -361,6 +361,7 @@ namespace ADDoctor
                 rb.Content = txt;
                 rb.IsChecked = readOnly == ro;
                 rb.IsEnabled = !readOnlyLocked;
+                ToolTipService.SetShowOnDisabled(rb, true);
                 rb.Checked += delegate { SetReadOnly(ro); };
                 row.Children.Add(rb);
             }
@@ -374,6 +375,58 @@ namespace ADDoctor
             return sp;
         }
 
+        // ---- sidebar mode button: shows Read-only / Full access at all times and switches it in one click
+        Border modeBox;
+        TextBlock modeIcon, modeText, modeHint;
+
+        FrameworkElement BuildModeButton()
+        {
+            modeIcon = U.Icon(Glyph.Lock, 14, null);
+            modeIcon.Width = 20;
+            modeIcon.TextAlignment = TextAlignment.Center;
+            modeIcon.VerticalAlignment = VerticalAlignment.Center;
+            modeText = U.Trim(U.Text("", 12.5, FontWeights.SemiBold, null));
+            modeHint = U.Trim(U.Dim("", 11));
+            StackPanel texts = new StackPanel();
+            texts.Margin = new Thickness(12, 0, 0, 0);
+            texts.VerticalAlignment = VerticalAlignment.Center;
+            texts.Children.Add(modeText);
+            texts.Children.Add(modeHint);
+            sideTexts.Add(texts);
+            Button b = U.Btn(null, null, delegate
+            {
+                if (readOnlyLocked) ModernDialog.Alert(this, "Read-only mode", ReadOnlyMessage, false);
+                else SetReadOnly(!readOnly);
+            }, "NavBtn");
+            b.Content = U.Row(modeIcon, texts);
+            b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            b.Padding = new Thickness(10, 6, 10, 6);
+            b.Margin = new Thickness(0);
+            modeBox = new Border();
+            modeBox.CornerRadius = new CornerRadius(8);
+            modeBox.Margin = new Thickness(0, 2, 0, 4);
+            modeBox.Child = b;
+            UpdateModeButton();
+            return modeBox;
+        }
+
+        void UpdateModeButton()
+        {
+            if (modeBox == null) return;
+            string fg = readOnly ? "WarnFg" : "Text";
+            modeBox.SetResourceReference(Border.BackgroundProperty, readOnly ? "WarnBg" : "Surface2");
+            modeIcon.Text = readOnly ? Glyph.Lock : Glyph.Unlock;
+            modeIcon.SetResourceReference(TextBlock.ForegroundProperty, fg);
+            modeText.SetResourceReference(TextBlock.ForegroundProperty, fg);
+            modeText.Text = readOnly ? "Read-only" : "Full access";
+            modeHint.Text = readOnlyLocked ? "Started with /readonly"
+                          : readOnly ? "Changes off · click to allow" : "Changes on · click for read-only";
+            modeBox.ToolTip = readOnlyLocked
+                ? "AD Doctor was started with /readonly, so changes stay off until it is restarted without it."
+                : readOnly ? "Read-only: every change action is hidden. Click to switch to Full access."
+                           : "Full access: fix actions are shown, and every change still asks first. Click to switch to Read-only.";
+        }
+
         /// <summary>Switches read-only mode, remembers it for the next start, and redraws the page so the fix actions appear or go.</summary>
         void SetReadOnly(bool on)
         {
@@ -382,6 +435,7 @@ namespace ADDoctor
             Settings.Set("readonly", on ? "1" : "0");
             UpdateTitle();
             UpdateConnDetail();
+            UpdateModeButton();
             Redraw();
             SetStatus(on ? "Read-only mode is on: change actions are hidden." : "Full access: change actions are shown. Every change still asks first.");
         }
@@ -488,6 +542,7 @@ namespace ADDoctor
             collapse.ToolTip = "Collapse / expand the sidebar";
             footer.Children.Add(collapse);
             footer.Children.Add(HairLine());
+            footer.Children.Add(BuildModeButton());
 
             Grid acct = new Grid();
             acct.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -541,6 +596,11 @@ namespace ADDoctor
             accountMenu.PopupAnimation = System.Windows.Controls.Primitives.PopupAnimation.Fade;
             accountMenu.HorizontalOffset = -14;
             accountMenu.Closed += delegate { menuClosedAt = DateTime.Now; };
+            // Esc closes the menu also when a control inside it has the keyboard focus
+            accountMenu.PreviewKeyDown += delegate (object s, KeyEventArgs e)
+            {
+                if (e.Key == Key.Escape) { e.Handled = true; accountMenu.IsOpen = false; }
+            };
             dp.Children.Add(footer);
 
             // ---- main navigation
@@ -1929,6 +1989,7 @@ namespace ADDoctor
             }
             else if (key == Key.F5) { e.Handled = true; Reload(); }
             else if (alt && key == Key.Left) { e.Handled = true; GoBack(); }
+            else if (key == Key.Escape && accountMenu != null && accountMenu.IsOpen) { e.Handled = true; accountMenu.IsOpen = false; }
             else if (key == Key.Escape && search.IsKeyboardFocused) { e.Handled = true; ClearSearch(); }
         }
     }

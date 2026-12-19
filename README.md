@@ -16,7 +16,7 @@ Built by **Parityfox Services LLP**.
 - **Object view.** Full detail for any user, computer, group or GPO: issue cards with one-click fixes, logon data from every DC, nested membership, applied GPOs, lockout sources, change history, BitLocker keys and every attribute decoded.
 - **Delegation.** Who can do what in the domain, decoded into readable permissions, with sensitive rights highlighted and groups expandable to the people in them.
 - **DNS and DHCP.** Servers, zones, records, scavenging and forwarders; DHCP servers, scopes, leases, reservations, failover and options. Read and manage them without RSAT.
-- **Safe changes.** Every change asks first and is written to an action log. Switch to **Read-only** in the account menu for a view with no fix actions at all, or start it with `/readonly` to lock that in for helpdesk use.
+- **Safe changes.** Every change asks first and is written to an action log. Switch to **Read-only** with the mode button at the bottom of the sidebar for a view with no fix actions at all, or start it with `/readonly` to lock that in for helpdesk use.
 - **Modern UI.** WPF with Fluent icons, sharp on high-DPI screens, Light and Dark themes that can follow Windows.
 
 ## Download
@@ -49,6 +49,8 @@ AD Doctor connects to the domain of the PC it runs on, as the signed-in user. Th
 - the **Light / Dark / System** theme switch. *System* follows Windows and switches live, and your choice is remembered.
 
 The sidebar holds **Dashboard, Health, Users, Computers, Groups, Group Policy, DHCP, DNS** and **Delegation**, followed by the quick lists. It can collapse to a narrow rail of icons.
+
+Just above the domain name, the mode button always shows whether AD Doctor is in **Read-only** (amber, with a lock) or **Full access**. Click it to switch. Started with `/readonly`, it stays on Read-only.
 
 | Key | Action |
 |---|---|
