@@ -52,6 +52,17 @@ jobs:
           call build.bat < NUL
           if not exist bin\ADDoctor.exe exit /b 1
 
+      - name: Build the Microsoft Store package
+        shell: pwsh
+        run: ./packaging/pack.ps1
+
+      - name: Keep the Store package for upload to Partner Center
+        if: hashFiles('bin/ADDoctor.msix') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ADDoctor-msix-${{ env.TAG }}
+          path: bin/ADDoctor.msix
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:

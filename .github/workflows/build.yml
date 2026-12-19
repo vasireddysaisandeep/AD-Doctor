@@ -21,6 +21,10 @@ jobs:
           call build.bat < NUL
           if not exist bin\ADDoctor.exe exit /b 1
 
+      - name: Check the Microsoft Store package builds
+        shell: pwsh
+        run: ./packaging/pack.ps1 -Test
+
       - name: Upload test build
         uses: actions/upload-artifact@v4
         with:
