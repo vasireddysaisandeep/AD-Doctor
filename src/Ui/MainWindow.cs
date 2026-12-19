@@ -989,7 +989,7 @@ namespace ADDoctor
         void RenderDashboard()
         {
             if (dash == null) return;
-            try { main.Content = DashboardView.Build(dash, conn, ShowList, OpenSam, delegate { ShowDashboard(true); }); }
+            try { main.Content = DashboardView.Build(dash, conn, ShowList, OpenSam, OpenDn, delegate { ShowDashboard(true); }); }
             catch (Exception ex) { main.Content = EmptyState("Dashboard failed to render", ex.Message); }
         }
 

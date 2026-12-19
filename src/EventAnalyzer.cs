@@ -19,7 +19,7 @@ namespace ADDoctor
             { 4724, "Password reset (by admin)" }, { 4725, "Account disabled" }, { 4726, "Account deleted" },
             { 4738, "User account changed" }, { 4740, "ACCOUNT LOCKED OUT" }, { 4767, "Account unlocked" },
             { 4781, "Account renamed" }, { 4771, "Kerberos pre-auth failed" },
-            { 4776, "NTLM credential validation failed" }, { 4625, "Logon failed" },
+            { 4776, "NTLM credential validation failed" }, { 4768, "Kerberos ticket (TGT) requested" }, { 4625, "Logon failed" },
             { 4727, "Global group created" }, { 4728, "Member added (global group)" }, { 4729, "Member removed (global group)" },
             { 4730, "Global group deleted" }, { 4731, "Local group created" }, { 4732, "Member added (domain local group)" },
             { 4733, "Member removed (domain local group)" }, { 4734, "Local group deleted" }, { 4735, "Local group changed" },
@@ -97,6 +97,28 @@ namespace ADDoctor
             List<EventItem> all = Query(c, Targets(c, false), xpath, errors);
             Sort(all);
             return all;
+        }
+
+        /// <summary>
+        /// Newest user (not a computer account) that got a Kerberos TGT from one of these IP addresses, on any DC.
+        /// That is the user who signed in on the device; it needs "Audit Kerberos Authentication Service" (success) on the DCs.
+        /// </summary>
+        public static EventItem LastUserFromIps(AdConnection c, List<string> ips, int hours, List<string> errors)
+        {
+            List<string> parts = new List<string>();
+            foreach (string ip in ips)
+            {
+                if (ip.IndexOf(':') >= 0) parts.Add("Data[@Name='IpAddress']=" + Lit(ip));
+                else { parts.Add("Data[@Name='IpAddress']=" + Lit("::ffff:" + ip)); parts.Add("Data[@Name='IpAddress']=" + Lit(ip)); }
+            }
+            if (parts.Count == 0) return null;
+            long ms = (long)hours * 3600L * 1000L;
+            string xpath = "*[System[(EventID=4768) and TimeCreated[timediff(@SystemTime) <= " + ms + "]]]" +
+                           " and *[EventData[Data[@Name='Status']='0x0' and (" + string.Join(" or ", parts.ToArray()) + ")]]";
+            List<EventItem> all = Query(c, Targets(c, true), xpath, errors);
+            all.RemoveAll(delegate (EventItem e) { return string.IsNullOrEmpty(e.Target) || e.Target.EndsWith("$", StringComparison.Ordinal); });
+            Sort(all);
+            return all.Count > 0 ? all[0] : null;
         }
 
         static void Sort(List<EventItem> l) { l.Sort(delegate (EventItem a, EventItem b) { return b.Time.CompareTo(a.Time); }); }

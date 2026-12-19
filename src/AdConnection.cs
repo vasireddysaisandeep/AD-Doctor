@@ -84,6 +84,7 @@ namespace ADDoctor
         public string Name;     // DNS host name
         public string Site;
         public bool IsPdc;
+        public string ComputerDn;   // the DC's computer account (serverReference)
         public override string ToString() { return Name + (IsPdc ? " (PDC)" : "") + "  [" + Site + "]"; }
     }
 
@@ -218,6 +219,7 @@ namespace ADDoctor
                     dc.Name = host;
                     dc.Site = parts.Count > 2 ? AdDecode.RdnValue(parts[2]) : "";
                     dc.IsPdc = string.Equals(host, PdcName, StringComparison.OrdinalIgnoreCase);
+                    dc.ComputerDn = sref;
                     Dcs.Add(dc);
                 }
             }

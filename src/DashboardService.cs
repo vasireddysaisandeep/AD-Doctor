@@ -30,6 +30,8 @@ namespace ADDoctor
         public bool Online;
         public string Error;
         public int LatencyMs;
+        public string ComputerDn;
+        public string Ip;
     }
 
     public class DashboardData
@@ -486,13 +488,22 @@ namespace ADDoctor
                 tasks.Add(Task.Run(() =>
                 {
                     DcStatus s = new DcStatus();
-                    s.Name = local.Name; s.Site = local.Site; s.IsPdc = local.IsPdc;
+                    s.Name = local.Name; s.Site = local.Site; s.IsPdc = local.IsPdc; s.ComputerDn = local.ComputerDn;
+                    string dnsErr;
+                    List<string> ips = DeviceInfo.Resolve(local.Name, 3000, out dnsErr);
+                    s.Ip = ips.Count > 0 ? ips[0] : "";
                     DateTime t0 = DateTime.Now;
                     try
                     {
                         AdRow r = c.FindBaseOn(local.Name, c.DomainDn, new string[] { "name" });
                         s.Online = r != null;
                         s.LatencyMs = (int)(DateTime.Now - t0).TotalMilliseconds;
+                        if (string.IsNullOrEmpty(s.ComputerDn))   // DC list came from the fallback (no Sites container access)
+                        {
+                            List<AdRow> m = c.Search(c.DomainDn, "(&(objectCategory=computer)(dNSHostName=" + AdDecode.LdapEscape(local.Name) + "))",
+                                new string[] { "distinguishedName" }, System.DirectoryServices.SearchScope.Subtree, 1);
+                            if (m.Count > 0) s.ComputerDn = m[0].Str("distinguishedName");
+                        }
                     }
                     catch (Exception ex) { s.Error = ex.Message.Trim(); }
                     return s;
@@ -503,9 +514,13 @@ namespace ADDoctor
             {
                 DcStatus s;
                 if (tasks[i].Status == TaskStatus.RanToCompletion) s = tasks[i].Result;
-                else { s = new DcStatus(); s.Name = c.Dcs[i].Name; s.Site = c.Dcs[i].Site; s.IsPdc = c.Dcs[i].IsPdc; s.Error = "Timed out"; }
+                else { s = new DcStatus(); s.Name = c.Dcs[i].Name; s.Site = c.Dcs[i].Site; s.IsPdc = c.Dcs[i].IsPdc; s.ComputerDn = c.Dcs[i].ComputerDn; s.Error = "Timed out"; }
                 d.Dcs.Add(s);
                 if (s.Online) d.DcOnline++;
+                SearchHit h = new SearchHit();
+                h.Kind = AdObjectKind.Computer; h.Name = s.Name.Split('.')[0]; h.DistinguishedName = s.ComputerDn ?? "";
+                h.Extra = (s.Site + (string.IsNullOrEmpty(s.Ip) ? "" : "  ·  " + s.Ip) + (s.Online ? "" : "  ·  unreachable")).Trim();
+                d.List("dc.all", "Domain controllers").Add(h);
             }
         }
 
@@ -599,7 +614,8 @@ namespace ADDoctor
                 foreach (DcStatus s in d.Dcs)
                     if (!s.Online)
                     {
-                        SearchHit h = new SearchHit(); h.Kind = AdObjectKind.Other; h.Name = s.Name; h.Extra = s.Error; h.DistinguishedName = "";
+                        SearchHit h = new SearchHit(); h.Kind = string.IsNullOrEmpty(s.ComputerDn) ? AdObjectKind.Other : AdObjectKind.Computer;
+                        h.Name = s.Name; h.Extra = s.Error; h.DistinguishedName = s.ComputerDn ?? "";
                         l.Add(h);
                     }
                 DashItem i = new DashItem("Domain controllers unreachable", down, Red, "dc.down");

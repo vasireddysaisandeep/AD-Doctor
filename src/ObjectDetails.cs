@@ -31,6 +31,7 @@ namespace ADDoctor
         public GpoInfo Gpo;
         public List<BitLockerKey> BitLockerKeys = new List<BitLockerKey>();
         public string BitLockerError;
+        public DeviceLive Device;          // computers: live IP / signed-in user, filled in by the Overview page on first view
         public List<string> Errors = new List<string>();
 
         public void AddSummary(string k, string v) { Summary.Add(new KeyValuePair<string, string>(k, v ?? "")); }

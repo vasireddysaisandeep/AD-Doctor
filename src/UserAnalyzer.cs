@@ -17,7 +17,7 @@ namespace ADDoctor
             d.Kind = kind;
             d.Dn = dn;
             d.Row = c.FindBase(dn, new string[] {
-                "*", "msDS-User-Account-Control-Computed", "msDS-UserPasswordExpiryTimeComputed",
+                "*", "serverReferenceBL", "msDS-User-Account-Control-Computed", "msDS-UserPasswordExpiryTimeComputed",
                 "msDS-ResultantPSO", "msDS-ReplAttributeMetaData", "canonicalName" });
             if (d.Row == null) throw new InvalidOperationException("Object not found: " + dn);
 
@@ -454,11 +454,60 @@ namespace ADDoctor
                 d.Add(Severity.Warning, "Unconstrained delegation", "This computer is trusted for delegation to any service.", "Switch to constrained or resource-based constrained delegation.");
 
             d.AddSummary("DNS name", r.Str("dNSHostName"));
+            string dnsErr;
+            List<string> ips = DeviceInfo.Resolve(r.Str("dNSHostName"), 3000, out dnsErr);
+            d.AddSummary("IP address", ips.Count > 0 ? string.Join(", ", ips.ToArray()) : "unknown (" + dnsErr + ")");
+            if (isDc) DcSummary(c, d);
             d.AddSummary("OS", (os + " " + r.Str("operatingSystemVersion")).Trim());
             d.AddSummary("Location", AdDecode.ContainerPath(AdDecode.ParentDn(d.Dn)));
             d.AddSummary("Status", (uac & 2) != 0 ? "DISABLED" : "Enabled");
             d.AddSummary("Machine pwd set", AdDecode.FmtOrNever(pwd));
             d.AddSummary("Managed by", AdDecode.RdnValue(r.Str("managedBy")));
+        }
+
+        /// <summary>Site, roles and global catalog for a DC's computer account.</summary>
+        static void DcSummary(AdConnection c, ObjectDetails d)
+        {
+            AdRow r = d.Row;
+            string host = r.Str("dNSHostName");
+            DcInfo info = null;
+            foreach (DcInfo i in c.Dcs) if (string.Equals(i.Name, host, StringComparison.OrdinalIgnoreCase)) info = i;
+            List<string> roles = new List<string>();
+            bool gc = false;
+            try
+            {
+                // serverReferenceBL -> CN=<dc>,CN=Servers,CN=<site>,CN=Sites,CN=Configuration,...; its NTDS Settings child has the GC bit
+                foreach (string server in r.GetStrings("serverReferenceBL"))
+                {
+                    if (server.IndexOf(",CN=Sites,", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    AdRow ntds = c.FindBase("CN=NTDS Settings," + server, new string[] { "options", "distinguishedName" });
+                    if (ntds == null) continue;
+                    gc = (ntds.Int("options") & 1) != 0;
+                    string ntdsDn = ntds.Str("distinguishedName");
+                    // FSMO role owners point at this NTDS Settings object
+                    string[][] fsmo = {
+                        new string[] { c.DomainDn, "PDC emulator" },
+                        new string[] { "CN=RID Manager$,CN=System," + c.DomainDn, "RID master" },
+                        new string[] { "CN=Infrastructure," + c.DomainDn, "Infrastructure master" },
+                        new string[] { "CN=Partitions," + c.ConfigDn, "Domain naming master" },
+                        new string[] { "CN=Schema," + c.ConfigDn, "Schema master" } };
+                    foreach (string[] f in fsmo)
+                    {
+                        try
+                        {
+                            AdRow o = c.FindBase(f[0], new string[] { "fSMORoleOwner" });
+                            if (o != null && string.Equals(o.Str("fSMORoleOwner"), ntdsDn, StringComparison.OrdinalIgnoreCase)) roles.Add(f[1]);
+                        }
+                        catch { }
+                    }
+                    break;
+                }
+            }
+            catch (Exception ex) { d.Errors.Add("DC roles: " + ex.Message.Trim()); }
+            if (roles.Count == 0 && info != null && info.IsPdc) roles.Add("PDC emulator");
+            d.AddSummary("DC site", info != null ? info.Site : "");
+            d.AddSummary("Global catalog", gc ? "Yes" : "No");
+            d.AddSummary("FSMO roles", roles.Count > 0 ? string.Join(", ", roles.ToArray()) : "None");
         }
 
         // ---------------------------------------------------------------- shared
