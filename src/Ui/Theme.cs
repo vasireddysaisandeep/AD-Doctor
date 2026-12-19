@@ -183,16 +183,19 @@ namespace ADDoctor
         /// Icons that Segoe Fluent Icons / MDL2 do not have. They are drawn as vector paths by U.IconEl, in the
         /// same size and colour as the font icons. Where only a TextBlock fits (U.Icon), the Fluent "Health" glyph stands in.
         /// </summary>
-        public const string Stethoscope = "vector:stethoscope";
+        public const string Health = "vector:health";
 
         /// <summary>Path data on a 24 x 24 grid, drawn as a 1/16-of-the-size stroke like the Fluent outline icons.</summary>
         internal static string VectorData(string glyph)
         {
             switch (glyph)
             {
-                // a stethoscope: ear tips, the two ear tubes joining in a U, and the tube down and round to the chest piece
-                case Stethoscope: return "M5,4 H7 M13,4 H15 M6,4 V10 A4,4 0 0 0 14,10 V4 " +
-                    "M10,14 V17 A3.5,3.5 0 0 0 17,17 V15.5 A2,2 0 1 1 17,11.5 A2,2 0 1 1 17,15.5";
+                // the Health icon: a heart with a cross in it, and a stethoscope beside it whose tube runs
+                // under the heart to the chest piece at the lower left
+                case Health: return "M8,17 C8,17 1.5,13 1.5,8.8 C1.5,6.5 3.2,5 5,5 C6.4,5 7.4,5.8 8,7 " +
+                    "C8.6,5.8 9.6,5 11,5 C12.8,5 14.5,6.5 14.5,8.8 C14.5,13 8,17 8,17 Z M8,9 V13 M6,11 H10 " +
+                    "M16.5,2.5 H18.5 M21,2.5 H23 M17.5,2.5 V9 A2.25,2.25 0 0 0 22,9 V2.5 " +
+                    "M19.75,11.25 V16 A4.5,4.5 0 0 1 15.25,20.5 H7.5 A2.25,2.25 0 1 1 3,20.5 A2.25,2.25 0 1 1 7.5,20.5";
                 default: return null;
             }
         }
@@ -200,7 +203,7 @@ namespace ADDoctor
         /// <summary>The font glyph used where a vector icon can't be shown.</summary>
         internal static string FontFallback(string glyph)
         {
-            return glyph == Stethoscope ? "\uE95E" : glyph;
+            return glyph == Health ? "\uE95E" : glyph;
         }
     }
 

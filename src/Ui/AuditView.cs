@@ -76,7 +76,7 @@ namespace ADDoctor
             ic.Width = 56; ic.Height = 56; ic.CornerRadius = new CornerRadius(14);
             ic.HorizontalAlignment = HorizontalAlignment.Left;
             ic.SetResourceReference(Border.BackgroundProperty, "Selected");
-            FrameworkElement g = U.IconEl(Glyph.Stethoscope, 28, "Accent");
+            FrameworkElement g = U.IconEl(Glyph.Health, 28, "Accent");
             g.HorizontalAlignment = HorizontalAlignment.Center;
             ic.Child = g;
             sp.Children.Add(ic);
@@ -358,7 +358,7 @@ namespace ADDoctor
 
             // ---------------- score, severity donut, trend
             WrapPanel top = new WrapPanel();
-            top.Children.Add(Card("Health score", Glyph.Stethoscope, ScoreCard(), 330));
+            top.Children.Add(Card("Health score", Glyph.Health, ScoreCard(), 330));
             top.Children.Add(Card("Findings by severity", Glyph.Warning, SeverityDonut(), 400));
             top.Children.Add(Card("Trend", Glyph.History, TrendChart(), 400));
             sp.Children.Add(top);
@@ -1347,7 +1347,7 @@ namespace ADDoctor
             sp.Width = 620;
             sp.HorizontalAlignment = HorizontalAlignment.Center;
             sp.VerticalAlignment = VerticalAlignment.Center;
-            FrameworkElement ic = U.IconEl(Glyph.Stethoscope, 48, "Accent");
+            FrameworkElement ic = U.IconEl(Glyph.Health, 48, "Accent");
             ic.HorizontalAlignment = HorizontalAlignment.Center;
             sp.Children.Add(ic);
             TextBlock t = U.Text("Checking the health of " + domain + "...", 18, FontWeights.SemiBold, "Text");

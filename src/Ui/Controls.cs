@@ -69,7 +69,7 @@ namespace ADDoctor
         }
 
         /// <summary>
-        /// Icon as an element: the font glyph, or for icons the font lacks (Glyph.Stethoscope) a vector path of the same size.
+        /// Icon as an element: the font glyph, or for icons the font lacks (Glyph.Health) a vector path of the same size.
         /// With no brushKey the path takes the inherited text colour, so it follows hover and selection like a font icon.
         /// </summary>
         public static FrameworkElement IconEl(string glyph, double size, string brushKey)

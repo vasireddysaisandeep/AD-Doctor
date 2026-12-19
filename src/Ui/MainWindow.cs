@@ -472,7 +472,7 @@ namespace ADDoctor
             // ---- main navigation
             StackPanel nav = new StackPanel();
             navDashboard = Nav("Dashboard", Glyph.Dashboard, delegate { ShowDashboard(false); });
-            navAudit = Nav("Health", Glyph.Stethoscope, ShowAudit);
+            navAudit = Nav("Health", Glyph.Health, ShowAudit);
             navUsers = Nav("Users", Glyph.User, delegate { Browse("Users"); });
             navComputers = Nav("Computers", Glyph.Computer, delegate { Browse("Computers"); });
             navGroups = Nav("Groups", Glyph.Group, delegate { Browse("Groups"); });
