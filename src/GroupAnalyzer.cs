@@ -70,6 +70,18 @@ namespace ADDoctor
             }
         }
 
+        /// <summary>Groups Windows creates itself: BUILTIN (S-1-5-32-...), the system group type bit, or a domain RID below 1000
+        /// (Domain Admins, DnsUpdateProxy, Cloneable Domain Controllers and so on). They cannot or should not be deleted.</summary>
+        internal static bool IsDefaultGroup(SecurityIdentifier sid, int groupType)
+        {
+            if ((groupType & 0x1) != 0) return true;
+            if (sid == null) return false;
+            if (sid.Value.StartsWith("S-1-5-32-", StringComparison.Ordinal)) return true;
+            int dash = sid.Value.LastIndexOf('-');
+            int rid;
+            return dash > 0 && int.TryParse(sid.Value.Substring(dash + 1), out rid) && rid < 1000;
+        }
+
         static bool HasCircular(List<GroupNode> nodes)
         {
             foreach (GroupNode n in nodes) if (n.IsCircular || HasCircular(n.Children)) return true;
@@ -207,7 +219,13 @@ namespace ADDoctor
             foreach (MemberRow m in d.Members) if (m.Disabled) disabled++;
 
             if (directCount == 0 && !memberReadFailed)
-                d.Add(Severity.Warning, "Group is empty", "No direct members.", "If this group grants access or filters a GPO, nobody receives it. Add members or delete the group if unused.");
+            {
+                if (IsDefaultGroup(sid, gt))
+                    d.Add(Severity.Info, "Group is empty", "No direct members. This is a built-in group that Windows creates; many of them are empty by design.",
+                        "Leave it in place. Built-in groups cannot be deleted; add members only when someone needs the role it grants.");
+                else
+                    d.Add(Severity.Warning, "Group is empty", "No direct members.", "If this group grants access or filters a GPO, nobody receives it. Add members or delete the group if unused.");
+            }
             if (!security)
                 d.Add(Severity.Info, "Distribution group", "Distribution groups have no SID in the user's token.",
                     "They cannot grant file/share permissions or GPO security filtering. Convert to a security group if that is the intent.");

@@ -545,7 +545,7 @@ namespace ADDoctor
             // search box with a clear (x) button that appears once something is typed
             Grid sg = new Grid();
             sg.Children.Add(search);
-            Button clear = U.IconBtn("", "Clear search (Esc)", delegate { search.Clear(); search.Focus(); });
+            Button clear = U.IconBtn("", "Clear search (Esc)", delegate { ClearSearch(); search.Focus(); });
             clear.HorizontalAlignment = HorizontalAlignment.Right;
             clear.VerticalAlignment = VerticalAlignment.Center;
             clear.Margin = new Thickness(0, 0, 4, 0);
@@ -1154,6 +1154,14 @@ namespace ADDoctor
             LeaveDashboard();
             ShowResultsColumn(true);
             DoSearch();
+        }
+
+        /// <summary>Empties the search box and, if a search had narrowed the list, shows the page's full list again.</summary>
+        void ClearSearch()
+        {
+            bool had = search.Text.Length > 0;
+            search.Clear();
+            if (had && conn != null && !(onDashboard || onDelegation || onAudit || netPage != null)) DoSearch();
         }
 
         async void DoSearch()
@@ -1844,7 +1852,7 @@ namespace ADDoctor
             }
             else if (key == Key.F5) { e.Handled = true; Reload(); }
             else if (alt && key == Key.Left) { e.Handled = true; GoBack(); }
-            else if (key == Key.Escape && search.IsKeyboardFocused) { e.Handled = true; search.Clear(); }
+            else if (key == Key.Escape && search.IsKeyboardFocused) { e.Handled = true; ClearSearch(); }
         }
     }
 }

@@ -322,13 +322,34 @@ namespace ADDoctor.DomainAudit
                 dc.ChannelBinding = RegDword(reg, @"SYSTEM\CurrentControlSet\Services\NTDS\Parameters", "LdapEnforceChannelBinding");
                 dc.LdapCollected = true;
             });
-            dc.SMB1 = Try<bool?>("SMB configuration on " + dc.Name, () =>
+            dc.SMB1 = Try<bool?>("SMB configuration on " + dc.Name, () => Smb1Enabled(dc.HostName, local, cim), null);
+        }
+
+        // MSFT_SmbServerConfiguration is a CIM (MI) class: classic WMI, which System.Management uses, often returns
+        // no instance at all (seen on Server 2025). Fall back to the SMB1 registry value, then to the SMB1Protocol
+        // optional feature. If none of them answers, throw so the check is listed as not collected.
+        bool? Smb1Enabled(string host, bool local, ManagementScope cim)
+        {
+            try
             {
-                var smb = Scope(dc.HostName, local, @"root\Microsoft\Windows\SMB");
+                var smb = Scope(host, local, @"root\Microsoft\Windows\SMB");
                 using (var s = new ManagementObjectSearcher(smb, new ObjectQuery("SELECT EnableSMB1Protocol FROM MSFT_SmbServerConfiguration")))
-                    foreach (ManagementObject m in s.Get()) return (bool?)Convert.ToBoolean(m["EnableSMB1Protocol"]);
-                return null;
-            }, null);
+                    foreach (ManagementObject m in s.Get()) return Convert.ToBoolean(m["EnableSMB1Protocol"]);
+            }
+            catch (ManagementException) { }   // namespace missing on older systems: use the fallbacks
+            var reg = Scope(host, local, @"root\default");
+            int? v = RegDword(reg, @"SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters", "SMB1");
+            if (v.HasValue) return v.Value != 0;
+            int? state = null;
+            using (var s = new ManagementObjectSearcher(cim, new ObjectQuery("SELECT Name, InstallState FROM Win32_OptionalFeature WHERE Name='SMB1Protocol-Server' OR Name='SMB1Protocol'")))
+                foreach (ManagementObject m in s.Get())
+                {
+                    int st = Convert.ToInt32(m["InstallState"]);
+                    if (Convert.ToString(m["Name"]) == "SMB1Protocol-Server") { state = st; break; }
+                    state = st;
+                }
+            if (state.HasValue) return state.Value == 1;   // 1 = enabled, 2 = disabled, 3 = absent
+            throw new InvalidOperationException("SMB server configuration could not be read (no MSFT_SmbServerConfiguration instance, no SMB1 registry value, no SMB1Protocol feature).");
         }
 
         // null = the value is not set. Any other failure (e.g. access denied) throws, so the caller
@@ -349,6 +370,8 @@ namespace ADDoctor.DomainAudit
         }
 
         // Last originating write of dSASignature on the domain NC = last system-state backup.
+        // Promotion writes it once (version 1); each backup writes it again, so version 1 means the
+        // DC has never been backed up and the timestamp is only the promotion date.
         DateTime? BackupTime(string host)
         {
             using (var e = Entry(domainDN, host))
@@ -360,6 +383,9 @@ namespace ADDoctor.DomainAudit
                     var name = x.SelectSingleNode("//pszAttributeName");
                     if (name != null && name.InnerText.Trim() == "dSASignature")
                     {
+                        var ver = x.SelectSingleNode("//dwVersion");
+                        int version;
+                        if (ver != null && int.TryParse(ver.InnerText.Trim(), out version) && version <= 1) return null;
                         var t = x.SelectSingleNode("//ftimeLastOriginatingChange");
                         DateTime d;
                         if (t != null && DateTime.TryParse(t.InnerText, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal, out d) && d.Year > 1700) return d;
@@ -552,8 +578,8 @@ namespace ADDoctor.DomainAudit
             {
                 string guid = (g.Str("name") ?? "").Trim('{', '}'); string dn = g.Str("displayName") ?? guid;
                 if (!linked.Contains(guid)) G.Unlinked.Add(new GpoRef { Name = dn, Modified = g.Time("whenChanged") });
-                if (g.Int("versionNumber") == 0) G.Empty.Add(new GpoRef { Name = dn });
-                if (g.Int("flags") == 3) G.Disabled.Add(new GpoRef { Name = dn });
+                if (g.Int("versionNumber") == 0) G.Empty.Add(new GpoRef { Name = dn, Modified = g.Time("whenChanged") });
+                if (g.Int("flags") == 3) G.Disabled.Add(new GpoRef { Name = dn, Modified = g.Time("whenChanged") });
             }
             G.Linked = G.Total - G.Unlinked.Count;
 
