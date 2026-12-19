@@ -18,6 +18,16 @@ namespace ADDoctor
         public const string Company = "Parityfox Services LLP";
         public const string Copyright = "Copyright © 2026 " + Company;
         public const string Credit = "AD Doctor · built by " + Company;
+
+        /// <summary>"2.5.0" from AssemblyVersion (the fourth part is left off when it is 0).</summary>
+        public static string Version
+        {
+            get
+            {
+                System.Version v = typeof(Brand).Assembly.GetName().Version;
+                return v.Revision > 0 ? v.ToString(4) : v.ToString(3);
+            }
+        }
     }
 
     static class Program

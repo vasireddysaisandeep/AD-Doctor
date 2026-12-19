@@ -525,6 +525,13 @@ namespace ADDoctor
             StackPanel footer = new StackPanel();
             DockPanel.SetDock(footer, Dock.Bottom);
 
+            // ---- version (hidden in rail mode)
+            TextBlock version = U.Dim("Version " + Brand.Version, 11.5);
+            version.Margin = new Thickness(12, 0, 8, 8);
+            version.ToolTip = "AD Doctor " + Brand.Version + "  ·  " + Brand.Copyright;
+            sideTexts.Add(version);
+            footer.Children.Add(version);
+
             collapseIcon = (TextBlock)FixedIcon("", 12, null);
             collapseText = SideText("Collapse sidebar", 12.5, FontWeights.Normal, null);
             Button collapse = U.Btn(null, null, delegate { SetSidebarCollapsed(!sideCollapsed); }, "NavBtn");
