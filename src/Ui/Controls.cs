@@ -97,30 +97,52 @@ namespace ADDoctor
         }
 
         /// <summary>
-        /// The AD Doctor logo, drawn as vectors to match assets\ADDoctor.ico: a directory tree with a red heart and
-        /// heartbeat at the top and two servers below, on an indigo tile. Laid out on a 64 x 64 grid.
+        /// The AD Doctor logo, drawn as vectors to match assets\ADDoctor.svg / .ico: a red heart with "AD" and a heartbeat
+        /// on it, and a user, a computer, a server and a gear in the corners, on an indigo tile. Laid out on a 64 x 64 grid.
         /// </summary>
         public static FrameworkElement AppLogo(double size)
         {
             Brush white = Brushes.White;
-            Brush indigo = new SolidColorBrush(Color.FromRgb(0x4F, 0x5B, 0xD5));
-            Brush red = new SolidColorBrush(Color.FromRgb(0xFF, 0x5A, 0x5F));
-            LinearGradientBrush tile = new LinearGradientBrush(Color.FromRgb(0x64, 0x70, 0xE8), Color.FromRgb(0x3F, 0x4A, 0xC4), 45);
+            LinearGradientBrush tile = new LinearGradientBrush(Color.FromRgb(0x66, 0x73, 0xF2), Color.FromRgb(0x3B, 0x3F, 0xB6), 45);
+            LinearGradientBrush shine = new LinearGradientBrush(Color.FromArgb(41, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90);
+            LinearGradientBrush heartFill = new LinearGradientBrush(Color.FromRgb(0xFF, 0x6B, 0x70), Color.FromRgb(0xD9, 0x2B, 0x3A), 90);
+            Brush heartShadow = new SolidColorBrush(Color.FromArgb(71, 0x1E, 0x21, 0x78));
 
             DrawingGroup d = new DrawingGroup();
             d.Children.Add(new GeometryDrawing(tile, null, new RectangleGeometry(new Rect(0, 0, 64, 64), 14, 14)));
-            d.Children.Add(new GeometryDrawing(null, LogoPen(white, 3.5),
-                Geometry.Parse("M32,26 V35 M20,35 H44 M20,35 V41 M44,35 V41")));
-            d.Children.Add(new GeometryDrawing(red, null, Geometry.Parse(
-                "M32,27.35 C32,27.35 20.5,20.45 20.5,14.13 C20.5,10.1 23.38,7.22 26.82,7.22 C29.13,7.22 31.08,8.72 32,10.68 " +
-                "C32.92,8.72 34.88,7.22 37.17,7.22 C40.63,7.22 43.5,10.1 43.5,14.13 C43.5,20.45 32,27.35 32,27.35 Z")));
-            d.Children.Add(new GeometryDrawing(null, LogoPen(white, 2.6), Geometry.Parse("M22,17 H26 L29,11 L33,23 L36,17 H42")));
-            foreach (double x in new double[] { 12, 36 })
-            {
-                d.Children.Add(new GeometryDrawing(white, null, new RectangleGeometry(new Rect(x, 41, 16, 12), 3, 3)));
-                d.Children.Add(new GeometryDrawing(indigo, null, new EllipseGeometry(new Point(x + 4, 47), 1.6, 1.6)));
-                d.Children.Add(new GeometryDrawing(null, LogoPen(indigo, 2), new LineGeometry(new Point(x + 8, 47), new Point(x + 12.5, 47))));
-            }
+            d.Children.Add(new GeometryDrawing(shine, null, new RectangleGeometry(new Rect(0, 0, 64, 32), 14, 14)));
+
+            // user, computer, server and gear in the corners, slightly softer than the heart
+            DrawingGroup corners = new DrawingGroup();
+            corners.Opacity = 0.92;
+            corners.Children.Add(new GeometryDrawing(white, null, new EllipseGeometry(new Point(14, 12.2), 3.1, 3.1)));
+            corners.Children.Add(new GeometryDrawing(white, null, Geometry.Parse("M8.6,20.6 C8.6,16.4 19.4,16.4 19.4,20.6 Z")));
+            corners.Children.Add(new GeometryDrawing(null, LogoPen(white, 1.8), new RectangleGeometry(new Rect(44.4, 8.9, 11.2, 7.8), 1.6, 1.6)));
+            corners.Children.Add(new GeometryDrawing(null, LogoPen(white, 1.8), Geometry.Parse("M50,16.7 V19 M47.4,20 H52.6")));
+            corners.Children.Add(new GeometryDrawing(null, LogoPen(white, 1.7), new RectangleGeometry(new Rect(8.4, 43.6, 11.2, 5), 1.4, 1.4)));
+            corners.Children.Add(new GeometryDrawing(null, LogoPen(white, 1.7), new RectangleGeometry(new Rect(8.4, 51, 11.2, 5), 1.4, 1.4)));
+            corners.Children.Add(new GeometryDrawing(white, null, new EllipseGeometry(new Point(11.2, 46.1), 0.9, 0.9)));
+            corners.Children.Add(new GeometryDrawing(white, null, new EllipseGeometry(new Point(11.2, 53.5), 0.9, 0.9)));
+            corners.Children.Add(new GeometryDrawing(white, null, Geometry.Parse("F0 " +
+                "M49.00,43.68 L51.00,43.68 L51.17,45.45 L52.39,45.95 L53.76,44.82 L55.18,46.24 L54.05,47.61 " +
+                "L54.55,48.83 L56.32,49.00 L56.32,51.00 L54.55,51.17 L54.05,52.39 L55.18,53.76 L53.76,55.18 " +
+                "L52.39,54.05 L51.17,54.55 L51.00,56.32 L49.00,56.32 L48.83,54.55 L47.61,54.05 L46.24,55.18 " +
+                "L44.82,53.76 L45.95,52.39 L45.45,51.17 L43.68,51.00 L43.68,49.00 L45.45,48.83 L45.95,47.61 " +
+                "L44.82,46.24 L46.24,44.82 L47.61,45.95 L48.83,45.45 Z M52.10,50 A2.1,2.1 0 1 0 47.90,50 A2.1,2.1 0 1 " +
+                "0 52.10,50 Z")));
+            d.Children.Add(corners);
+
+            // the heart, with a soft shadow under it, and AD and a heartbeat on it
+            Geometry heart = Geometry.Parse(
+                "M32,47.88 C32,47.88 16.8,38.76 16.8,30.4 C16.8,25.08 20.6,21.28 25.16,21.28 C28.2,21.28 30.78,23.26 " +
+                "32,25.84 C33.22,23.26 35.8,21.28 38.84,21.28 C43.4,21.28 47.2,25.08 47.2,30.4 C47.2,38.76 32,47.88 " +
+                "32,47.88 Z");
+            Geometry heartLow = heart.Clone();
+            heartLow.Transform = new TranslateTransform(0, 1.6);
+            d.Children.Add(new GeometryDrawing(heartShadow, null, heartLow));
+            d.Children.Add(new GeometryDrawing(heartFill, null, heart));
+            d.Children.Add(new GeometryDrawing(null, LogoPen(white, 2.9), Geometry.Parse("M23.2,34 L27.2,24.6 L31.2,34 M24.7,30.6 H29.7 M33.8,24.6 V34 H36.3 A4.4,4.7 0 0 0 36.3,24.6 Z")));
+            d.Children.Add(new GeometryDrawing(null, LogoPen(white, 2.1), Geometry.Parse("M24.5,40.2 H29.2 L30.6,37.8 L32.6,42.6 L34,40.2 H39.5")));
             d.Freeze();
             Image img = new Image();
             img.Source = new DrawingImage(d);
