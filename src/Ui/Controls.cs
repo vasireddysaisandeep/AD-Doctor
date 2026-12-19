@@ -96,6 +96,46 @@ namespace ADDoctor
             return g;
         }
 
+        /// <summary>
+        /// The AD Doctor logo, drawn as vectors to match assets\ADDoctor.ico: a directory tree with a red heart and
+        /// heartbeat at the top and two servers below, on an indigo tile. Laid out on a 64 x 64 grid.
+        /// </summary>
+        public static FrameworkElement AppLogo(double size)
+        {
+            Brush white = Brushes.White;
+            Brush indigo = new SolidColorBrush(Color.FromRgb(0x4F, 0x5B, 0xD5));
+            Brush red = new SolidColorBrush(Color.FromRgb(0xFF, 0x5A, 0x5F));
+            LinearGradientBrush tile = new LinearGradientBrush(Color.FromRgb(0x64, 0x70, 0xE8), Color.FromRgb(0x3F, 0x4A, 0xC4), 45);
+
+            DrawingGroup d = new DrawingGroup();
+            d.Children.Add(new GeometryDrawing(tile, null, new RectangleGeometry(new Rect(0, 0, 64, 64), 14, 14)));
+            d.Children.Add(new GeometryDrawing(null, LogoPen(white, 3.5),
+                Geometry.Parse("M32,26 V35 M20,35 H44 M20,35 V41 M44,35 V41")));
+            d.Children.Add(new GeometryDrawing(red, null, Geometry.Parse(
+                "M32,27.35 C32,27.35 20.5,20.45 20.5,14.13 C20.5,10.1 23.38,7.22 26.82,7.22 C29.13,7.22 31.08,8.72 32,10.68 " +
+                "C32.92,8.72 34.88,7.22 37.17,7.22 C40.63,7.22 43.5,10.1 43.5,14.13 C43.5,20.45 32,27.35 32,27.35 Z")));
+            d.Children.Add(new GeometryDrawing(null, LogoPen(white, 2.6), Geometry.Parse("M22,17 H26 L29,11 L33,23 L36,17 H42")));
+            foreach (double x in new double[] { 12, 36 })
+            {
+                d.Children.Add(new GeometryDrawing(white, null, new RectangleGeometry(new Rect(x, 41, 16, 12), 3, 3)));
+                d.Children.Add(new GeometryDrawing(indigo, null, new EllipseGeometry(new Point(x + 4, 47), 1.6, 1.6)));
+                d.Children.Add(new GeometryDrawing(null, LogoPen(indigo, 2), new LineGeometry(new Point(x + 8, 47), new Point(x + 12.5, 47))));
+            }
+            d.Freeze();
+            Image img = new Image();
+            img.Source = new DrawingImage(d);
+            img.Width = size; img.Height = size;
+            img.VerticalAlignment = VerticalAlignment.Center;
+            return img;
+        }
+
+        static Pen LogoPen(Brush b, double width)
+        {
+            Pen p = new Pen(b, width);
+            p.StartLineCap = PenLineCap.Round; p.EndLineCap = PenLineCap.Round; p.LineJoin = PenLineJoin.Round;
+            return p;
+        }
+
         static System.Windows.Shapes.Path IconPath(string data, double size, double stroke, string brushKey)
         {
             Geometry g = Geometry.Parse(data).Clone();

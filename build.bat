@@ -17,7 +17,7 @@ if not exist "%FW%\csc.exe" (
 if not exist bin mkdir bin
 
 "%FW%\csc.exe" /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 /nowarn:1668 ^
-  /out:bin\ADDoctor.exe ^
+  /out:bin\ADDoctor.exe /win32icon:assets\ADDoctor.ico ^
   /lib:"%FW%" /lib:"%FW%\WPF" ^
   /r:System.dll /r:System.Core.dll /r:System.Xml.dll /r:System.Xml.Linq.dll /r:System.Xaml.dll ^
   /r:System.DirectoryServices.dll /r:System.Management.dll /r:Microsoft.CSharp.dll ^
