@@ -15,6 +15,7 @@ namespace ADDoctor
         public int? PreviousTotal;          // finding count of the last run on this PC, if any
         public DateTime? PreviousRun;
         public string Section;              // the Health menu section last shown
+        public string SevFilter, CatFilter; // the Findings filters last used, kept so Back from an object restores them
         public DnsData Dns;                 // DNS servers and zones read during the run (null if skipped)
         public DhcpData Dhcp;               // DHCP servers and scopes read during the run (null if skipped)
         public List<Compliance.FrameworkResult> Compliance;   // worked out the first time the Compliance section is opened

@@ -159,6 +159,21 @@ namespace ADDoctor
             return h;
         }
 
+        /// <summary>True when the app runs under the signed-in account (no other credentials) and that account is in
+        /// Domain Admins or Enterprise Admins of the connected domain's forest.</summary>
+        static bool RunningAsDomainAdmin(AdConnection c)
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(c.User)) return false;
+                System.Security.Principal.SecurityIdentifier da = c.DomainRidSid(512), ea = c.DomainRidSid(519);
+                foreach (System.Security.Principal.IdentityReference g in System.Security.Principal.WindowsIdentity.GetCurrent().Groups)
+                    if (g.Equals(da) || g.Equals(ea)) return true;
+            }
+            catch { }
+            return false;
+        }
+
         static void Sort(List<SearchHit> l)
         {
             l.Sort(delegate (SearchHit a, SearchHit b) { return string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase); });
@@ -289,8 +304,10 @@ namespace ADDoctor
             {
                 int keyCount;
                 HashSet<string> withKeys = BitLockerService.ComputersWithKeys(c, out keyCount);
-                // zero visible keys almost always means "no permission" (normal for helpdesk) - don't raise false alarms
-                if (keyCount == 0) throw new InvalidOperationException("no recovery keys are visible to your account (needs delegated read access); BitLocker coverage not shown");
+                // zero visible keys usually means "no permission" (normal for helpdesk) - don't raise false alarms.
+                // A Domain or Enterprise Admin can read every key, so for them zero means none are stored: show the real coverage.
+                if (keyCount == 0 && !RunningAsDomainAdmin(c))
+                    throw new InvalidOperationException("no recovery keys are visible to your account (none are stored, or reading them needs delegated access); BitLocker coverage not shown");
                 List<SearchHit> has = d.List("bl.has", "Workstations with a BitLocker recovery key in AD");
                 List<SearchHit> none = d.List("bl.none", "Workstations without a BitLocker recovery key in AD");
                 List<SearchHit> enabled = new List<SearchHit>(active);

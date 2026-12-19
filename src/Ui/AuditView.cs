@@ -19,7 +19,9 @@ namespace ADDoctor
 
         readonly AuditResult r;
         readonly Action<string, string> open;      // (kind, value): "sam", "gpoguid" or "gponame"
-        string sevFilter, catFilter;
+        // Kept on the result (like the section), so Back from an affected object returns to the same filtered list.
+        string sevFilter { get { return r.SevFilter; } set { r.SevFilter = value; } }
+        string catFilter { get { return r.CatFilter; } set { r.CatFilter = value; } }
 
         public FrameworkElement Root { get; private set; }
 
@@ -369,8 +371,10 @@ namespace ADDoctor
                 string sec = s;
                 int n = CountIn(sec);
                 string w = WorstIn(sec);
+                bool noDhcp = sec == "DHCP" && n == 0 && NoDhcpServers;
                 tiles.Children.Add(DashboardView.Tile(SectionGlyph(sec), N(n), sec,
-                    n == 0 ? "all checks passed" : "impact: " + w.ToLowerInvariant(), TileSev(n, w), delegate { Show(sec); }));
+                    noDhcp ? "no DHCP server found" : n == 0 ? "all checks passed" : "impact: " + w.ToLowerInvariant(),
+                    noDhcp ? (Severity?)null : TileSev(n, w), delegate { Show(sec); }));
             }
             if (r.Data.Errors.Count > 0)
                 tiles.Children.Add(DashboardView.Tile(Glyph.Info, N(r.Data.Errors.Count), "Not collected", "checks that could not run",
@@ -503,7 +507,7 @@ namespace ADDoctor
                 string[] cats = CategoriesOf(s);
                 if (cats.Length == 0) continue;
                 Charts.StackRow row = new Charts.StackRow();
-                row.Label = s; row.Key = s; row.Note = "passed";
+                row.Label = s; row.Key = s; row.Note = s == "DHCP" && NoDhcpServers ? "no server" : "passed";
                 foreach (string sev in Sevs)
                 {
                     int n = 0;
@@ -637,7 +641,9 @@ namespace ADDoctor
                 sp.Children.Add(FindingCard(f, open));
                 n++;
             }
-            if (n == 0) sp.Children.Add(U.Banner("No findings in this area. Every check here that could run passed.", Glyph.Check, "OkBg", "OkFg"));
+            if (n == 0 && section == "DHCP" && NoDhcpServers)
+                sp.Children.Add(U.Banner("No DHCP server is authorized in Active Directory, so no DHCP check could run. If DHCP is served by a router, firewall or another system, AD Doctor cannot read it.", Glyph.Info, "InfoBg", "InfoFg"));
+            else if (n == 0) sp.Children.Add(U.Banner("No findings in this area. Every check here that could run passed.", Glyph.Check, "OkBg", "OkFg"));
             sp.Children.Add(new Border { Height = 8 });
         }
 
@@ -854,6 +860,9 @@ namespace ADDoctor
             b.HorizontalAlignment = HorizontalAlignment.Left;
             sp.Children.Add(b);
         }
+
+        /// <summary>True when DHCP was checked but no server is authorized in AD: nothing was assessed, so nothing "passed".</summary>
+        bool NoDhcpServers { get { return r.Dhcp == null || r.Dhcp.Servers.Count == 0; } }
 
         void DhcpSummary(StackPanel sp)
         {

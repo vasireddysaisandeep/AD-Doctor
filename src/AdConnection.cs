@@ -358,7 +358,10 @@ namespace ADDoctor
         public string SidToName(SecurityIdentifier sid, Dictionary<string, AdRow> cache)
         {
             AdRow r;
-            if (cache != null && cache.TryGetValue(sid.Value, out r))
+            // Foreign security principals (CN=S-1-5-11,CN=ForeignSecurityPrincipals...) match by objectSid too, but their
+            // name is the SID itself: let Windows translate those, so S-1-5-11 shows as NT AUTHORITY\Authenticated Users.
+            if (cache != null && cache.TryGetValue(sid.Value, out r) &&
+                !(r.Str("sAMAccountName").Length == 0 && string.Equals(r.Str("name"), sid.Value, StringComparison.OrdinalIgnoreCase)))
             {
                 string n = r.Str("sAMAccountName");
                 if (n.Length == 0) n = r.Str("name");
