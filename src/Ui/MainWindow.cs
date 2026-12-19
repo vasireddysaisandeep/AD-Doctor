@@ -15,7 +15,8 @@ namespace ADDoctor
     public class MainWindow : Window, INetHost
     {
         AdConnection conn;
-        readonly bool readOnly;
+        bool readOnly;                // change actions hidden and refused; switched in the account menu
+        readonly bool readOnlyLocked; // started with /readonly: read-only can't be turned off in the app
 
         // sidebar
         TextBlock connName, connDetail;
@@ -60,10 +61,11 @@ namespace ADDoctor
         string lastTab;
         int busy;
 
-        public MainWindow(bool readOnly)
+        public MainWindow(bool forceReadOnly)
         {
-            this.readOnly = readOnly;
-            Title = "AD Doctor  -  " + Brand.Company + (readOnly ? "  (read-only)" : "");
+            readOnlyLocked = forceReadOnly;
+            readOnly = forceReadOnly || Settings.Get("readonly", "0") == "1";
+            UpdateTitle();
             Width = 1520; Height = 940;
             MinWidth = 1100; MinHeight = 660;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -295,8 +297,11 @@ namespace ADDoctor
             sp.Children.Add(MenuRow(Glyph.Refresh, "Refresh dashboard", delegate { navDashboard.IsChecked = true; ShowDashboard(true); }));
             sp.Children.Add(MenuRow(Glyph.History, "Open action log", OpenLog));
             sp.Children.Add(HairLine());
+            FrameworkElement mode = ModeSwitch();
+            mode.Margin = new Thickness(10, 0, 10, 2);
+            sp.Children.Add(mode);
             FrameworkElement theme = ThemeSwitch();
-            theme.Margin = new Thickness(10, 6, 10, 6);
+            theme.Margin = new Thickness(10, 0, 10, 6);
             sp.Children.Add(theme);
             sp.Children.Add(HairLine());
             TextBlock about = U.Wrap(U.Dim(Brand.Credit + "\n" + Brand.Copyright, 11.5));
@@ -327,6 +332,80 @@ namespace ADDoctor
             s.Margin = new Thickness(6, 4, 6, 4);
             s.SetResourceReference(Border.BackgroundProperty, "Border");
             return s;
+        }
+
+        /// <summary>Segmented Full access / Read-only selector. Locked to read-only when started with /readonly.</summary>
+        FrameworkElement ModeSwitch()
+        {
+            StackPanel sp = new StackPanel();
+            sp.Margin = new Thickness(0, 10, 0, 0);
+            TextBlock label = U.Dim("Mode", 11.5);
+            label.Margin = new Thickness(2, 0, 0, 6);
+            sp.Children.Add(label);
+            System.Windows.Controls.Primitives.UniformGrid row = new System.Windows.Controls.Primitives.UniformGrid();
+            row.Rows = 1;
+            row.Columns = 2;
+            Style seg = U.S("Seg");
+            for (int i = 0; i < 2; i++)
+            {
+                bool ro = i == 1;
+                RadioButton rb = new RadioButton();
+                if (seg != null) rb.Style = seg;
+                rb.GroupName = "mode";
+                rb.Margin = new Thickness(0, 0, 3, 0);
+                rb.Padding = new Thickness(4, 5, 4, 5);
+                rb.ToolTip = ro ? "Hide every change action, DNS and DHCP included. Viewing and the health check still work."
+                                : "Show the fix actions. Every change still asks first and is written to the action log.";
+                TextBlock txt = U.Text(ro ? "Read-only" : "Full access", 12, FontWeights.Normal, null);
+                txt.HorizontalAlignment = HorizontalAlignment.Center;
+                rb.Content = txt;
+                rb.IsChecked = readOnly == ro;
+                rb.IsEnabled = !readOnlyLocked;
+                rb.Checked += delegate { SetReadOnly(ro); };
+                row.Children.Add(rb);
+            }
+            sp.Children.Add(row);
+            if (readOnlyLocked)
+            {
+                TextBlock note = U.Wrap(U.Dim("Started with /readonly, so changes stay off until AD Doctor is restarted without it.", 11.5));
+                note.Margin = new Thickness(2, 6, 0, 0);
+                sp.Children.Add(note);
+            }
+            return sp;
+        }
+
+        /// <summary>Switches read-only mode, remembers it for the next start, and redraws the page so the fix actions appear or go.</summary>
+        void SetReadOnly(bool on)
+        {
+            if (readOnlyLocked || readOnly == on) return;
+            readOnly = on;
+            Settings.Set("readonly", on ? "1" : "0");
+            UpdateTitle();
+            UpdateConnDetail();
+            Redraw();
+            SetStatus(on ? "Read-only mode is on: change actions are hidden." : "Full access: change actions are shown. Every change still asks first.");
+        }
+
+        void UpdateTitle()
+        {
+            Title = "AD Doctor  -  " + Brand.Company + (readOnly ? "  (read-only)" : "");
+        }
+
+        void UpdateConnDetail()
+        {
+            AdConnection c = conn;
+            if (c == null) return;
+            connDetail.Text = (c.ConnectedDc ?? "").Split('.')[0] + "  ·  " + c.Dcs.Count + (c.Dcs.Count == 1 ? " DC" : " DCs") + (readOnly ? "  ·  read-only" : "");
+        }
+
+        string ReadOnlyMessage
+        {
+            get
+            {
+                return readOnlyLocked
+                    ? "AD Doctor was started with /readonly, so changes are turned off."
+                    : "Read-only mode is on, so changes are turned off. Switch to Full access in the account menu to make changes.";
+            }
         }
 
         /// <summary>Segmented Light / Dark / System theme selector.</summary>
@@ -758,7 +837,7 @@ namespace ADDoctor
                 if (navDns != null) { navDns.IsChecked = false; navDhcp.IsChecked = false; }
                 Settings.Set("server", c.Server ?? "");
                 connName.Text = c.DomainDns;
-                connDetail.Text = (c.ConnectedDc ?? "").Split('.')[0] + "  ·  " + c.Dcs.Count + (c.Dcs.Count == 1 ? " DC" : " DCs") + (readOnly ? "  ·  read-only" : "");
+                UpdateConnDetail();
                 connDetail.ToolTip = c.ConnectedDc;
                 connDot.Background = Theme.Solid(DashboardService.Green);
                 SetStatus("Connected to " + c.DomainDns + ".");
@@ -1118,7 +1197,7 @@ namespace ADDoctor
         /// <summary>Runs one DNS or DHCP change: confirm, apply off the UI thread, report. Every change is written to the action log.</summary>
         public async Task<bool> RunNetChange(string confirm, string done, Action<AdConnection> work)
         {
-            if (readOnly) { ModernDialog.Alert(this, "Read-only mode", "AD Doctor was started with /readonly, so changes are turned off.", false); return false; }
+            if (readOnly) { ModernDialog.Alert(this, "Read-only mode", ReadOnlyMessage, false); return false; }
             AdConnection c = conn;
             if (c == null) return false;
             if (confirm != null && !ModernDialog.Confirm(this, "Confirm change", confirm, "Yes, do it")) return false;
@@ -1681,7 +1760,7 @@ namespace ADDoctor
         async Task RunAction(ObjectDetails target, string confirm, string done, Action<AdConnection> work)
         {
             // the buttons are hidden in read-only mode; refuse here too so no other path can make a change
-            if (readOnly) { ModernDialog.Alert(this, "Read-only mode", "AD Doctor was started with /readonly, so changes are turned off.", false); return; }
+            if (readOnly) { ModernDialog.Alert(this, "Read-only mode", ReadOnlyMessage, false); return; }
             AdConnection c = conn;
             if (confirm != null && !ModernDialog.Confirm(this, "Confirm change", confirm, "Yes, do it")) return;
             // never apply a change if the domain or the open object changed while a dialog was up
@@ -1830,7 +1909,10 @@ namespace ADDoctor
         // ============================================================ theme & keys
 
         /// <summary>Table row colours are resolved when rows are built, so the visible view is rebuilt on theme change.</summary>
-        void OnThemeChanged()
+        void OnThemeChanged() { Redraw(); }
+
+        /// <summary>Rebuilds the page that is showing (after a theme or read-only change).</summary>
+        void Redraw()
         {
             if (onDashboard) RenderDashboard();
             else if (onDelegation) main.Content = BuildDelegationPage();

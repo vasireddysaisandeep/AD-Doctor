@@ -16,7 +16,7 @@ Built by **Parityfox Services LLP**.
 - **Object view.** Full detail for any user, computer, group or GPO: issue cards with one-click fixes, logon data from every DC, nested membership, applied GPOs, lockout sources, change history, BitLocker keys and every attribute decoded.
 - **Delegation.** Who can do what in the domain, decoded into readable permissions, with sensitive rights highlighted and groups expandable to the people in them.
 - **DNS and DHCP.** Servers, zones, records, scavenging and forwarders; DHCP servers, scopes, leases, reservations, failover and options. Read and manage them without RSAT.
-- **Safe changes.** Every change asks first and is written to an action log. Start it with `/readonly` for a helpdesk view with no fix actions at all.
+- **Safe changes.** Every change asks first and is written to an action log. Switch to **Read-only** in the account menu for a view with no fix actions at all, or start it with `/readonly` to lock that in for helpdesk use.
 - **Modern UI.** WPF with Fluent icons, sharp on high-DPI screens, Light and Dark themes that can follow Windows.
 
 ## Download
@@ -36,7 +36,7 @@ The EXE isn't code-signed, so Windows may say it is from an unknown publisher. C
 | Command | Effect |
 |---|---|
 | `ADDoctor.exe` | Full mode: everything, including fix actions |
-| `ADDoctor.exe /readonly` | Helpdesk mode: every change is turned off, DNS and DHCP changes included |
+| `ADDoctor.exe /readonly` | Helpdesk mode: read-only, and it can't be switched off in the app until AD Doctor is restarted without the switch |
 | `ADDoctor.exe /light` or `/dark` | Start with a theme |
 
 AD Doctor connects to the domain of the PC it runs on, as the signed-in user. The menu under the domain name at the bottom of the sidebar has:
@@ -45,6 +45,7 @@ AD Doctor connects to the domain of the PC it runs on, as the signed-in user. Th
 - *Domain information*
 - *Refresh dashboard*
 - *Open action log*
+- the **Full access / Read-only** mode switch. *Read-only* hides every change action, DNS and DHCP changes included, and your choice is remembered.
 - the **Light / Dark / System** theme switch. *System* follows Windows and switches live, and your choice is remembered.
 
 The sidebar holds **Dashboard, Health, Users, Computers, Groups, Group Policy, DHCP, DNS** and **Delegation**, followed by the quick lists. It can collapse to a narrow rail of icons.
@@ -203,7 +204,7 @@ Only explicit entries are listed; an inherited entry is shown once, where it was
 
 ## Fix actions
 
-Available in full mode:
+Available in *Full access* mode:
 
 | Object | Actions |
 |---|---|
