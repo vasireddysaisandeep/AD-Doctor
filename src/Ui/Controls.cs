@@ -76,12 +76,85 @@ namespace ADDoctor
         {
             string data = Glyph.VectorData(glyph);
             if (data == null) return Icon(glyph, size, brushKey);
+            double stroke = Math.Max(1.0, size / 16.0);
+            System.Windows.Shapes.Path main = IconPath(data, size, stroke, brushKey);
+            string badge = Glyph.VectorBadge(glyph);
+            if (badge == null) return main;
+
+            // cut the icon's lines away around the badge: the badge shape plus a band of one stroke either side of its outline
+            System.Windows.Shapes.Path b = IconPath(badge, size, stroke, brushKey);
+            Geometry bg = b.Data;
+            Geometry gap = new CombinedGeometry(GeometryCombineMode.Union, bg,
+                bg.GetWidenedPathGeometry(new Pen(Brushes.Black, stroke * 3)));
+            main.Clip = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(0, 0, size, size)), gap);
+            Grid g = new Grid();
+            g.Width = size; g.Height = size;
+            g.VerticalAlignment = VerticalAlignment.Center;
+            g.HorizontalAlignment = HorizontalAlignment.Center;
+            g.Children.Add(main);
+            g.Children.Add(b);
+            return g;
+        }
+
+        /// <summary>
+        /// The AD Doctor logo, drawn as vectors to match assets\ADDoctor.svg / .ico: a red heart with "AD" and a heartbeat
+        /// on it (health), in front of a soft gear (management), on an indigo tile. Laid out on a 64 x 64 grid.
+        /// </summary>
+        public static FrameworkElement AppLogo(double size)
+        {
+            Brush white = Brushes.White;
+            LinearGradientBrush tile = new LinearGradientBrush(Color.FromRgb(0x66, 0x73, 0xF2), Color.FromRgb(0x3B, 0x3F, 0xB6), 45);
+            LinearGradientBrush shine = new LinearGradientBrush(Color.FromArgb(41, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90);
+            LinearGradientBrush heartFill = new LinearGradientBrush(Color.FromRgb(0xFF, 0x6B, 0x70), Color.FromRgb(0xD9, 0x2B, 0x3A), 90);
+            Brush gearFill = new SolidColorBrush(Color.FromArgb(46, 255, 255, 255));
+            Brush heartShadow = new SolidColorBrush(Color.FromArgb(71, 0x1E, 0x21, 0x78));
+
+            DrawingGroup d = new DrawingGroup();
+            d.Children.Add(new GeometryDrawing(tile, null, new RectangleGeometry(new Rect(0, 0, 64, 64), 14, 14)));
+            d.Children.Add(new GeometryDrawing(shine, null, new RectangleGeometry(new Rect(0, 0, 64, 32), 14, 14)));
+            // the soft gear behind the heart
+            d.Children.Add(new GeometryDrawing(gearFill, null, Geometry.Parse(
+                "M29.18,6.15 L34.82,6.15 L35.67,11.31 L39.67,12.38 L42.98,8.33 L47.87,11.16 L46.02,16.05 L48.95,18.98 " +
+                "L53.84,17.13 L56.67,22.02 L52.62,25.33 L53.69,29.33 L58.85,30.18 L58.85,35.82 L53.69,36.67 " +
+                "L52.62,40.67 L56.67,43.98 L53.84,48.87 L48.95,47.02 L46.02,49.95 L47.87,54.84 L42.98,57.67 " +
+                "L39.67,53.62 L35.67,54.69 L34.82,59.85 L29.18,59.85 L28.33,54.69 L24.33,53.62 L21.02,57.67 " +
+                "L16.13,54.84 L17.98,49.95 L15.05,47.02 L10.16,48.87 L7.33,43.98 L11.38,40.67 L10.31,36.67 " +
+                "L5.15,35.82 L5.15,30.18 L10.31,29.33 L11.38,25.33 L7.33,22.02 L10.16,17.13 L15.05,18.98 L17.98,16.05 " +
+                "L16.13,11.16 L21.02,8.33 L24.33,12.38 L28.33,11.31 Z")));
+            // the heart, with a soft shadow under it, and AD and a heartbeat on it
+            Geometry heart = Geometry.Parse(
+                "M32,50.6 C32,50.6 13,39.2 13,28.75 C13,22.1 17.75,17.35 23.45,17.35 C27.25,17.35 30.48,19.82 32,23.05 " +
+                "C33.52,19.82 36.75,17.35 40.55,17.35 C46.25,17.35 51,22.1 51,28.75 C51,39.2 32,50.6 32,50.6 Z");
+            Geometry heartLow = heart.Clone();
+            heartLow.Transform = new TranslateTransform(0, 1.6);
+            d.Children.Add(new GeometryDrawing(heartShadow, null, heartLow));
+            d.Children.Add(new GeometryDrawing(heartFill, null, heart));
+            d.Children.Add(new GeometryDrawing(null, LogoPen(white, 3), Geometry.Parse(
+                "M22.66,33 L27.17,22.5 L31.69,33 M24.91,29.22 H29.43 M33.79,22.5 V33 H36.66 A4.69,5.25 0 0 0 36.66,22.5 Z")));
+            d.Children.Add(new GeometryDrawing(null, LogoPen(white, 2.2), Geometry.Parse("M21,39.5 H28.56 L30.35,35.93 L32.83,43.08 L34.48,39.5 H43")));
+            d.Freeze();
+            Image img = new Image();
+            img.Source = new DrawingImage(d);
+            img.Width = size; img.Height = size;
+            img.VerticalAlignment = VerticalAlignment.Center;
+            return img;
+        }
+
+        static Pen LogoPen(Brush b, double width)
+        {
+            Pen p = new Pen(b, width);
+            p.StartLineCap = PenLineCap.Round; p.EndLineCap = PenLineCap.Round; p.LineJoin = PenLineJoin.Round;
+            return p;
+        }
+
+        static System.Windows.Shapes.Path IconPath(string data, double size, double stroke, string brushKey)
+        {
             Geometry g = Geometry.Parse(data).Clone();
             g.Transform = new ScaleTransform(size / 24.0, size / 24.0);
             System.Windows.Shapes.Path p = new System.Windows.Shapes.Path();
             p.Data = g;
             p.Width = size; p.Height = size;
-            p.StrokeThickness = Math.Max(1.0, size / 16.0);
+            p.StrokeThickness = stroke;
             p.StrokeStartLineCap = PenLineCap.Round;
             p.StrokeEndLineCap = PenLineCap.Round;
             p.StrokeLineJoin = PenLineJoin.Round;

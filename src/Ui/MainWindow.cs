@@ -509,12 +509,7 @@ namespace ADDoctor
             sb.Child = dp;
 
             // ---- brand
-            Border logo = new Border();
-            logo.Width = 34; logo.Height = 34; logo.CornerRadius = new CornerRadius(10);
-            logo.SetResourceReference(Border.BackgroundProperty, "Accent");
-            TextBlock lg = U.Icon(Glyph.Group, 16, "AccentText");
-            lg.HorizontalAlignment = HorizontalAlignment.Center;
-            logo.Child = lg;
+            FrameworkElement logo = U.AppLogo(34);
             StackPanel brandText = new StackPanel();
             brandText.Margin = new Thickness(11, 0, 0, 0);
             brandText.VerticalAlignment = VerticalAlignment.Center;

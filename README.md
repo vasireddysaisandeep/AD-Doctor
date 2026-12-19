@@ -21,7 +21,7 @@ Built by **Parityfox Services LLP**.
 
 ## Download
 
-The current version is **2.3.2**. Download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it.
+The current version is **2.4.0**. Download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it.
 
 The EXE isn't code-signed, so Windows may say it is from an unknown publisher. Choose *More info → Run anyway*.
 
