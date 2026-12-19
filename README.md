@@ -9,11 +9,11 @@ AD Doctor is a portable, single-EXE Windows app. It shows the health of the whol
 - **Live data.** It queries AD directly, and queries every DC where values are not replicated.
 - **Audited.** Every fix action is logged.
 
-![AD Doctor dashboard, Daylight theme (mockup)](docs/images/dashboard-v4.svg)
+![AD Doctor dashboard on a test domain](docs/images/dashboard.png)
 
-![Health page, Overview section (mockup)](docs/images/health-v5.svg)
+![Health page, Overview section](docs/images/health.png)
 
-<sub>Illustrations drawn from the app's own theme colours and layout, with made-up sample data. They are not screenshots of a real domain.</sub>
+<sub>Screenshots of AD Doctor 2.3.2 on a Windows Server 2025 test domain (vasireddy.local) filled with sample users, computers and settings that have known problems.</sub>
 
 ## Download
 
@@ -88,7 +88,7 @@ The dashboard is a single page for the whole domain. **Every tile, donut slice, 
 
 ### Object view
 
-![Object view for a locked-out user, Midnight theme (mockup)](docs/images/object-view-v4.svg)
+![Object view for a service account](docs/images/object-view.png)
 
 - **Header.** Shows status chips (Enabled/Disabled, Locked out, critical/warning counts) and action buttons. The most urgent fix is highlighted. Every object also has *Refresh*, *Copy DN* and *Export* (an HTML report of the object). A GPO has *Settings report* (needs RSAT) and *Open SYSVOL folder*.
 - **Issue cards.** Every critical or warning finding gets a card that explains the problem. Where a fix exists, the card has a button: *Unlock now*, *Enable account*, *Reset password* or *Find lockout source*.
@@ -123,7 +123,7 @@ AD Doctor connects to the domain of the PC it runs on, as the signed-in user. Th
 
 ### Delegation
 
-![Delegation page with "By user" ticked (mockup)](docs/images/delegation-v4.svg)
+![Delegation page with "By user" ticked](docs/images/delegation.png)
 
 Shows who has been delegated rights in the domain, entry by entry: the trustee, the exact permission, what it applies to and where it was granted.
 
@@ -141,9 +141,9 @@ Only explicitly granted entries are listed; an inherited entry is reported once,
 
 ### Health
 
-![Health page, Overview section (mockup with sample data)](docs/images/health-v5.svg)
+![Health page, Findings section](docs/images/findings.png)
 
-<sub>Mockup with made-up sample data, not a screenshot.</sub>
+<sub>Findings from the same test domain: 25 findings, score 37.</sub>
 
 **Health** in the sidebar runs a read-only security and configuration check of the connected domain, using the same credentials AD Doctor is connected with. The results appear right in the app, organised in their own menu:
 
