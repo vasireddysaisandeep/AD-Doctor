@@ -24,7 +24,7 @@ namespace ADDoctor
     {
         /// <summary>
         /// ADDoctor.exe                 normal mode (view + fix actions)
-        /// ADDoctor.exe /readonly       helpdesk mode: all fix actions hidden
+        /// ADDoctor.exe /readonly       helpdesk mode: all fix actions hidden, and read-only can't be switched off in the app
         /// ADDoctor.exe /light | /dark  force a theme (otherwise follows Windows / last choice)
         /// </summary>
         [STAThread]
