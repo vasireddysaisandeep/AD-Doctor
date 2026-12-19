@@ -173,6 +173,18 @@ namespace ADDoctor
         <Setter Property='Foreground' Value='{DynamicResource AccentText}'/>
         <Setter Property='BorderBrush' Value='{DynamicResource Accent}'/>
       </Trigger>
+      <!-- a locked choice: the options that can't be picked fade out -->
+      <Trigger Property='IsEnabled' Value='False'>
+        <Setter Property='Cursor' Value='Arrow'/>
+      </Trigger>
+      <MultiTrigger>
+        <MultiTrigger.Conditions>
+          <Condition Property='IsEnabled' Value='False'/>
+          <Condition Property='IsChecked' Value='False'/>
+        </MultiTrigger.Conditions>
+        <Setter Property='Opacity' Value='0.4'/>
+        <Setter Property='Foreground' Value='{DynamicResource TextDim}'/>
+      </MultiTrigger>
     </Style.Triggers>
   </Style>
 
