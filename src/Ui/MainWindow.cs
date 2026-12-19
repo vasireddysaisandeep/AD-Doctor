@@ -525,15 +525,6 @@ namespace ADDoctor
             StackPanel footer = new StackPanel();
             DockPanel.SetDock(footer, Dock.Bottom);
 
-            // ---- branding credit (hidden in rail mode)
-            StackPanel credit = new StackPanel();
-            credit.Margin = new Thickness(12, 0, 8, 10);
-            credit.Children.Add(U.Trim(U.Dim("Built by", 11.5)));
-            credit.Children.Add(U.Trim(U.Text(Brand.Company, 12.5, FontWeights.SemiBold, "Text")));
-            credit.ToolTip = Brand.Copyright;
-            sideTexts.Add(credit);
-            footer.Children.Add(credit);
-
             collapseIcon = (TextBlock)FixedIcon("", 12, null);
             collapseText = SideText("Collapse sidebar", 12.5, FontWeights.Normal, null);
             Button collapse = U.Btn(null, null, delegate { SetSidebarCollapsed(!sideCollapsed); }, "NavBtn");
@@ -747,10 +738,19 @@ namespace ADDoctor
             Grid.SetRow(main, 1);
             g.Children.Add(main);
 
+            // ---- status bar: status text on the left, company credit on the right
+            DockPanel statusBar = new DockPanel();
+            statusBar.Margin = new Thickness(28, 4, 24, 8);
+            TextBlock credit = U.Dim("Built by ", 11.5);
+            credit.Inlines.Add(new System.Windows.Documents.Run(Brand.Company) { FontWeight = FontWeights.SemiBold });
+            credit.Margin = new Thickness(16, 0, 0, 0);
+            credit.ToolTip = Brand.Copyright;
+            DockPanel.SetDock(credit, Dock.Right);
+            statusBar.Children.Add(credit);
             status = U.Trim(U.Dim("Starting...", 11.5));
-            status.Margin = new Thickness(28, 4, 24, 8);
-            Grid.SetRow(status, 2);
-            g.Children.Add(status);
+            statusBar.Children.Add(status);
+            Grid.SetRow(statusBar, 2);
+            g.Children.Add(statusBar);
 
             main.Content = EmptyState("Connecting...", "Looking for your domain.");
             return g;

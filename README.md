@@ -21,7 +21,7 @@ Built by **Parityfox Services LLP**.
 
 ## Download
 
-The current version is **2.4.0**. Download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it.
+The current version is **2.5.0**. Download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it.
 
 The EXE isn't code-signed, so Windows may say it is from an unknown publisher. Choose *More info → Run anyway*.
 
@@ -74,7 +74,7 @@ The home page summarises the domain. Every number, chart and row is clickable an
   - Groups: security, distribution, empty
   - BitLocker on workstations: recovery key in AD or not. It is shown when your account can read the keys, and a Domain or Enterprise Admin always sees the real coverage.
 - **Bars:** issues that need attention ranked by severity, computers by operating system, and privileged access (Domain, Enterprise and Schema Admins, Administrators, operator groups, adminCount).
-- **Lists:** lockouts in the last 24 hours with the computers that caused them (from event 4740 on the PDC), every DC with status and response time, and the domain password and lockout policy.
+- **Lists:** lockouts in the last 24 hours with the computers that caused them (from event 4740 on the PDC), every DC with its IP address, status and response time (click a DC to open it), and the domain password and lockout policy.
 
 ### Quick lists
 
@@ -144,7 +144,7 @@ Open any user, computer, group or GPO from search, a list, a chart or a finding.
 
 | Tab | Shown for | What's on it |
 |---|---|---|
-| Overview | all | Detail sheet and every check with how to fix it |
+| Overview | all | Detail sheet and every check with how to fix it. Computers also get a *Device* card: IP address, who is signed in now, the last signed-in user and last boot. DCs also show their site, global catalog and FSMO roles |
 | BitLocker | computers | Recovery keys in AD, search by the Key ID from the recovery screen, reveal a password (logged), live encryption status per volume from the device |
 | Logons & lockout | users, computers | lastLogon, badPwdCount, lockout and pwdLastSet from every DC, PDC in bold |
 | Member of | users, computers, groups | Nesting tree with circular nesting flagged, and effective Kerberos token groups |
@@ -228,6 +228,7 @@ Available in *Full access* mode:
 | LAPS and PSO details | Delegated read rights |
 | BitLocker recovery keys | Read access to `msFVE-RecoveryInformation` (Domain Admins by default) |
 | BitLocker live status | Device online, WMI/RPC (port 135) reachable, local admin on the device |
+| Device card (signed-in and last user) | Same as BitLocker live status. If the device can't be reached, the last user comes from Kerberos events (4768) on the DCs, which needs Event Log Readers and "Audit Kerberos Authentication Service" |
 | Lockout list, Security events | Event Log Readers (or admin) on the DCs, Remote Event Log Management allowed through the firewall, auditing turned on |
 | Fix actions | The matching delegated rights in AD |
 | GPO settings report | RSAT Group Policy Management |
