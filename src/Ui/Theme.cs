@@ -190,14 +190,25 @@ namespace ADDoctor
         {
             switch (glyph)
             {
-                // the Health icon: a heart with a cross in it, and a stethoscope beside it whose tube runs
-                // under the heart to the chest piece at the lower left
-                case Health: return "M8,17 C8,17 1.5,13 1.5,8.8 C1.5,6.5 3.2,5 5,5 C6.4,5 7.4,5.8 8,7 " +
-                    "C8.6,5.8 9.6,5 11,5 C12.8,5 14.5,6.5 14.5,8.8 C14.5,13 8,17 8,17 Z M8,9 V13 M6,11 H10 " +
-                    "M16.5,2.5 H18.5 M21,2.5 H23 M17.5,2.5 V9 A2.25,2.25 0 0 0 22,9 V2.5 " +
-                    "M19.75,11.25 V16 A4.5,4.5 0 0 1 15.25,20.5 H7.5 A2.25,2.25 0 1 1 3,20.5 A2.25,2.25 0 1 1 7.5,20.5";
+                // the Health icon: two stacked servers with a heart over the lower right corner (the heart is
+                // drawn by VectorBadge, and the server lines are cut away around it)
+                case Health: return "M4,3 H16 A1.5,1.5 0 0 1 17.5,4.5 V8 A1.5,1.5 0 0 1 16,9.5 H4 A1.5,1.5 0 0 1 2.5,8 V4.5 A1.5,1.5 0 0 1 4,3 Z " +
+                    "M4,12 H16 A1.5,1.5 0 0 1 17.5,13.5 V17 A1.5,1.5 0 0 1 16,18.5 H4 A1.5,1.5 0 0 1 2.5,17 V13.5 A1.5,1.5 0 0 1 4,12 Z " +
+                    "M6,6.25 H6.01 M6,15.25 H6.01 M10,6.25 H14";
                 default: return null;
             }
+        }
+
+        /// <summary>
+        /// A badge drawn over a vector icon, on the same 24 x 24 grid. The icon's own lines are cut away around it so
+        /// the two don't touch. Null when the icon has no badge.
+        /// </summary>
+        internal static string VectorBadge(string glyph)
+        {
+            if (glyph == Health)
+                return "M17.5,21.48 C17.5,21.48 12.3,18.36 12.3,15.5 C12.3,13.68 13.6,12.38 15.16,12.38 C16.2,12.38 17.08,13.06 17.5,13.94 " +
+                    "C17.92,13.06 18.8,12.38 19.84,12.38 C21.4,12.38 22.7,13.68 22.7,15.5 C22.7,18.36 17.5,21.48 17.5,21.48 Z";
+            return null;
         }
 
         /// <summary>The font glyph used where a vector icon can't be shown.</summary>

@@ -76,12 +76,34 @@ namespace ADDoctor
         {
             string data = Glyph.VectorData(glyph);
             if (data == null) return Icon(glyph, size, brushKey);
+            double stroke = Math.Max(1.0, size / 16.0);
+            System.Windows.Shapes.Path main = IconPath(data, size, stroke, brushKey);
+            string badge = Glyph.VectorBadge(glyph);
+            if (badge == null) return main;
+
+            // cut the icon's lines away around the badge: the badge shape plus a band of one stroke either side of its outline
+            System.Windows.Shapes.Path b = IconPath(badge, size, stroke, brushKey);
+            Geometry bg = b.Data;
+            Geometry gap = new CombinedGeometry(GeometryCombineMode.Union, bg,
+                bg.GetWidenedPathGeometry(new Pen(Brushes.Black, stroke * 3)));
+            main.Clip = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(0, 0, size, size)), gap);
+            Grid g = new Grid();
+            g.Width = size; g.Height = size;
+            g.VerticalAlignment = VerticalAlignment.Center;
+            g.HorizontalAlignment = HorizontalAlignment.Center;
+            g.Children.Add(main);
+            g.Children.Add(b);
+            return g;
+        }
+
+        static System.Windows.Shapes.Path IconPath(string data, double size, double stroke, string brushKey)
+        {
             Geometry g = Geometry.Parse(data).Clone();
             g.Transform = new ScaleTransform(size / 24.0, size / 24.0);
             System.Windows.Shapes.Path p = new System.Windows.Shapes.Path();
             p.Data = g;
             p.Width = size; p.Height = size;
-            p.StrokeThickness = Math.Max(1.0, size / 16.0);
+            p.StrokeThickness = stroke;
             p.StrokeStartLineCap = PenLineCap.Round;
             p.StrokeEndLineCap = PenLineCap.Round;
             p.StrokeLineJoin = PenLineJoin.Round;
