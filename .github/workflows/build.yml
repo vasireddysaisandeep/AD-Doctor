@@ -21,9 +21,19 @@ jobs:
           call build.bat < NUL
           if not exist bin\ADDoctor.exe exit /b 1
 
-      - name: Check the Microsoft Store package builds
+      - name: Build the Microsoft Store package
         shell: pwsh
-        run: ./packaging/pack.ps1 -Test
+        run: ./packaging/pack.ps1
+
+      - name: Check the Store package installs and starts
+        shell: pwsh
+        run: ./packaging/smoke-test.ps1
+
+      - name: Upload the Store package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ADDoctor-msix
+          path: bin/ADDoctor.msix
 
       - name: Upload test build
         uses: actions/upload-artifact@v4

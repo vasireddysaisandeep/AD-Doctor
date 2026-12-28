@@ -1,19 +1,10 @@
 # Builds bin\ADDoctor.msix for the Microsoft Store from bin\ADDoctor.exe.
 # Needs the Windows SDK (makeappx.exe); GitHub's windows-latest runners have it.
 # The package is left unsigned: Partner Center signs it when it is published.
-#   -Test  packs with placeholder identity values, to check the package builds (pull request builds).
-param([switch]$Test)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 
 $manifest = Get-Content (Join-Path $PSScriptRoot 'AppxManifest.xml') -Raw
-if ($Test) {
-    $manifest = $manifest.Replace('STORE_IDENTITY_NAME', 'Test.ADDoctor').Replace('STORE_PUBLISHER_DISPLAY_NAME', 'Test').Replace('STORE_PUBLISHER', 'CN=Test')
-}
-if ($manifest -match 'STORE_IDENTITY_NAME|STORE_PUBLISHER') {
-    Write-Host 'Store identity not filled in yet (packaging\AppxManifest.xml): skipping the MSIX.'
-    exit 0
-}
 
 $code = Get-Content (Join-Path $root 'src\Program.cs') -Raw
 if ($code -notmatch 'AssemblyVersion\("([0-9]+\.[0-9]+\.[0-9]+)\.[0-9]+"\)') { throw 'AssemblyVersion not found in src\Program.cs' }

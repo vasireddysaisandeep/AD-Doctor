@@ -18,7 +18,7 @@ namespace ADDoctor
 
     /// <summary>
     /// Asks GitHub's public API for the latest release once at start-up. No server of our own, nothing is sent
-    /// but the request itself. Off with /noupdatecheck or "updatecheck=0" in settings.ini (for offline networks).
+    /// but the request itself. Off in the Microsoft Store version (the Store updates it), and with /noupdatecheck or "updatecheck=0" in settings.ini (for offline networks).
     /// </summary>
     public static class UpdateCheck
     {
@@ -30,6 +30,7 @@ namespace ADDoctor
         {
             get
             {
+                if (AppPackage.IsStore) return false;
                 foreach (string a in Environment.GetCommandLineArgs())
                     if (a.Equals("/noupdatecheck", StringComparison.OrdinalIgnoreCase) || a.Equals("-noupdatecheck", StringComparison.OrdinalIgnoreCase)) return false;
                 return Settings.Get("updatecheck", "1") != "0";

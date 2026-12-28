@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   MSIX package for the Microsoft Store. The Store signs the package, so Windows shows the publisher below.
-  The three Identity/Publisher values come from Partner Center (Product identity). The version is filled in
+  The three Identity/Publisher values come from Partner Center (Product identity) and must match it exactly. The version is filled in
   by packaging/pack.ps1 from AssemblyVersion in src/Program.cs.
 -->
 <Package
@@ -11,20 +11,20 @@
   IgnorableNamespaces="uap rescap">
 
   <Identity
-    Name="STORE_IDENTITY_NAME"
-    Publisher="STORE_PUBLISHER"
+    Name="PARITYFOXSERVICESLLP.ADDoctor"
+    Publisher="CN=1EA066E3-C2D1-4A9B-B2B7-006C123FF827"
     Version="0.0.0.0"
     ProcessorArchitecture="neutral" />
 
   <Properties>
     <DisplayName>AD Doctor</DisplayName>
-    <PublisherDisplayName>STORE_PUBLISHER_DISPLAY_NAME</PublisherDisplayName>
+    <PublisherDisplayName>PARITYFOX SERVICES LLP</PublisherDisplayName>
     <Logo>Images\StoreLogo.png</Logo>
     <Description>Active Directory troubleshooting and health checks.</Description>
   </Properties>
 
   <Dependencies>
-    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.18362.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>
 
   <Resources>

@@ -57,7 +57,6 @@ jobs:
         run: ./packaging/pack.ps1
 
       - name: Keep the Store package for upload to Partner Center
-        if: hashFiles('bin/ADDoctor.msix') != ''
         uses: actions/upload-artifact@v4
         with:
           name: ADDoctor-msix-${{ env.TAG }}

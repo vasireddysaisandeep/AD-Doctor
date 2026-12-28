@@ -21,7 +21,7 @@ Built by **Parityfox Services LLP**.
 
 ## Download
 
-The current version is **2.6.0**. Download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it.
+The current version is **2.7.0**. Download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it.
 
 The EXE isn't code-signed, so Windows may say it is from an unknown publisher. Choose *More info → Run anyway*.
 
@@ -223,7 +223,7 @@ Available in *Full access* mode:
 
 - Every change asks for confirmation or opens its own dialog before anything is written. The one exception is **Unlock** on an account that is locked out right now.
 - Records a zone depends on (SOA, and NS at the zone root) cannot be deleted. Deleting a service locator record or a DC's host record shows an extra warning. Reservations in a failover scope come with a reminder to replicate the scope to the partner.
-- Each change is logged to `logs\actions_YYYY-MM.log` next to the EXE, or to `%LOCALAPPDATA%\ADDoctor\logs` if that folder is read-only. Viewing a BitLocker recovery password is logged too.
+- Each change is logged to `logs\actions_YYYY-MM.log` next to the EXE, or to `%LOCALAPPDATA%\ADDoctor\logs` if that folder is read-only. The Microsoft Store version logs to its own app data folder. Viewing a BitLocker recovery password is logged too.
 
 ## Permissions
 
@@ -281,7 +281,8 @@ src/
   BitLockerService.cs   BitLocker recovery keys in AD and live volume status
   EventAnalyzer.cs      DC Security log queries
   DeviceInfo.cs         a computer's IP address and signed-in users (DNS, WMI, DC Kerberos events)
-  UpdateCheck.cs        start-up check of the latest GitHub release
+  UpdateCheck.cs        start-up check of the latest GitHub release (portable EXE only)
+  AppPackage.cs         Microsoft Store install or portable EXE, and where settings and logs go
   DashboardService.cs   domain-wide statistics
   AdActions.cs          fix actions and the action log
   AdDecode.cs, ObjectDetails.cs, Models.cs
