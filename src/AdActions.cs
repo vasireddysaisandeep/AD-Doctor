@@ -18,9 +18,10 @@ namespace ADDoctor
             get
             {
                 if (logDir != null) return logDir;
-                string[] candidates = {
-                    Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs"),
-                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ADDoctor", "logs") };
+                string dataLogs = Path.Combine(AppPackage.DataDirectory, "logs");
+                // a Store app's program folder is read-only and replaced on every update
+                string[] candidates = AppPackage.IsStore ? new[] { dataLogs }
+                    : new[] { Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs"), dataLogs };
                 foreach (string d in candidates)
                 {
                     try

@@ -231,7 +231,7 @@ namespace ADDoctor
 
         static string FilePath
         {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ADDoctor", "settings.ini"); }
+            get { return Path.Combine(AppPackage.DataDirectory, "settings.ini"); }
         }
 
         static void Load()
