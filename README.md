@@ -30,7 +30,7 @@ Built by **Parityfox Services LLP**.
 
 ## Download
 
-The current version is **2.7.0**. There are two ways to get it:
+The current version is **2.7.1**. There are two ways to get it:
 
 - **Microsoft Store** (Windows 10 and 11): install it from the [AD Doctor Store page](https://apps.microsoft.com/detail/9N4QHQ8LTT7W). This version is signed by Microsoft, and the Store keeps it up to date.
 - **Portable EXE** (also for Windows Server): download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it. The EXE isn't code-signed, so Windows may say it is from an unknown publisher. Choose *More info → Run anyway*.
