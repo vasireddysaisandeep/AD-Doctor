@@ -67,7 +67,7 @@ namespace ADDoctor
             readOnly = forceReadOnly || Settings.Get("readonly", "0") == "1";
             UpdateTitle();
             Width = 1520; Height = 940;
-            MinWidth = 1100; MinHeight = 660;
+            MinWidth = 960; MinHeight = 540;   // must fit a laptop at 175% scaling (1097 x 617)
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             FontFamily = new FontFamily(Theme.UiFont);
             FontSize = 13;
@@ -77,7 +77,7 @@ namespace ADDoctor
             SetResourceReference(ForegroundProperty, "Text");
             Content = BuildLayout();
 
-            SourceInitialized += delegate { Theme.ApplyTitleBar(this); };
+            SourceInitialized += delegate { Theme.ApplyTitleBar(this); WindowFit.Apply(this); };
             Loaded += delegate { CheckForUpdate(); };
             Loaded += async delegate { await ConnectFlow(Settings.Get("server", ""), "", "", true); };
             Theme.Changed += OnThemeChanged;

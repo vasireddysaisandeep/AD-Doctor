@@ -21,6 +21,10 @@ jobs:
           call build.bat < NUL
           if not exist bin\ADDoctor.exe exit /b 1
 
+      - name: Check the window fits a small screen
+        shell: powershell
+        run: ./packaging/window-size-test.ps1
+
       - name: Build the Microsoft Store package
         shell: pwsh
         run: ./packaging/pack.ps1
