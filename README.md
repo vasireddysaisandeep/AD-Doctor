@@ -6,12 +6,14 @@ AD Doctor shows the state of a whole domain on one dashboard, runs a read-only h
 
 Built by **Parityfox Services LLP**.
 
+<p>
 <a href="https://get.microsoft.com/installer/download/9n4qhq8ltt7w?referrer=appbadge">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20light.svg">
     <img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Download AD Doctor from the Microsoft Store">
   </picture>
 </a>
+</p>
 
 ![AD Doctor dashboard on a test domain](docs/images/dashboard.png)
 
