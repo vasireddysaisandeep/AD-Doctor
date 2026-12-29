@@ -6,6 +6,13 @@ AD Doctor shows the state of a whole domain on one dashboard, runs a read-only h
 
 Built by **Parityfox Services LLP**.
 
+<a href="https://get.microsoft.com/installer/download/9n4qhq8ltt7w?referrer=appbadge">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20light.svg">
+    <img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Download AD Doctor from the Microsoft Store">
+  </picture>
+</a>
+
 ![AD Doctor dashboard on a test domain](docs/images/dashboard.png)
 
 ## Features at a glance
@@ -21,9 +28,10 @@ Built by **Parityfox Services LLP**.
 
 ## Download
 
-The current version is **2.7.0**. Download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it.
+The current version is **2.7.0**. There are two ways to get it:
 
-The EXE isn't code-signed, so Windows may say it is from an unknown publisher. Choose *More info → Run anyway*.
+- **Microsoft Store** (Windows 10 and 11): install it from the [AD Doctor Store page](https://apps.microsoft.com/detail/9N4QHQ8LTT7W). This version is signed by Microsoft, and the Store keeps it up to date.
+- **Portable EXE** (also for Windows Server): download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it. The EXE isn't code-signed, so Windows may say it is from an unknown publisher. Choose *More info → Run anyway*.
 
 ## Requirements
 
