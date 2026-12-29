@@ -75,7 +75,7 @@ namespace ADDoctor
                 root.Children.Add(U.M(U.Banner("Some data could not be collected: " + string.Join("  |  ", d.Errors.ToArray()), Glyph.Warning, "WarnBg", "WarnFg"), 0, 0, 12, 12));
 
             // ---------------- KPI tiles
-            WrapPanel tiles = new WrapPanel();
+            FillPanel tiles = new FillPanel();
             int active = Find(d.UserStatus, "Active");
             int stale = 0;
             foreach (DashItem i in d.ComputerStatus) if (i.ListKey == "comp.stale") stale = i.Count;
@@ -87,48 +87,48 @@ namespace ADDoctor
             foreach (DashItem i in d.Privileged) if (i.ListKey == "priv.domainadmins") domainAdmins = i.Count;
             int dcDown = d.Dcs.Count - d.DcOnline;
 
-            tiles.Children.Add(Tile(Glyph.User, N(d.Users), "Users", N(active) + " active", null, delegate { showList("users.all"); }));
-            tiles.Children.Add(Tile(Glyph.Lock, N(d.LockedNow), "Locked out now", d.LockedNow > 0 ? "click to review & unlock" : "none", d.LockedNow > 0 ? (Severity?)Severity.Critical : Severity.OK, delegate { showList("users.locked"); }));
-            tiles.Children.Add(Tile(Glyph.Key, N(d.PwdExpired), "Expired passwords", "enabled accounts", d.PwdExpired > 0 ? (Severity?)Severity.Warning : Severity.OK, delegate { showList("pwd.expired"); }));
-            tiles.Children.Add(Tile(Glyph.Computer, N(d.Computers), "Computers", N(stale) + " stale " + DashboardService.InactiveDays + "d+", null, delegate { showList("comp.all"); }));
-            tiles.Children.Add(Tile(Glyph.Group, N(d.Groups), "Groups", N(emptyGroups) + " empty", null, delegate { showList("grp.all"); }));
-            tiles.Children.Add(Tile(Glyph.Gpo, N(d.Gpos), "GPOs", gpoProblems > 0 ? N(gpoProblems) + " need attention" : "all healthy", gpoProblems > 0 ? (Severity?)Severity.Warning : null, delegate { showList("gpo.all"); }));
-            tiles.Children.Add(Tile(Glyph.Server, d.DcOnline + " / " + d.Dcs.Count, "DCs online", dcDown > 0 ? dcDown + " unreachable" : "all reachable", dcDown > 0 ? (Severity?)Severity.Critical : Severity.OK, delegate
+            tiles.Add(Tile(Glyph.User, N(d.Users), "Users", N(active) + " active", null, delegate { showList("users.all"); }));
+            tiles.Add(Tile(Glyph.Lock, N(d.LockedNow), "Locked out now", d.LockedNow > 0 ? "click to review & unlock" : "none", d.LockedNow > 0 ? (Severity?)Severity.Critical : Severity.OK, delegate { showList("users.locked"); }));
+            tiles.Add(Tile(Glyph.Key, N(d.PwdExpired), "Expired passwords", "enabled accounts", d.PwdExpired > 0 ? (Severity?)Severity.Warning : Severity.OK, delegate { showList("pwd.expired"); }));
+            tiles.Add(Tile(Glyph.Computer, N(d.Computers), "Computers", N(stale) + " stale " + DashboardService.InactiveDays + "d+", null, delegate { showList("comp.all"); }));
+            tiles.Add(Tile(Glyph.Group, N(d.Groups), "Groups", N(emptyGroups) + " empty", null, delegate { showList("grp.all"); }));
+            tiles.Add(Tile(Glyph.Gpo, N(d.Gpos), "GPOs", gpoProblems > 0 ? N(gpoProblems) + " need attention" : "all healthy", gpoProblems > 0 ? (Severity?)Severity.Warning : null, delegate { showList("gpo.all"); }));
+            tiles.Add(Tile(Glyph.Server, d.DcOnline + " / " + d.Dcs.Count, "DCs online", dcDown > 0 ? dcDown + " unreachable" : "all reachable", dcDown > 0 ? (Severity?)Severity.Critical : Severity.OK, delegate
             {
                 if (dcDown > 0) showList("dc.down");
                 else if (d.Dcs.Count == 1 && !string.IsNullOrEmpty(d.Dcs[0].ComputerDn)) openDn(d.Dcs[0].ComputerDn);
                 else showList("dc.all");
             }));
-            tiles.Children.Add(Tile(Glyph.Shield, N(domainAdmins), "Domain Admins", "direct + nested users", domainAdmins > 10 ? (Severity?)Severity.Warning : null, delegate { showList("priv.domainadmins"); }));
+            tiles.Add(Tile(Glyph.Shield, N(domainAdmins), "Domain Admins", "direct + nested users", domainAdmins > 10 ? (Severity?)Severity.Warning : null, delegate { showList("priv.domainadmins"); }));
             root.Children.Add(tiles);
 
             // ---------------- donuts
-            WrapPanel donuts = new WrapPanel();
+            FillPanel donuts = new FillPanel();
             donuts.Margin = new Thickness(0, 6, 0, 0);
-            donuts.Children.Add(Card("User accounts", Glyph.User, Charts.DonutWithLegend(d.UserStatus, "users", drill), 400));
-            donuts.Children.Add(Card("Password health", Glyph.Key, Charts.DonutWithLegend(d.PasswordHealth, "enabled", drill), 400));
-            donuts.Children.Add(Card("Computers", Glyph.Computer, Charts.DonutWithLegend(d.ComputerStatus, "computers", drill), 400));
-            donuts.Children.Add(Card("GPO health", Glyph.Gpo, Charts.DonutWithLegend(d.GpoHealth, "GPOs", drill), 400));
-            donuts.Children.Add(Card("Groups", Glyph.Group, Charts.DonutWithLegend(d.GroupTypes, "groups", drill), 400));
+            donuts.Add(Card("User accounts", Glyph.User, Charts.DonutWithLegend(d.UserStatus, "users", drill), 400));
+            donuts.Add(Card("Password health", Glyph.Key, Charts.DonutWithLegend(d.PasswordHealth, "enabled", drill), 400));
+            donuts.Add(Card("Computers", Glyph.Computer, Charts.DonutWithLegend(d.ComputerStatus, "computers", drill), 400));
+            donuts.Add(Card("GPO health", Glyph.Gpo, Charts.DonutWithLegend(d.GpoHealth, "GPOs", drill), 400));
+            donuts.Add(Card("Groups", Glyph.Group, Charts.DonutWithLegend(d.GroupTypes, "groups", drill), 400));
             if (d.BitLocker.Count > 0)
-                donuts.Children.Add(Card("BitLocker (workstations)", Glyph.Lock, Charts.DonutWithLegend(d.BitLocker, "workstations", drill), 400));
+                donuts.Add(Card("BitLocker (workstations)", Glyph.Lock, Charts.DonutWithLegend(d.BitLocker, "workstations", drill), 400));
             root.Children.Add(donuts);
 
             // ---------------- bars
-            WrapPanel bars = new WrapPanel();
+            FillPanel bars = new FillPanel();
             FrameworkElement attention = d.Attention.Count == 0
                 ? (FrameworkElement)U.Banner("Nothing needs attention right now.", Glyph.Check, "OkBg", "OkFg")
                 : AttentionList(d.Attention, drill);
-            bars.Children.Add(Card("Needs attention", Glyph.Warning, attention, 400));
-            bars.Children.Add(Card("Computers by operating system", Glyph.Computer, Charts.Bars(d.OsBreakdown, drill), 400));
-            bars.Children.Add(Card("Privileged access", Glyph.Shield, Charts.Bars(d.Privileged, drill), 400));
+            bars.Add(Card("Needs attention", Glyph.Warning, attention, 400));
+            bars.Add(Card("Computers by operating system", Glyph.Computer, Charts.Bars(d.OsBreakdown, drill), 400));
+            bars.Add(Card("Privileged access", Glyph.Shield, Charts.Bars(d.Privileged, drill), 400));
             root.Children.Add(bars);
 
             // ---------------- live lists
-            WrapPanel lists = new WrapPanel();
-            lists.Children.Add(Card("Lockouts in the last 24 hours", Glyph.Lock, LockoutList(d, openSam), 600));
-            lists.Children.Add(Card("Domain controllers", Glyph.Server, DcList(d, openDn), 400));
-            lists.Children.Add(Card("Password & lockout policy", Glyph.Key, PolicyList(c), 400));
+            FillPanel lists = new FillPanel();
+            lists.Add(Card("Lockouts in the last 24 hours", Glyph.Lock, LockoutList(d, openSam), 600));
+            lists.Add(Card("Domain controllers", Glyph.Server, DcList(d, openDn), 400));
+            lists.Add(Card("Password & lockout policy", Glyph.Key, PolicyList(c), 400));
             root.Children.Add(lists);
 
             ScrollViewer sv = new ScrollViewer();
