@@ -20,6 +20,8 @@ namespace ADDoctor
         readonly ContentControl root = new ContentControl();
         readonly TextBlock step = U.Dim("", 13);
 
+        public const string SiteNamesText = "Read the names of SharePoint sites";
+
         CloudSession session;
         CloudData data;
         CloudView view;
@@ -104,7 +106,12 @@ namespace ADDoctor
             form.Children.Add(U.M(client, 0, 0, 0, 12));
             form.Children.Add(U.M(U.Dim("Tenant (domain name or tenant ID)", 12), 0, 0, 0, 4));
             form.Children.Add(U.M(tenant, 0, 0, 0, 14));
-            Button go = U.Btn("Sign in with Microsoft", Glyph.Key, delegate { SignIn(client.Text.Trim(), tenant.Text.Trim()); }, "AccentBtn");
+            CheckBox names = new CheckBox { Content = SiteNamesText, IsChecked = Settings.Get("m365.sitenames", "0") == "1" };
+            names.Click += delegate { Settings.Set("m365.sitenames", names.IsChecked == true ? "1" : "0"); };
+            form.Children.Add(names);
+            form.Children.Add(U.M(U.Wrap(U.Dim("Microsoft leaves the addresses of sites out of its report. This asks for one more read permission, " + CloudSession.SitesScope + ". It would also allow reading the files in sites that your account can open, " +
+                "but AD Doctor reads only names and addresses. An administrator may have to approve it.", 12.5)), 0, 4, 0, 14));
+            Button go = U.Btn("Sign in with Microsoft", Glyph.Key, delegate { SignIn(client.Text.Trim(), tenant.Text.Trim(), names.IsChecked == true); }, "AccentBtn");
             Button sample = U.Btn("View sample data", Glyph.List, ShowSample, "Btn");
             go.Margin = sample.Margin = new Thickness(0, 0, 8, 0);
             form.Children.Add(U.Row(go, sample));
@@ -131,7 +138,7 @@ namespace ADDoctor
             sp.Children.Add(setup);
 
             StackPanel perms = new StackPanel();
-            perms.Children.Add(U.Wrap(U.Dim("These are all the permissions AD Doctor asks for. Each one is read-only, so Microsoft refuses any change made with them.", 12.5)));
+            perms.Children.Add(U.Wrap(U.Dim("These are all the permissions AD Doctor asks for, plus " + CloudSession.SitesScope + " if you tick the box for site names. Each one is read-only, so Microsoft refuses any change made with them.", 12.5)));
             WrapPanel chips = new WrapPanel();
             chips.Margin = new Thickness(0, 10, 0, 0);
             foreach (string s in CloudSession.Scopes) chips.Children.Add(U.Chip(s, null, "Surface2", "Text"));
@@ -144,7 +151,7 @@ namespace ADDoctor
             return sv;
         }
 
-        async void SignIn(string client, string tenant)
+        async void SignIn(string client, string tenant, bool siteNames)
         {
             if (running != null) return;
             Settings.Set("m365.client", client);
@@ -155,7 +162,7 @@ namespace ADDoctor
                 using (CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(ct))
                 {
                     limit.CancelAfter(TimeSpan.FromMinutes(5));
-                    try { s = CloudSession.SignIn(client, tenant, delegate (string url) { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }, limit.Token); }
+                    try { s = CloudSession.SignIn(client, tenant, siteNames, delegate (string url) { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }, limit.Token); }
                     catch (OperationCanceledException)
                     {
                         if (ct.IsCancellationRequested) throw;
@@ -177,7 +184,7 @@ namespace ADDoctor
             bool ok = await Run("Reading Microsoft 365...", "Starting", delegate (CancellationToken ct)
             {
                 d = CloudCollector.Collect(new GraphClient(s.Token, ct), new PublicDns(),
-                    delegate (string p) { win.Dispatcher.BeginInvoke(new Action(delegate { step.Text = p; })); }, ct);
+                    delegate (string p) { win.Dispatcher.BeginInvoke(new Action(delegate { step.Text = p; })); }, ct, s.SiteNames);
             });
             if (!ok || s != session) return;
             d.SignedInAs = s.User;

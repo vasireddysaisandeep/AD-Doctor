@@ -322,6 +322,8 @@ Permissions asked for (delegated): `Directory.Read.All`, `Policy.Read.All`, `Aud
 
 If you set the app up with an older version, sign in once more as a Global Administrator to approve the last two.
 
+Optional: `Sites.Read.All`, asked for only if you tick *Read the names of SharePoint sites* when you sign in. Microsoft leaves the addresses of sites out of its usage report. The permission would also allow reading the files in sites that the account can open; AD Doctor reads only names and addresses. Sites that the account can't open keep their type and ID.
+
 Optional, for failed and quarantined mail under *Email traffic*: Microsoft's message trace has to be switched on once per tenant. An administrator runs this in PowerShell, and it can take a few hours to work:
 
 ```powershell

@@ -66,6 +66,8 @@ static class CloudTests
     static void Permissions()
     {
         foreach (string s in CloudSession.Scopes) Check(!CloudSession.CanWrite(s), "asks for a read permission only: " + s);
+        Check(!CloudSession.CanWrite(CloudSession.SitesScope), "the permission for site names only reads");
+        Check(!CloudSession.ScopeText(false).Contains("Sites.") && CloudSession.ScopeText(true).Contains("/Sites.Read.All"), "site names are asked for only when wanted");
         foreach (string s in new string[] { "User.ReadWrite.All", "Mail.Send", "https://graph.microsoft.com/Directory.AccessAsUser.All", "Sites.FullControl.All" })
             Check(CloudSession.CanWrite(s), "recognised as more than reading: " + s);
         foreach (MethodInfo m in typeof(IGraph).GetMethods())
@@ -157,6 +159,13 @@ static class CloudTests
         noUrl.Answers[siteReport] = System.Text.RegularExpressions.Regex.Replace(noUrl.Answers[siteReport], "https://contoso[^,]+", "").Replace("patti.fernandez@contoso.com", "@FIN@").Replace("\"Fernandez, Patti\"", "Finance reports Owners");
         n = Read(noUrl);
         Check(n.Sites[0].Label == "Finance reports", "the site of a group has the name of the group: " + n.Sites[0].Label);
+
+        noUrl.Answers["/sites"] = "{\"value\":[{\"id\":\"contoso.sharepoint.com,s2,w9\",\"displayName\":\"Subsite\",\"webUrl\":\"https://contoso.sharepoint.com/sites/M/sub\"},{\"id\":\"contoso.sharepoint.com,s2,w1\",\"displayName\":\"Merger 2023\",\"webUrl\":\"https://contoso.sharepoint.com/sites/M\"}]}";
+        noUrl.Answers["/sites/s3"] = "{\"displayName\":\"HR\",\"webUrl\":\"https://contoso.sharepoint.com/sites/HR\"}";
+        Check(Read(noUrl).Sites.All(x => x.Label != "Merger 2023"), "site names aren't read unless wanted");
+        n = CloudCollector.Collect(noUrl, noUrl, null, CancellationToken.None, true);
+        Check(n.Sites[1].Label == "Merger 2023" && n.Sites[1].Url.EndsWith("/M") && n.Sites[2].Label == "HR", "site names come from the list, then one by one");
+        Check(n.Sites[0].Label == "Finance reports", "a site that can't be opened keeps the name of its group");
 
         SampleTenant split = new SampleTenant();
         split.Dns.Clear();

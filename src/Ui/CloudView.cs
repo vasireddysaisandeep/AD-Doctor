@@ -334,6 +334,10 @@ namespace ADDoctor
                 case CloudChecks.SharePoint:
                     add("Sharing and access", Glyph.Globe, d.SharePoint != null, () => SectionPage.Kv("External sharing", Sharing(d.SharePoint["sharingCapability"].Str), "Guests may reshare", YesNo(d.SharePoint["isResharingByExternalUsersEnabled"].Bool),
                         "Legacy authentication", YesNo(d.SharePoint["isLegacyAuthProtocolsEnabled"].Bool), "Sign out idle sessions", YesNo(d.SharePoint["idleSessionSignOut"]["isEnabled"].Bool)));
+                    int unnamed = d.Sites == null || d.NamesHidden ? 0 : d.Sites.Count(x => x.Name == null && string.IsNullOrEmpty(x.Url));
+                    if (sp != null && unnamed > 0)
+                        sp.Children.Add(U.M(U.Banner(d.SiteNames ? "The signed-in account can't open " + N(unnamed) + (unnamed == 1 ? " site" : " sites") + ", so Microsoft doesn't give the name. A site is named here when the account is a member or a site administrator." :
+                            "Microsoft leaves the address of " + N(unnamed) + (unnamed == 1 ? " site" : " sites") + " out of its report. To see the names, sign out, tick \"" + CloudPage.SiteNamesText + "\" and sign in again.", Glyph.Info, "InfoBg", "InfoFg"), 0, 0, 0, 14));
                     add("Sites, fullest first", Glyph.Folder, d.Sites != null, () => Rows(d.Sites.OrderByDescending(x => CloudText.Percent(x.Used, x.Quota)).ThenByDescending(x => x.Used).Select(x => Full(new GridRow(x.Label, string.IsNullOrEmpty(x.Template) ? "-" : x.Template, x.Owner, CloudText.Size(x.Used),
                         CloudText.Percent(x.Used, x.Quota) + "%", x.Files.ToString("N0", CultureInfo.CurrentCulture), x.LastActivity.HasValue ? CloudText.Date(x.LastActivity) : CloudText.NoActivity), CloudText.Percent(x.Used, x.Quota))), "No sites.", "Site|2*", "Type|130", "Owner|*", "Size|90", "Used|70", "Files|80", "Last activity|140"));
                     break;

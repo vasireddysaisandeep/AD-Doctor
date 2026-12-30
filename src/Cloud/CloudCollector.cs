@@ -27,9 +27,10 @@ namespace ADDoctor.Cloud
 
         CloudCollector(IGraph graph, IDnsLookup lookup, CancellationToken ct) { g = graph; dns = lookup; cancel = ct; }
 
-        public static CloudData Collect(IGraph graph, IDnsLookup lookup, Action<string> progress, CancellationToken ct)
+        public static CloudData Collect(IGraph graph, IDnsLookup lookup, Action<string> progress, CancellationToken ct, bool siteNames = false)
         {
             CloudCollector c = new CloudCollector(graph, lookup, ct);
+            c.d.SiteNames = siteNames;
             c.Run(progress ?? delegate { });
             return c.d;
         }
@@ -329,6 +330,43 @@ namespace ADDoctor.Cloud
                 Id = Col(r, "Site Id"), Url = CloudText.Shown(Col(r, "Site URL")), Owner = CloudText.Shown(Col(r, "Owner Display Name")), OwnerMail = Col(r, "Owner Principal Name"), Template = Col(r, "Root Web Template"),
                 Used = Num(r, "Storage Used (Byte)"), Quota = Num(r, "Storage Allocated (Byte)"), Files = Num(r, "File Count"), LastActivity = JNode.ParseDate(Col(r, "Last Activity Date"))
             }).ToList();
+            if (d.SiteNames) ReadSiteNames();
+        }
+
+        /// <summary>
+        /// Names and addresses of the sites that the signed-in account can open: first all of them in one list, then the missing ones by ID.
+        /// Nothing else about a site is read.
+        /// </summary>
+        void ReadSiteNames()
+        {
+            const int maxSingle = 500;
+            Dictionary<string, CloudSite> byId = new Dictionary<string, CloudSite>(StringComparer.OrdinalIgnoreCase);
+            foreach (CloudSite s in d.Sites) if (s.Id.Length > 0 && !CloudText.IsConcealed(s.Id)) byId[s.Id] = s;
+            if (byId.Count == 0) return;
+            try
+            {
+                // an ID is "host,site,web". Subsites share the site part, so the shortest address is the site itself
+                foreach (JNode n in All("/sites?search=*&$select=id,displayName,webUrl", "SharePoint site names").OrderBy(x => (x["webUrl"].Str ?? "").Length))
+                {
+                    string[] id = (n["id"].Str ?? "").Split(',');
+                    CloudSite s;
+                    if (id.Length == 3 && byId.TryGetValue(id[1], out s) && s.Name == null) NameSite(s, n);
+                }
+            }
+            catch (GraphException ex) { d.Error("SharePoint site names", GraphClient.Explain(ex, "Sign in with an account that can open the sites.")); }
+            foreach (CloudSite s in byId.Values.Where(x => x.Name == null).Take(maxSingle))
+            {
+                cancel.ThrowIfCancellationRequested();
+                try { NameSite(s, g.Get("/sites/" + s.Id + "?$select=displayName,webUrl")); }
+                catch (GraphException) { }   // the account can't open this site; the page says how many there are
+            }
+        }
+
+        static void NameSite(CloudSite s, JNode n)
+        {
+            string url = n["webUrl"].Str, name = n["displayName"].Str;
+            if (string.IsNullOrEmpty(s.Url)) s.Url = url ?? "";
+            s.Name = string.IsNullOrEmpty(name) ? null : name;
         }
 
         // ------------------------------------------------------------ Teams
