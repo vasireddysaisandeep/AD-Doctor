@@ -21,7 +21,7 @@ namespace ADDoctor
         // sidebar
         TextBlock connName, connDetail;
         Border connDot;
-        RadioButton navDashboard, navUsers, navComputers, navGroups, navGpos, navDelegation, navAudit, navDhcp, navDns, navReports, navCloud;
+        RadioButton navDashboard, navUsers, navComputers, navGroups, navGpos, navDelegation, navAudit, navDhcp, navDns, navReports, navActivity, navCloud;
 
         // results column
         ColumnDefinition resultsColumn;
@@ -50,9 +50,11 @@ namespace ADDoctor
         AuditProgressView auditRun; // non-null while an audit is running
         string auditError;           // why the last audit failed, shown on the intro page
         bool backToAudit;            // Back from an object opened from the audit returns there
-        string netPage;              // "DNS", "DHCP", "Reports" or "M365" while that page is showing, else null
+        string netPage;              // "DNS", "DHCP", "Reports", "Activity" or "M365" while that page is showing, else null
         ReportsView reportsView;
         ReportsState reports = new ReportsState();   // open report and what was read, dropped when the domain changes
+        ActivityView activityView;
+        ActivityState activity = new ActivityState();   // period, section and what was read, dropped when the domain changes
         CloudPage cloud;             // Microsoft 365: kept when the domain changes, it has its own sign-in
         string backToNet;            // Back from an object opened from the DNS or DHCP page returns there
         DnsData dnsData;             // last read of the DNS servers (also refreshed by a Health run)
@@ -417,7 +419,7 @@ namespace ADDoctor
         {
             // quick lists span object types: the next typed search should not stay limited to the previous category
             kind = "All";
-            foreach (RadioButton r in new RadioButton[] { navUsers, navComputers, navGroups, navGpos, navDelegation, navAudit, navDhcp, navDns, navReports, navCloud }) r.IsChecked = false;
+            foreach (RadioButton r in new RadioButton[] { navUsers, navComputers, navGroups, navGpos, navDelegation, navAudit, navDhcp, navDns, navReports, navActivity, navCloud }) r.IsChecked = false;
             backToAudit = false; backToNet = null;
             if (onDelegation || onAudit || netPage != null) LeaveDashboard();   // the list replaces the Delegation page (the dashboard stays put behind its own drill-downs)
             if (dash != null && dash.Lists.ContainsKey(key)) { ++searchToken; ShowList(key); }   // instant, from the dashboard snapshot
@@ -845,8 +847,9 @@ namespace ADDoctor
             navDns = Nav("DNS", Glyph.Dns, delegate { ShowNet("DNS", false); });
             navDelegation = Nav("Delegation", Glyph.Shield, ShowDelegation);
             navReports = Nav("Reports", Glyph.Report, delegate { ShowNet("Reports", false); });
+            navActivity = Nav("Activity", Glyph.History, delegate { ShowNet("Activity", false); });
             navCloud = Nav("Microsoft 365", Glyph.Cloud, delegate { ShowNet("M365", false); });
-            foreach (RadioButton rb in new RadioButton[] { navDashboard, navAudit, navReports, navUsers, navComputers, navGroups, navGpos, navDhcp, navDns, navDelegation, navCloud })
+            foreach (RadioButton rb in new RadioButton[] { navDashboard, navAudit, navActivity, navReports, navUsers, navComputers, navGroups, navGpos, navDhcp, navDns, navDelegation, navCloud })
             {
                 nav.Children.Add(rb);
                 if (rb != navCloud) onPremItems.Add(rb);
@@ -1180,13 +1183,14 @@ namespace ADDoctor
                 results.Items.Clear(); resultTitle.Text = ""; resultInfo.Text = "";
                 shownHits = new List<SearchHit>(); resultExport.Visibility = Visibility.Collapsed;
                 reports = new ReportsState(); reportsView = null;
+                activity = new ActivityState(); activityView = null;
                 GpoAnalyzer.Invalidate();
                 DelegationAnalyzer.Invalidate();
                 audit = null; auditRun = null; auditError = null; backToAudit = false; onAudit = false;
                 dnsData = null; dhcpData = null; dnsView = null; dhcpView = null; netPage = null; backToNet = null;
                 dnsSection = null; dhcpSection = null;
                 if (navAudit != null) navAudit.IsChecked = false;
-                if (navDns != null) { navDns.IsChecked = false; navDhcp.IsChecked = false; navReports.IsChecked = false; navCloud.IsChecked = false; }
+                if (navDns != null) { navDns.IsChecked = false; navDhcp.IsChecked = false; navReports.IsChecked = false; navActivity.IsChecked = false; navCloud.IsChecked = false; }
                 Settings.Set("server", c.Server ?? "");
                 connName.Text = c.DomainDns;
                 UpdateConnDetail();
@@ -1470,7 +1474,8 @@ namespace ADDoctor
         {
             bool rep = which == "Reports";
             bool m365 = which == "M365";
-            RadioButton nb = m365 ? navCloud : rep ? navReports : which == "DNS" ? navDns : navDhcp;
+            bool act = which == "Activity";
+            RadioButton nb = m365 ? navCloud : act ? navActivity : rep ? navReports : which == "DNS" ? navDns : navDhcp;
             if (!m365 && !EnsureConnected()) { nb.IsChecked = false; return; }
             onDashboard = false;
             onDelegation = false;
@@ -1484,6 +1489,11 @@ namespace ADDoctor
             if (rep)
             {
                 if (refresh && reportsView != null) reportsView.Reload(); else RenderNet();
+                return;
+            }
+            if (act)
+            {
+                if (refresh && activityView != null) activityView.Reload(); else RenderNet();
                 return;
             }
             if (m365)
@@ -1553,6 +1563,12 @@ namespace ADDoctor
                 catch (Exception ex) { main.Content = EmptyState("Reports failed to render", ex.Message); }
                 return;
             }
+            if (netPage == "Activity")
+            {
+                try { activityView = new ActivityView(this, activity); main.Content = activityView.Root; }
+                catch (Exception ex) { main.Content = EmptyState("Activity failed to render", ex.Message); }
+                return;
+            }
             bool dns = netPage == "DNS";
             if (dns ? dnsData == null : dhcpData == null)
             {
@@ -1579,7 +1595,7 @@ namespace ADDoctor
             catch (Exception ex) { main.Content = EmptyState(netPage + " failed to render", ex.Message); }
         }
 
-        /// <summary>Opens an object or page named on the DNS, DHCP or Reports page; Back returns to that page.</summary>
+        /// <summary>Opens an object or page named on the DNS, DHCP, Reports or Activity page; Back returns to that page.</summary>
         public void OpenItem(string kind, string value)
         {
             if (string.IsNullOrEmpty(value) || !EnsureConnected()) return;
@@ -1657,6 +1673,7 @@ namespace ADDoctor
                 navDhcp.IsChecked = false;
                 navDns.IsChecked = false;
                 navReports.IsChecked = false;
+                navActivity.IsChecked = false;
                 navCloud.IsChecked = false;
                 LeaveDashboard();
             }
@@ -1757,6 +1774,7 @@ namespace ADDoctor
             if (navDhcp.IsChecked == true) navDhcp.IsChecked = false;
             if (navDns.IsChecked == true) navDns.IsChecked = false;
             if (navReports.IsChecked == true) navReports.IsChecked = false;
+            if (navActivity.IsChecked == true) navActivity.IsChecked = false;
             if (navCloud.IsChecked == true) navCloud.IsChecked = false;
             int token = ++loadToken;
             loadingDn = hit.DistinguishedName;
