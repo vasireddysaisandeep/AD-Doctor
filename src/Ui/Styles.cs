@@ -630,7 +630,9 @@ namespace ADDoctor
       <Setter.Value>
         <ControlTemplate TargetType='ContextMenu'>
           <Border Background='{DynamicResource Surface}' BorderBrush='{DynamicResource Border}' BorderThickness='1' CornerRadius='8' Padding='4'>
-            <StackPanel IsItemsHost='True' KeyboardNavigation.DirectionalNavigation='Cycle'/>
+            <ScrollViewer VerticalScrollBarVisibility='Auto'>
+              <StackPanel IsItemsHost='True' KeyboardNavigation.DirectionalNavigation='Cycle'/>
+            </ScrollViewer>
           </Border>
         </ControlTemplate>
       </Setter.Value>

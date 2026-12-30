@@ -52,7 +52,7 @@ namespace ADDoctor.Cloud
 
         const string E3 = "05e9a617-0261-4cee-bb44-138d3ef5d965", Bp = "cbdc14ab-d96c-4c30-b9f4-6ada7cdc1d46", Visio = "c5928f49-12ba-48f7-ada3-0d743a3601d5";
 
-        class P { public string Id, Name, Upn, Extra; public bool On = true, Guest, Synced = true; public double Seen = 1; public string Sku = E3; }
+        class P { public string Id, Name, Upn, Extra; public string Dept, Job, City = "Seattle", Country = "United States", Boss; public bool On = true, Guest, Synced = true; public double Seen = 1; public string Sku = E3; }
 
         void Fill()
         {
@@ -70,15 +70,29 @@ namespace ADDoctor.Cloud
                 new P { Id = "a02", Name = "Admin (old MSP)", Upn = "adm-msp@contoso.onmicrosoft.com", Synced = false, Sku = null, Seen = 210 },
                 new P { Id = "g01", Name = "Sam Rivera", Upn = "sam.rivera_fabrikam.com#EXT#@contoso.onmicrosoft.com", Guest = true, Synced = false, Sku = null, Seen = 200 }
             };
+            string[] profile = { "u01|Sales|Account Manager|u08", "u02|Marketing|Marketing Assistant|u08", "u03|HR|HR Manager|u12", "u04|IT|Designer|u12", "u05|Finance|Accountant|u11", "u06|Legal|Senior Counsel|u11", "u07|IT|Director|u12",
+                "u08|Marketing|Marketing Manager|u11", "u09|Sales|Sales Manager|u08", "u10|Sales|Account Manager|u05", "u11|Management|President|", "u12|IT|IT Manager|u11" };
+            foreach (string line in profile)
+            {
+                string[] f = line.Split('|');
+                P p = people.First(x => x.Id == f[0]);
+                p.Dept = f[1]; p.Job = f[2]; p.Boss = f[3].Length == 0 ? null : f[3];
+                if (p.Id == "u04" || p.Id == "u06" || p.Id == "u10") { p.City = "London"; p.Country = "United Kingdom"; }
+            }
             Answers["/organization"] = List(J("{'id':'00000000-0000-0000-0000-000000000000','displayName':'Contoso (sample data)','onPremisesSyncEnabled':true,'onPremisesLastSyncDateTime':'" + Ago(0.4) + "'}"));
             Answers["/users"] = List(people.Select(p => J("{'id':'" + p.Id + "','displayName':'" + p.Name + "','userPrincipalName':'" + p.Upn + "','accountEnabled':" + (p.On ? "true" : "false") +
-                ",'userType':'" + (p.Guest ? "Guest" : "Member") + "','createdDateTime':'" + Ago(700) + "','usageLocation':'US','onPremisesSyncEnabled':" + (p.Synced ? "true" : "null") +
+                ",'userType':'" + (p.Guest ? "Guest" : "Member") + "','createdDateTime':'" + Ago(p.Id == "u10" ? 27 : 700) + "','usageLocation':'US','onPremisesSyncEnabled':" + (p.Synced ? "true" : "null") +
                 ",'assignedLicenses':[" + (p.Sku == null ? "" : "{'skuId':'" + p.Sku + "'}") + "]" +
-                (p.Seen < 0 ? "" : ",'signInActivity':{'lastSuccessfulSignInDateTime':'" + Ago(p.Seen) + "'}")) + (p.Extra ?? "") + "}"));
+                (p.Seen < 0 ? "" : ",'signInActivity':{'lastSuccessfulSignInDateTime':'" + Ago(p.Seen) + "'}")) + (p.Extra ?? "") + J(p.Extra != null && p.Extra.Contains("licenseAssignmentStates") || p.Sku == null ? "" : ",'licenseAssignmentStates':[{'skuId':'" + p.Sku + "','assignedByGroup':" + (p.Dept == "Sales" ? "'t1'" : "null") + ",'state':'Active','error':'None'}]") +
+                J((p.Dept == null ? "" : ",'department':'" + p.Dept + "','jobTitle':'" + p.Job + "','city':'" + p.City + "','country':'" + p.Country + "','companyName':'Contoso','employeeId':'10" + p.Id.Substring(1) + "','employeeType':'Employee','officeLocation':'" + p.City.Substring(0, 3).ToUpperInvariant() + " 1'") +
+                (p.Guest ? ",'mail':'sam.rivera@fabrikam.com','externalUserState':'PendingAcceptance','externalUserStateChangeDateTime':'" + Ago(700) + "'" : ",'mail':'" + p.Upn + "'") + ",'lastPasswordChangeDateTime':'" + Ago(p.Id == "u09" ? 700 : 9 + 31 * people.IndexOf(p)) + "','passwordPolicies':'" + (p.Id[0] == 'a' ? "DisablePasswordExpiration" : "None") + "'") +
+                (p.Boss == null ? "" : J(",'manager':{'id':'" + p.Boss + "'}")) + "}"));
 
             HashSet<string> noMfa = new HashSet<string> { "a02", "u04", "u09" };
             Answers["/reports/authenticationMethods/userRegistrationDetails"] = List(people.Select(p => J("{'id':'" + p.Id + "','isMfaCapable':" + (noMfa.Contains(p.Id) ? "false" : "true") +
-                ",'methodsRegistered':[" + (noMfa.Contains(p.Id) ? "" : "'microsoftAuthenticatorPush','softwareOneTimePasscode'") + "]}")));
+                ",'methodsRegistered':[" + (noMfa.Contains(p.Id) ? "" : p.Id == "u02" ? "'mobilePhone'" : p.Id == "u07" ? "'microsoftAuthenticatorPush','fido2SecurityKey'" : "'microsoftAuthenticatorPush','softwareOneTimePasscode'") + "]" +
+                ",'isMfaRegistered':" + (noMfa.Contains(p.Id) ? "false" : "true") + ",'isPasswordlessCapable':" + (p.Id == "u07" ? "true" : "false") + ",'isSsprEnabled':" + (p.Guest ? "false" : "true") + ",'isSsprRegistered':" + (noMfa.Contains(p.Id) || p.Id == "u12" ? "false" : "true") +
+                ",'userPreferredMethodForSecondaryAuthentication':'" + (noMfa.Contains(p.Id) ? "none" : p.Id == "u02" ? "sms" : "push") + "'}")));
             Answers["/directoryRoles"] = List(J("{'id':'r1','displayName':'Global Administrator','roleTemplateId':'62e90394-69f5-4237-9190-012177145e10'}"),
                 J("{'id':'r2','displayName':'Exchange Administrator','roleTemplateId':'29232cdf-9323-42fd-ade2-1d097af3e4de'}"));
             Answers["/directoryRoles/r1/members"] = List(J("{'@odata.type':'#microsoft.graph.user','id':'a01'}"), J("{'@odata.type':'#microsoft.graph.user','id':'a02'}"));
@@ -90,10 +104,17 @@ namespace ADDoctor.Cloud
                 J("{'displayName':'Block legacy authentication','state':'enabledForReportingButNotEnforced','conditions':{'clientAppTypes':['exchangeActiveSync','other'],'applications':{'includeApplications':['All']},'users':{'includeUsers':['All']}},'grantControls':{'operator':'OR','builtInControls':['block']}}"));
             Answers["/policies/authorizationPolicy"] = J("{'allowInvitesFrom':'everyone','guestUserRoleId':'10dae51f-b6af-4016-8d66-8c2a99b929b3','defaultUserRolePermissions':{'allowedToCreateApps':true,'permissionGrantPoliciesAssigned':['ManagePermissionGrantsForSelf.microsoft-user-default-legacy']}}");
             Answers["/identityProtection/riskyUsers"] = List(J("{'id':'u07','userPrincipalName':'lee.gu@contoso.com','riskState':'atRisk','riskLevel':'high'}"));
-            Answers["/applications"] = List(J("{'displayName':'Payroll connector','passwordCredentials':[{'endDateTime':'" + Ago(-12) + "'}],'keyCredentials':[]}"),
-                J("{'displayName':'Old intranet','passwordCredentials':[{'endDateTime':'" + Ago(300) + "'}],'keyCredentials':[]}"), J("{'displayName':'Backup','passwordCredentials':[],'keyCredentials':[{'endDateTime':'" + Ago(-400) + "'}]}"));
-            Answers["/servicePrincipals"] = List(J("{'id':'sp1','displayName':'MailMerge Pro','appOwnerOrganizationId':'11111111-1111-1111-1111-111111111111'}"),
-                J("{'id':'sp2','displayName':'Microsoft Graph Command Line Tools','appOwnerOrganizationId':'f8cdef31-a31e-4b4a-93e4-5f571e91255a'}"));
+            Answers["/applications"] = List(J("{'appId':'a1','displayName':'Payroll connector','createdDateTime':'" + Ago(640) + "','signInAudience':'AzureADMyOrg','web':{'redirectUris':['https://payroll.contoso.com/signin'],'implicitGrantSettings':{'enableIdTokenIssuance':true}},'owners':[{'id':'u12'}],'passwordCredentials':[{'displayName':'prod','startDateTime':'" + Ago(353) + "','endDateTime':'" + Ago(-12) + "'}],'keyCredentials':[]}"),
+                J("{'appId':'a2','displayName':'Old intranet','createdDateTime':'" + Ago(1500) + "','signInAudience':'AzureADMultipleOrgs','web':{'redirectUris':['http://intranet.contoso.com/login']},'owners':[],'passwordCredentials':[{'startDateTime':'" + Ago(1400) + "','endDateTime':'" + Ago(300) + "'}],'keyCredentials':[]}"), J("{'appId':'a3','displayName':'Backup','createdDateTime':'" + Ago(20) + "','signInAudience':'AzureADMyOrg','owners':[{'id':'u12'},{'id':'u07'}],'passwordCredentials':[],'keyCredentials':[{'displayName':'CN=backup','startDateTime':'" + Ago(20) + "','endDateTime':'" + Ago(-400) + "'}]}"));
+            Answers["/servicePrincipals"] = List(J("{'id':'sp1','appId':'e1','servicePrincipalType':'Application','accountEnabled':true,'displayName':'MailMerge Pro','appOwnerOrganizationId':'11111111-1111-1111-1111-111111111111'}"),
+                J("{'id':'sp2','appId':'e2','servicePrincipalType':'Application','accountEnabled':true,'displayName':'Microsoft Graph Command Line Tools','appOwnerOrganizationId':'f8cdef31-a31e-4b4a-93e4-5f571e91255a'}"),
+                J("{'id':'sp3','appId':'a3','servicePrincipalType':'Application','accountEnabled':true,'displayName':'Backup','appRoleAssignmentRequired':true,'appOwnerOrganizationId':'00000000-0000-0000-0000-000000000000'}"),
+                J("{'id':'sp4','appId':'e4','servicePrincipalType':'Application','accountEnabled':true,'displayName':'Expense Desk','preferredSingleSignOnMode':'saml','appRoleAssignmentRequired':true,'appOwnerOrganizationId':'22222222-2222-2222-2222-222222222222','keyCredentials':[{'endDateTime':'" + Ago(-200) + "'}]}"),
+                J("{'id':'sp5','appId':'e5','servicePrincipalType':'Application','accountEnabled':false,'displayName':'Trial Survey','appOwnerOrganizationId':'33333333-3333-3333-3333-333333333333'}"),
+                J("{'id':'spg','appId':'00000003-0000-0000-c000-000000000000','servicePrincipalType':'Application','accountEnabled':true,'displayName':'Microsoft Graph','appOwnerOrganizationId':'f8cdef31-a31e-4b4a-93e4-5f571e91255a'}"));
+            Answers["/servicePrincipals/spg"] = J("{'id':'spg','appRoles':[{'id':'r-sites','value':'Sites.Read.All'},{'id':'r-mail','value':'Mail.ReadWrite'}]}");
+            Answers["/servicePrincipals/spg/appRoleAssignedTo"] = List(J("{'principalType':'ServicePrincipal','principalId':'sp3','principalDisplayName':'Backup','appRoleId':'r-sites','createdDateTime':'" + Ago(20) + "'}"),
+                J("{'principalType':'ServicePrincipal','principalId':'sp3','principalDisplayName':'Backup','appRoleId':'r-mail','createdDateTime':'" + Ago(20) + "'}"), J("{'principalType':'ServicePrincipal','principalId':'sp2','principalDisplayName':'Microsoft tool','appRoleId':'r-mail'}"));
             Answers["/oauth2PermissionGrants"] = List(J("{'clientId':'sp1','consentType':'Principal','principalId':'u02','scope':' User.Read Mail.ReadWrite Mail.Send'}"),
                 J("{'clientId':'sp2','consentType':'AllPrincipals','scope':'Directory.ReadWrite.All'}"));
             Answers["/subscribedSkus"] = List(
@@ -126,9 +147,7 @@ namespace ADDoctor.Cloud
                 Day(2) + ",s2,https://contoso.sharepoint.com/sites/Merger2023,Lee Gu,False,,4022,0,0,0," + 41 * GB + "," + 25600 * GB + ",Team Site,lee.gu@contoso.com,180\r\n" +
                 Day(2) + ",s3,https://contoso.sharepoint.com/sites/HR,Megan Bowen,False," + Day(3) + ",902,40,33,9," + 12 * GB + "," + 25600 * GB + ",Group,megan.bowen@contoso.com,180\r\n";
             Answers["/admin/sharepoint/settings"] = J("{'sharingCapability':'externalUserAndGuestSharing','isResharingByExternalUsersEnabled':true,'isLegacyAuthProtocolsEnabled':true,'deletedUserPersonalSiteRetentionPeriodInDays':30,'idleSessionSignOut':{'isEnabled':false}}");
-            Answers["/groups"] = List(J("{'id':'t1','displayName':'Sales','visibility':'Private','createdDateTime':'" + Ago(500) + "','owners':[{'id':'u01'},{'id':'u08'}]}"),
-                J("{'id':'t2','displayName':'Project Orion','visibility':'Private','createdDateTime':'" + Ago(500) + "','owners':[{'id':'u05'}]}"),
-                J("{'id':'t3','displayName':'All Company','visibility':'Public','createdDateTime':'" + Ago(900) + "','owners':[{'id':'u08'}]}"));
+            FillDirectory();
             Answers["/reports/getTeamsTeamActivityDetail(period='D90')"] = "Report Refresh Date,Team Name,Team Id,Team Type,Last Activity Date,Report Period,Active Users,Active Channels,Guests\r\n" +
                 Day(2) + ",Sales,t1,Private," + Day(2) + ",90,8,3,1\r\n" + Day(2) + ",Project Orion,t2,Private,,90,0,0,2\r\n" + Day(2) + ",All Company,t3,Public," + Day(4) + ",90,11,2,0\r\n";
 
@@ -150,6 +169,40 @@ namespace ADDoctor.Cloud
                 J("{'id':'exo_mailboxaudit','title':'Ensure mailbox auditing is on','service':'EXO','maxScore':3,'remediation':'Turn on auditing.'}"),
                 J("{'id':'meeting_restrictanonymousjoin','title':'Restrict anonymous users from joining meetings','service':'MS Teams','maxScore':1,'remediation':'<p>Teams admin center &gt; Meetings &gt; Meeting policies: turn off anonymous join.</p>'}"),
                 J("{'id':'spo_idle','title':'Sign out inactive users in SharePoint','service':'SPO','maxScore':1,'remediation':'Turn it on.','controlStateUpdates':[{'state':'Ignored','updatedDateTime':'" + Ago(30) + "'}]}"));
+        }
+
+        /// <summary>Groups with members, Entra devices, subscriptions, deleted objects, contacts, Office activations.</summary>
+        void FillDirectory()
+        {
+            const string user = "#microsoft.graph.user", m365 = "'groupTypes':['Unified'],'mailEnabled':true,'securityEnabled':false", team = m365 + ",'resourceProvisioningOptions':['Team']", security = "'groupTypes':[],'mailEnabled':false,'securityEnabled':true";
+            Func<string, string, string, double, string, string, string, string> group = delegate (string id, string name, string kind, double days, string owners, string members, string more)
+            {
+                Func<string, string> refs = l => string.Join(",", l.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(x => "{'@odata.type':'" + (x[0] == 't' ? "#microsoft.graph.group" : x[0] == 'd' ? "#microsoft.graph.device" : user) + "','id':'" + x + "'}").ToArray());
+                return J("{'id':'" + id + "','displayName':'" + name + "'," + kind + ",'createdDateTime':'" + Ago(days) + "','owners':[" + refs(owners) + "],'members':[" + refs(members) + "]" + more + "}");
+            };
+            Answers["/groups"] = List(
+                group("t1", "Sales", team, 500, "u01 u08", "u01 u08 u09 u10 g01", ",'visibility':'Private','mail':'sales@contoso.com','description':'Sales team, customers and offers','assignedLicenses':[{'skuId':'" + E3 + "'}],'expirationDateTime':'" + Ago(-22) + "'"),
+                group("t2", "Project Orion", team, 500, "u05", "u05 u07 g01", ",'visibility':'Private','mail':'orion@contoso.com'"),
+                group("t3", "All Company", team, 900, "u08", "u01 u02 u03 u04 u05 u06 u07 u08 u09 u10 u11 u12", ",'visibility':'Public','mail':'all@contoso.com','description':'News for everyone'"),
+                group("t4", "Finance reports", m365, 14, "u11", "u11 u06", ",'visibility':'Public','mail':'finance-reports@contoso.com'"),
+                group("t5", "VPN users", security, 1100, "", "u01 u02 u05 u12", ",'onPremisesSyncEnabled':true"),
+                group("t6", "Exchange admins", security, 400, "u12", "u12", ",'isAssignableToRole':true"),
+                group("t7", "All IT staff", "'groupTypes':['DynamicMembership'],'mailEnabled':false,'securityEnabled':true", 300, "u12", "u04 u07 u12", ",'membershipRule':'user.department -eq IT','membershipRuleProcessingState':'On'"),
+                group("t8", "Printer access", security, 800, "", "t5 u03 d1", ""),
+                group("t9", "Newsletter", "'groupTypes':[],'mailEnabled':true,'securityEnabled':false", 950, "u02", "u02 u08", ",'mail':'newsletter@contoso.com'"),
+                group("t10", "Old project", security, 1300, "", "", ""));
+
+            Func<string, string, string, string, string, double, double, string, string> device = (name, os, version, trust, owner, seen, registered, more) =>
+                J("{'displayName':'" + name + "','accountEnabled':" + (name == "LT-OLD-03" ? "false" : "true") + ",'operatingSystem':'" + os + "','operatingSystemVersion':'" + version + "','trustType':'" + trust + "','registrationDateTime':'" + Ago(registered) + "','approximateLastSignInDateTime':'" + Ago(seen) + "','registeredOwners':[" + (owner == null ? "" : "{'id':'" + owner + "'}") + "]" + more + "}");
+            const string good = ",'isManaged':true,'isCompliant':true,'deviceOwnership':'company'";
+            Answers["/devices"] = List(device("LT-ADELE", "Windows", "10.0.26100.4349", "AzureAd", "u01", 0.3, 400, good), device("LT-ALEX", "Windows", "10.0.19045.5965", "ServerAd", "u02", 1, 900, ",'isManaged':true,'isCompliant':false,'deviceOwnership':'company'"), device("LT-GRADY", "Windows", "10.0.22631.5472", "AzureAd", "u04", 0.6, 300, good),
+                device("MBP-LEE", "MacMDM", "15.5", "AzureAd", "u07", 2, 200, good), device("iPhone Megan", "iPhone", "18.5", "Workplace", "u08", 0.2, 11, good), device("Galaxy Johanna", "Android", "15", "Workplace", "u06", 3, 45, ""), device("LT-DIEGO", "Windows", "10.0.22631.3007", "ServerAd", "u03", 139, 700, ""), device("LT-OLD-03", "Windows", "10.0.18363.1", "ServerAd", null, 410, 1500, ""));
+
+            Answers["/directory/subscriptions"] = List(J("{'skuPartNumber':'SPE_E3','status':'Enabled','isTrial':false,'totalLicenses':12,'createdDateTime':'" + Ago(720) + "','nextLifecycleDateTime':'" + Ago(-21) + "'}"), J("{'skuPartNumber':'SPB','status':'Enabled','isTrial':false,'totalLicenses':25,'createdDateTime':'" + Ago(300) + "','nextLifecycleDateTime':'" + Ago(-65) + "'}"),
+                J("{'skuPartNumber':'VISIOCLIENT','status':'Warning','isTrial':false,'totalLicenses':5,'createdDateTime':'" + Ago(380) + "','nextLifecycleDateTime':'" + Ago(-15) + "'}"), J("{'skuPartNumber':'Microsoft_365_Copilot','status':'Enabled','isTrial':true,'totalLicenses':25,'createdDateTime':'" + Ago(9) + "','nextLifecycleDateTime':'" + Ago(-21) + "'}"));
+            Answers["/directory/deletedItems/microsoft.graph.user"] = List(J("{'id':'11111111-2222-3333-4444-555555555555','displayName':'Joni Sherman','userPrincipalName':'11111111222233334444555555555555joni.sherman@contoso.com','userType':'Member','deletedDateTime':'" + Ago(6) + "'}"));
+            Answers["/directory/deletedItems/microsoft.graph.group"] = List(J("{'id':'x','displayName':'Summer party','mail':'summer@contoso.com','groupTypes':['Unified'],'deletedDateTime':'" + Ago(17) + "'}"));
+            Answers["/contacts"] = List(J("{'displayName':'Reception Northwind','mail':'reception@northwind.example','companyName':'Northwind','phones':[{'number':'+1 555 0100'}],'onPremisesSyncEnabled':true}"), J("{'displayName':'Print shop','mail':'orders@print.example','companyName':'Print shop'}"));
         }
 
         static string Report(string name, int days) { return "/reports/" + name + "(period='D" + days + "')"; }
@@ -202,11 +255,18 @@ namespace ADDoctor.Cloud
                 teams = new StringBuilder("Report Refresh Date,User Id,User Principal Name,Last Activity Date,Is Deleted,Deleted Date,Assigned Products,Team Chat Message Count,Private Chat Message Count,Call Count,Meeting Count,Report Period\r\n"),
                 files = new StringBuilder("Report Refresh Date,User Principal Name,Is Deleted,Deleted Date,Last Activity Date,Viewed Or Edited File Count,Synced File Count,Shared Internally File Count,Shared Externally File Count,Assigned Products,Report Period\r\n");
             string sites = files.ToString();
+            StringBuilder office = new StringBuilder("Report Refresh Date,User Principal Name,Display Name,Product Type,Last Activated Date,Windows,Mac,Windows 10 Mobile,iOS,Android,Activated On Shared Computer\r\n"),
+                programs = new StringBuilder("Report Refresh Date,User Principal Name,Display Name,Is Deleted,Deleted Date,Last Activity Date,Mail For Mac,Outlook For Mac,Outlook For Windows,Outlook For Mobile,Other For Mobile,Outlook For Web,POP3 App,IMAP4 App,SMTP App,Report Period\r\n"),
+                screens = new StringBuilder("Report Refresh Date,User Id,User Principal Name,Last Activity Date,Is Deleted,Deleted Date,Used Web,Used Windows Phone,Used iOS,Used Mac,Used Android Phone,Used Windows,Used Chrome OS,Used Linux,Is Licensed,Report Period\r\n");
             for (int i = 0; i < staff.Count; i++)
             {
                 P p = staff[i];
                 bool on = active.Contains(p);
                 string last = on ? Day(2 + i % 3) : "", drive = on && i % 3 != 1 ? last : "", start = Day(2) + "," + p.Upn + ",";
+                bool mac = p.Id == "u07";
+                office.Append(start + p.Name + ",MICROSOFT 365 APPS FOR ENTERPRISE," + (on ? Day(30 + 9 * i) : "") + "," + (on && !mac ? 1 + i % 2 : 0) + "," + (mac ? 1 : 0) + ",0," + (i % 4 == 1 ? 1 : 0) * (on ? 1 : 0) + ",0,False\r\n");
+                if (on) programs.Append(start + p.Name + ",False,," + last + ",," + (mac ? "Yes" : "") + "," + (mac ? "" : "Yes") + "," + (i % 2 == 0 ? "Yes" : "") + ",," + (i % 3 == 0 ? "Yes" : "") + ",," + (p.Id == "u01" ? "Yes" : "") + ",,30\r\n");
+                if (on) screens.Append(Day(2) + "," + p.Id + "," + p.Upn + "," + last + ",False,," + (i % 3 == 0 ? "Yes" : "No") + ",No," + (i % 2 == 0 ? "Yes" : "No") + "," + (mac ? "Yes" : "No") + ",No," + (mac ? "No" : "Yes") + ",No,No,Yes,30\r\n");
                 use.Append(start + p.Name + ",False,,True,True,True,True," + last + "," + drive + "," + drive + "," + (on && i % 5 != 2 ? last : "") + "," + products + "\r\n");
                 box.Append(start + p.Name + ",False,," + last + "," + (on ? 40 + 37 * i : 0) + "," + (on ? 310 + 83 * i : 12) + "," + (on ? 260 + 61 * i : 0) + ",4,9," + products + ",30\r\n");
                 teams.Append(Day(2) + "," + p.Id + "," + p.Upn + "," + last + ",False,," + products + "," + (on ? 3 * i : 0) + "," + (on ? 90 + 23 * i : 0) + "," + (on ? 2 + i : 0) + "," + (on ? 11 + 2 * i : 0) + ",30\r\n");
@@ -214,6 +274,9 @@ namespace ADDoctor.Cloud
             }
             Answers[Report("getOffice365ActiveUserDetail", 90)] = use.ToString();
             Answers[Report("getEmailActivityUserDetail", 30)] = box.ToString();
+            Answers["/reports/getOffice365ActivationsUserDetail"] = office.ToString();
+            Answers[Report("getEmailAppUsageUserDetail", 30)] = programs.ToString();
+            Answers[Report("getTeamsDeviceUsageUserDetail", 30)] = screens.ToString();
             Answers[Report("getTeamsUserActivityUserDetail", 30)] = teams.ToString();
             Answers[Report("getOneDriveActivityUserDetail", 30)] = files.ToString();
             Answers[Report("getSharePointActivityUserDetail", 30)] = sites;
@@ -247,7 +310,8 @@ namespace ADDoctor.Cloud
 
         string Device(string name, string user, string os, string version, string state, double seen, bool encrypted)
         {
-            return J("{'deviceName':'" + name + "','userPrincipalName':'" + user + "@contoso.com','operatingSystem':'" + os + "','osVersion':'" + version + "','complianceState':'" + state +
+            return J("{'enrolledDateTime':'" + Ago(name.StartsWith("iPhone") ? 11 : 300) + "','managedDeviceOwnerType':'company','manufacturer':'" + (os == "Windows" ? "Dell Inc." : "Apple") + "','model':'" + (os == "Windows" ? "Latitude 5450" : os == "iOS" ? "iPhone 16" : "MacBook Pro") + "','serialNumber':'SN" + Math.Abs(name.Length * 7919 + name[3] * 31) +
+                "','totalStorageSpaceInBytes':" + 512 * GB + ",'freeStorageSpaceInBytes':" + (name == "LT-ALEX" ? 21 : 240) * GB + ",'deviceName':'" + name + "','userPrincipalName':'" + user + "@contoso.com','operatingSystem':'" + os + "','osVersion':'" + version + "','complianceState':'" + state +
                 "','lastSyncDateTime':'" + Ago(seen) + "','isEncrypted':" + (encrypted ? "true" : "false") + ",'jailBroken':'False'}");
         }
     }

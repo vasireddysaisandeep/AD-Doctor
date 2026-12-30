@@ -15,7 +15,7 @@ namespace ADDoctor
     public class CloudView
     {
         const string Users = "Find a user", Health = "Service health", Score = "Secure Score", Missing = "Not collected";
-        internal static readonly string[] Sections = { "Overview", "Findings", Users, CloudChecks.Entra, CloudChecks.Exchange, CloudChecks.SharePoint, CloudChecks.OneDrive,
+        internal static readonly string[] Sections = { "Overview", "Findings", Users, CloudReportsView.Section, CloudChecks.Entra, CloudChecks.Exchange, CloudChecks.SharePoint, CloudChecks.OneDrive,
             CloudChecks.Teams, CloudChecks.Intune, CloudChecks.Licenses,
             CloudInsights.SignIns, CloudInsights.Audit, CloudInsights.Usage, CloudInsights.Mail, CloudInsights.Sharing, CloudInsights.Alerts, Health, Score, Missing };
 
@@ -24,6 +24,8 @@ namespace ADDoctor
         readonly SectionPage page;
         bool focusFilter;              // put the cursor in the filter of "Find a user" when it opens
         readonly CloudInsights insights;
+        readonly CloudReportsView reports;
+        bool fromReport;               // the open user was opened from a report
         string userId, userFilter;     // the user that is open in "Find a user", and the filter of the list behind it
 
         public FrameworkElement Root { get { return page.Root; } }
@@ -34,6 +36,7 @@ namespace ADDoctor
         {
             d = data; win = owner;
             insights = new CloudInsights(d, Open, delegate (string s) { page.Show(s); });
+            reports = new CloudReportsView(d, win, delegate (string upn) { fromReport = true; OpenUser(upn); }, delegate { page.Show(CloudReportsView.Section); });
             List<SectionDef> defs = new List<SectionDef>();
             foreach (string s in Sections)
             {
@@ -49,7 +52,7 @@ namespace ADDoctor
             foreach (FrameworkElement b in btns.Children) b.Margin = new Thickness(8, 0, 0, 0);
             page = new SectionPage("Microsoft 365", (d.TenantName ?? "Tenant") + "   ·   read-only   ·   read " + SectionPage.Ago(d.Collected.ToLocalTime()) +
                 (d.SignedInAs == null ? "" : "   ·   " + d.SignedInAs), btns, defs, "m365-sections", Build, ownMenu, shown);
-            if (before != null) { userId = before.userId; userFilter = before.userFilter; }
+            if (before != null) { userId = before.userId; userFilter = before.userFilter; reports.CopyFrom(before.reports); }
             page.Show(start);
         }
 
@@ -70,7 +73,7 @@ namespace ADDoctor
         {
             switch (s)
             {
-                case "Overview": case "Findings": case Users: return null;
+                case "Overview": case "Findings": case Users: case CloudReportsView.Section: return null;
                 case CloudChecks.Entra: case CloudChecks.Exchange: case CloudChecks.SharePoint: case CloudChecks.OneDrive:
                 case CloudChecks.Teams: case CloudChecks.Intune: case CloudChecks.Licenses: return "Services";
                 case Health: case Score: case Missing: return "Status";
@@ -85,6 +88,7 @@ namespace ADDoctor
                 case "Overview": return Glyph.Dashboard;
                 case "Findings": return Glyph.Warning;
                 case Users: return Glyph.Search;
+                case CloudReportsView.Section: return Glyph.Report;
                 case CloudChecks.Entra: return Glyph.Shield;
                 case CloudChecks.Exchange: return Glyph.Mail;
                 case CloudChecks.SharePoint: return Glyph.Globe;
@@ -117,6 +121,7 @@ namespace ADDoctor
                 case "Overview": Overview(sp); return null;
                 case "Findings": SectionPage.Findings(sp, d.Findings, Open, "No findings. Every check that could run passed."); return null;
                 case Users: return FindUser(sp);
+                case CloudReportsView.Section: return reports.Build(sp);
                 case Health: ServiceHealth(sp); return null;
                 case Score: SecureScore(sp); return null;
                 case CloudInsights.SignIns: case CloudInsights.Audit: case CloudInsights.Usage: case CloudInsights.Mail: case CloudInsights.Sharing: case CloudInsights.Alerts:
@@ -154,7 +159,7 @@ namespace ADDoctor
             FillPanel tiles = new FillPanel { Margin = new Thickness(0, 0, -12, 0) };
             string worst = SectionPage.Worst(d.Findings);
             tiles.Add(Tile(Glyph.Warning, N(d.Findings.Count), "Findings", worst == null ? "nothing to fix" : "impact: " + worst.ToLowerInvariant(), SectionPage.TileSev(worst), "Findings"));
-            foreach (string area in Sections.Skip(3).Take(7))
+            foreach (string area in Sections.SkipWhile(x => x != CloudChecks.Entra).Take(7))
             {
                 List<DomainAudit.Finding> f = Of(area);
                 bool read = Tables(null, area);
@@ -202,7 +207,9 @@ namespace ADDoctor
         // ------------------------------------------------------------ one user
 
         /// <summary>A click on an affected user opens that user here.</summary>
-        void Open(string kind, string upn)
+        void Open(string kind, string upn) { fromReport = false; OpenUser(upn); }
+
+        void OpenUser(string upn)
         {
             CloudUser u = d.Users == null ? null : d.Users.FirstOrDefault(x => x.Upn.Equals(upn, StringComparison.OrdinalIgnoreCase));
             if (u == null) { ModernDialog.Alert(win, "User not found", upn + " is not an account in this tenant.", false); return; }
@@ -242,9 +249,12 @@ namespace ADDoctor
 
         string NoUse { get { return d.NamesHidden ? "Can't be shown while the tenant hides names in usage reports. See Not collected." : "Not in the usage report"; } }
 
+        static string Join(string between, params string[] parts) { string s = string.Join(between, parts.Where(p => !string.IsNullOrEmpty(p)).ToArray()); return s.Length == 0 ? "-" : s; }
+
         void OneUser(StackPanel sp, CloudUser u)
         {
-            sp.Children.Add(SectionPage.Toolbar(U.Btn("All users", Glyph.Back, delegate { userId = null; page.Show(Users); }, "Btn")));
+            sp.Children.Add(SectionPage.Toolbar(fromReport && reports.OpenTitle != null ? U.Btn(reports.OpenTitle, Glyph.Back, delegate { fromReport = false; reports.Return(); }, "Btn") : null,
+                U.Btn("All users", fromReport ? Glyph.List : Glyph.Back, delegate { userId = null; fromReport = false; page.Show(Users); }, "Btn")));
             sp.Children.Add(U.Text(u.Name, 22, FontWeights.SemiBold, "Text"));
             sp.Children.Add(U.M(U.Value(u.Upn), 0, 2, 0, 14));
             List<DomainAudit.Finding> f = CloudChecks.ForUser(d, u);
@@ -252,19 +262,38 @@ namespace ADDoctor
             List<ServiceState> down = d.Services == null ? new List<ServiceState>() : d.Services.Where(s => !s.Healthy).ToList();
             if (down.Count > 0) sp.Children.Add(Link("Microsoft also reports a problem with " + string.Join(", ", down.Select(s => s.Name).ToArray()) + ", which can affect this user.", Health));
 
-            sp.Children.Add(SectionPage.Block("Account", Glyph.User, SectionPage.Kv(
+            sp.Children.Add(SectionPage.Block("Profile", Glyph.User, SectionPage.Kv(
+                "Job", Join(", ", u.JobTitle, u.Department, u.Company), "Manager", !d.ManagersRead ? "Could not be read" : u.Manager == null ? "None" : u.Manager.Name + " (" + u.Manager.Upn + ")" + (u.Manager.Enabled ? "" : ", blocked"),
+                "Direct reports", !d.ManagersRead ? "Could not be read" : u.Team.Count == 0 ? "None" : string.Join(", ", u.Team.Select(x => x.Name).ToArray()),
+                "Place", Join(", ", u.Office, u.City, u.State, u.Country), "Contact", Join(", ", u.Mail, u.Mobile),
+                "Employee", Join(", ", u.EmployeeId == null ? null : "ID " + u.EmployeeId, u.EmployeeType, u.Hired.HasValue ? "since " + CloudText.Date(u.Hired) : null))));
+            sp.Children.Add(SectionPage.Block("Account", Glyph.Key, SectionPage.Kv(
                 "Sign-in", u.Enabled ? "Allowed" : "Blocked",
                 "Type", (u.Guest ? "Guest" : "Member") + (u.Synced ? ", synced from Active Directory" : ", cloud only"),
                 "Created", CloudText.Date(u.Created),
                 "Last sign-in", !d.SignInsRead ? "Could not be read" : u.LastSignIn.HasValue ? CloudText.Date(u.LastSignIn) : "Never",
+                "Password", (u.PasswordChanged.HasValue ? "Changed " + CloudText.Date(u.PasswordChanged) : "Change date not known") + (u.NeverExpires ? ", never expires" : "") + (u.WeakAllowed ? ", weak passwords allowed" : ""),
+                "Password reset", u.SsprEnabled == null ? "Could not be read" : !u.SsprEnabled.Value ? "Not allowed by themselves" : u.SsprRegistered == true ? "Set up" : "Allowed, but not set up",
+                "Invitation", !u.Guest ? null : u.Invitation == "PendingAcceptance" ? "Not accepted yet" : u.Invitation,
                 "MFA methods", u.MfaCapable == null ? "Could not be read" : u.Methods.Count == 0 ? "None" : string.Join(", ", u.Methods.Select(CloudText.Words).ToArray()),
                 "Admin roles", d.Roles == null ? "Could not be read" : u.Roles.Count == 0 ? "None" : string.Join(", ", u.Roles.ToArray()),
                 "Usage location", u.UsageLocation,
-                "Licenses", u.SkuIds.Count == 0 ? "None" : string.Join(", ", CloudChecks.SkuList(d, u).ToArray()))));
+                "Licenses", u.SkuIds.Count == 0 ? "None" : string.Join(", ", u.SkuIds.Distinct().Select(x => d.SkuName(x) + (u.GroupSkus.Contains(x) ? " (by group)" : "")).ToArray()))));
             sp.Children.Add(SectionPage.Block("Storage", Glyph.Cloud, SectionPage.Kv(
                 "Mailbox", u.Mailbox == null ? NoUse : CloudText.Size(u.Mailbox.Used) + " of " + CloudText.Size(u.Mailbox.StopAllAt) + (u.Mailbox.Archive ? ", archive on" : ", no archive"),
                 "OneDrive", u.Drive == null ? NoUse : CloudText.Size(u.Drive.Used) + " of " + CloudText.Size(u.Drive.Quota) + ", " + u.Drive.Files.ToString("N0", CultureInfo.CurrentCulture) + " files")));
-            sp.Children.Add(SectionPage.Block("Devices", Glyph.Computer, DeviceTable(u.Devices, false)));
+            if (d.MembersRead)
+                sp.Children.Add(SectionPage.Block("Groups and teams", Glyph.Group, SectionPage.TableOrNone(u.Groups.Union(u.Owned).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).Select(x =>
+                    new GridRow(x.Name, x.Kind + (x.IsTeam ? ", team" : ""), u.Owned.Contains(x) ? "Owner" : "Member", x.Dynamic ? "By rule" : x.Synced ? "Active Directory" : "Assigned", x.RoleAssignable ? "Can hold admin roles" : x.SkuIds.Count > 0 ? "Gives licenses" : "")).ToList(),
+                    null, "No groups.", "Group|1.4*", "Type|170", "Role|80", "Membership|130", "Note|150")));
+            sp.Children.Add(SectionPage.Block("Devices managed by Intune", Glyph.Computer, DeviceTable(u.Devices, false)));
+            if (d.EntraDevices != null)
+                sp.Children.Add(SectionPage.Block("Devices in Entra ID", Glyph.Computer, SectionPage.TableOrNone(u.Registered.Select(x => new GridRow(x.Name, x.Os + " " + x.Version, x.Join, x.Compliant == null ? "-" : YesNo(x.Compliant), CloudText.Date(x.LastSignIn), x.Enabled ? "Yes" : "No")).ToList(),
+                    null, "No devices.", "Device|*", "System|180", "Join type|170", "Compliant|90", "Last sign-in|110", "Enabled|80")));
+            OfficeInstall[] office = d.Installs == null ? new OfficeInstall[0] : d.Installs.Where(x => u.Upn.Equals(x.Owner, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (office.Length > 0)
+                sp.Children.Add(SectionPage.Block("Office installations", Glyph.List, SectionPage.Table(office.Select(x => new GridRow(x.Product, x.Windows.ToString(), x.Mac.ToString(), x.Ios.ToString(), x.Android.ToString(), CloudText.Date(x.Last))).ToList(), null, 0,
+                    "Product|*", "Windows|80", "Mac|70", "iPhone, iPad|100", "Android|80", "Last activated|120")));
             insights.OneUser(sp, u);
         }
 

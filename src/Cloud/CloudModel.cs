@@ -67,7 +67,7 @@ namespace ADDoctor.Cloud
         }
     }
 
-    public class CloudUser
+    public partial class CloudUser
     {
         public string Id, Upn, Name, UsageLocation, RiskLevel, RiskState;
         public bool Guest, Enabled, Synced;
@@ -98,7 +98,7 @@ namespace ADDoctor.Cloud
         public string StateText { get { return State == "enabled" ? "On" : State == "disabled" ? "Off" : "Report-only"; } }
     }
 
-    public class CloudApp { public string Name; public int Credentials; public DateTime? LastExpiry; }
+    public class CloudApp { public string Name, AppId, Audience; public DateTime? Created; public bool Implicit; public List<string> OwnerIds = new List<string>(), Redirects = new List<string>(); public int Credentials; public DateTime? LastExpiry; }
     public class AppGrant { public string App, Scope; public bool Everyone; public int Users; }
 
     public class CloudSku
@@ -124,12 +124,15 @@ namespace ADDoctor.Cloud
         public string Id, Name; public bool Public; public DateTime? Created, LastActivity;
         public List<string> OwnerIds = new List<string>();
         public int ActiveOwners;                // owners whose account is enabled
-        public int Guests; public bool InReport;
+        public int Guests, ActiveUsers, Channels; public bool InReport;
+        public CloudGroup Group;
     }
     public class CloudDevice
     {
         public string Name, Owner, Os, Version, Compliance;
-        public DateTime? LastSync; public bool? Encrypted; public bool Jailbroken;
+        public string Maker, Model, Serial, Ownership;
+        public long Disk, Free;
+        public DateTime? LastSync, Enrolled; public bool? Encrypted; public bool Jailbroken;
         public bool IsWindows { get { return (Os ?? "").StartsWith("Windows", StringComparison.OrdinalIgnoreCase); } }
         public bool IsMac { get { return (Os ?? "").StartsWith("mac", StringComparison.OrdinalIgnoreCase); } }
         /// <summary>Windows 10 or older: the build number in "10.0.19045.4529" is below 22000.</summary>

@@ -264,7 +264,8 @@ Only explicit entries are listed; an inherited entry is shown once, where it was
 |---|---|
 | Overview | Findings per service, Microsoft outages, Secure Score and what to fix first |
 | Findings | Every finding with why it matters, the steps to fix it, who or what is affected, and a button to the right admin center |
-| Find a user | Search any account and see its problems across all services: blocked or failing sign-in, risk, MFA, licenses, sync errors, full mailbox or OneDrive, non-compliant devices. Also the person's sign-ins, activity, changes and undelivered mail |
+| Find a user | Search any account and see its problems across all services: blocked or failing sign-in, risk, MFA, licenses, sync errors, full mailbox or OneDrive, non-compliant devices. Also the profile, manager, groups, licenses, sign-ins, activity, changes and undelivered mail of the person |
+| Detailed reports | The tenant in numbers, and about 160 lists: users, passwords, MFA, admins, guests, licenses and renewals, groups and members, Teams, mailboxes, sites, devices, apps and their permissions, sign-ins and changes. Each list can be filtered, counted by department, license, country and more, shown with other columns and exported as CSV |
 | Entra ID | MFA and legacy authentication policies, admins without MFA, number of Global Administrators, synced or unused admins, inactive users and guests, risky users, consent and guest settings, directory sync, expiring app secrets, app permissions |
 | Exchange | Full mailboxes; SPF, DKIM and DMARC of every mail domain |
 | SharePoint | Anyone links, resharing, legacy authentication, idle sessions, full and unused sites |
@@ -306,6 +307,7 @@ New-MgServicePrincipal -AppId 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373
 - Mailbox, OneDrive, SharePoint and Teams usage comes from Microsoft's reports, which are about two days behind.
 - Large tenants: the newest 20,000 sign-ins, 20,000 audit events and 50,000 messages are read. *Not collected* says when there were more.
 - Mailbox forwarding rules of other people can't be read with a read-only sign-in. New ones show up under *Security alerts* if Defender reports them.
+- Group members are read for every group. A tenant with thousands of large groups takes longer the first time; if some could not be read completely, *Not collected* says so.
 - Microsoft hides the names of people and sites in usage reports by default. AD Doctor then says so instead of listing codes. To show them: Microsoft 365 admin center > Settings > Org settings > Services > Reports, and clear the box that conceals names.
 - Admin roles that are only *eligible* in Privileged Identity Management are not counted.
 - The national clouds (US Government, China) are not supported.
