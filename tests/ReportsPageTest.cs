@@ -36,7 +36,7 @@ static class ReportsPageTest
         using (DrawingContext d = v.RenderOpen())
         {
             d.DrawRectangle(Theme.B("Bg"), null, new Rect(0, 0, 1360, 820));
-            d.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, 1360, 820));
+            d.DrawRectangle(new VisualBrush(root) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, 1360, 820) }, null, new Rect(0, 0, 1360, 820));
         }
         RenderTargetBitmap b = new RenderTargetBitmap(1360, 820, 96, 96, PixelFormats.Pbgra32);
         b.Render(v);
@@ -99,7 +99,7 @@ static class ReportsPageTest
                 state.Section = r.Category; state.OpenId = r.Id; state.Filter = "";
                 Call("ShowNet", "Reports", false);
                 if (r.Id == "users-all") Picture("users"); else Draw();
-                DataGrid g = Find<DataGrid>((DependencyObject)win.Content, x => x.IsVisible || true);
+                DataGrid g = Find<DataGrid>((DependencyObject)win.Content, x => true);
                 Check(g != null, r.Id + ": no table");
                 Check(g.Items.Count == 6, r.Id + ": " + g.Items.Count + " rows");
                 Check(g.Columns.Count == r.VisibleColumns.Length, r.Id + ": columns");
@@ -117,7 +117,7 @@ static class ReportsPageTest
             Check(((Button)typeof(MainWindow).GetField("resultExport", Hidden).GetValue(win)).Visibility == Visibility.Visible, "results export button");
 
             Theme.SetMode("dark");
-            state.Section = ReportService.Users; state.OpenId = "users-all";
+            state.Section = ReportService.Users; state.OpenId = "users-all"; state.Filter = "";
             Call("ShowNet", "Reports", false);
             Picture("dark");
             Console.WriteLine("Opened " + ReportService.All.Count + " reports");

@@ -155,6 +155,7 @@ namespace ADDoctor
             sp.Children.Add(U.M(U.Wrap(U.Dim(r.Description, 12.5)), 0, 3, 0, 12));
 
             DataGrid grid = U.Table(r.VisibleColumns);
+            foreach (DataGridColumn col in grid.Columns) if (!col.Width.IsStar) col.MinWidth = col.Width.Value;   // on a narrow window: scroll, don't cut off dates
             U.OnOpen(grid, delegate (GridRow row) { string dn = ((ReportRow)row.Tag).Dn; if (!string.IsNullOrEmpty(dn)) openDn(dn); });
             TextBox filter = SectionPage.Filter("Filter this list...");
             filter.Text = state.Filter;
