@@ -21,7 +21,7 @@ namespace ADDoctor
         // sidebar
         TextBlock connName, connDetail;
         Border connDot;
-        RadioButton navDashboard, navUsers, navComputers, navGroups, navGpos, navDelegation, navAudit, navDhcp, navDns;
+        RadioButton navDashboard, navUsers, navComputers, navGroups, navGpos, navDelegation, navAudit, navDhcp, navDns, navCloud;
 
         // results column
         ColumnDefinition resultsColumn;
@@ -48,7 +48,8 @@ namespace ADDoctor
         AuditProgressView auditRun; // non-null while an audit is running
         string auditError;           // why the last audit failed, shown on the intro page
         bool backToAudit;            // Back from an object opened from the audit returns there
-        string netPage;              // "DNS" or "DHCP" while that page is showing, else null
+        string netPage;              // "DNS", "DHCP" or "M365" while that page is showing, else null
+        CloudPage cloud;             // Microsoft 365: kept when the domain changes, it has its own sign-in
         string backToNet;            // Back from an object opened from the DNS or DHCP page returns there
         DnsData dnsData;             // last read of the DNS servers (also refreshed by a Health run)
         DhcpData dhcpData;           // last read of the DHCP servers (also refreshed by a Health run)
@@ -226,7 +227,7 @@ namespace ADDoctor
         {
             // quick lists span object types: the next typed search should not stay limited to the previous category
             kind = "All";
-            foreach (RadioButton r in new RadioButton[] { navUsers, navComputers, navGroups, navGpos, navDelegation, navAudit, navDhcp, navDns }) r.IsChecked = false;
+            foreach (RadioButton r in new RadioButton[] { navUsers, navComputers, navGroups, navGpos, navDelegation, navAudit, navDhcp, navDns, navCloud }) r.IsChecked = false;
             backToAudit = false; backToNet = null;
             if (onDelegation || onAudit || netPage != null) LeaveDashboard();   // the list replaces the Delegation page (the dashboard stays put behind its own drill-downs)
             if (dash != null && dash.Lists.ContainsKey(key)) { ++searchToken; ShowList(key); }   // instant, from the dashboard snapshot
@@ -642,7 +643,8 @@ namespace ADDoctor
             navDhcp = Nav("DHCP", Glyph.Dhcp, delegate { ShowNet("DHCP", false); });
             navDns = Nav("DNS", Glyph.Dns, delegate { ShowNet("DNS", false); });
             navDelegation = Nav("Delegation", Glyph.Shield, ShowDelegation);
-            foreach (RadioButton rb in new RadioButton[] { navDashboard, navAudit, navUsers, navComputers, navGroups, navGpos, navDhcp, navDns, navDelegation })
+            navCloud = Nav("Microsoft 365", Glyph.Cloud, delegate { ShowNet("M365", false); });
+            foreach (RadioButton rb in new RadioButton[] { navDashboard, navAudit, navUsers, navComputers, navGroups, navGpos, navDhcp, navDns, navDelegation, navCloud })
                 nav.Children.Add(rb);
 
             // ---- quick lists (collapsible, with live counts)
@@ -931,7 +933,7 @@ namespace ADDoctor
                 dnsData = null; dhcpData = null; dnsView = null; dhcpView = null; netPage = null; backToNet = null;
                 dnsSection = null; dhcpSection = null;
                 if (navAudit != null) navAudit.IsChecked = false;
-                if (navDns != null) { navDns.IsChecked = false; navDhcp.IsChecked = false; }
+                if (navDns != null) { navDns.IsChecked = false; navDhcp.IsChecked = false; navCloud.IsChecked = false; }
                 Settings.Set("server", c.Server ?? "");
                 connName.Text = c.DomainDns;
                 UpdateConnDetail();
@@ -957,7 +959,7 @@ namespace ADDoctor
                 SetStatus("Not connected.");
                 connName.Text = "Not connected";
                 connDot.Background = Theme.Solid(DashboardService.Red);
-                main.Content = EmptyState("Not connected", AdActions.Friendly(ex));
+                if (netPage != "M365") main.Content = EmptyState("Not connected", AdActions.Friendly(ex));   // Microsoft 365 works without a domain
                 if (ModernDialog.Confirm(this, startup ? "Could not connect automatically" : "Connection failed",
                     AdActions.Friendly(ex) + "\n\nConnect to a specific domain or DC, or with other credentials?", "Connect..."))
                     ShowConnect();
@@ -1198,8 +1200,9 @@ namespace ADDoctor
         /// <summary>Opens the DNS or DHCP page; the servers are read the first time, or again when refresh is set.</summary>
         async void ShowNet(string which, bool refresh)
         {
-            RadioButton nb = which == "DNS" ? navDns : navDhcp;
-            if (!EnsureConnected()) { nb.IsChecked = false; return; }
+            bool m365 = which == "M365";
+            RadioButton nb = m365 ? navCloud : which == "DNS" ? navDns : navDhcp;
+            if (!m365 && !EnsureConnected()) { nb.IsChecked = false; return; }
             onDashboard = false;
             onDelegation = false;
             onAudit = false;
@@ -1209,6 +1212,12 @@ namespace ADDoctor
             loadingDn = null;
             ShowResultsColumn(false);
             nb.IsChecked = true;
+            if (m365)
+            {
+                RenderNet();
+                if (refresh) cloud.Refresh();
+                return;
+            }
             bool dns = which == "DNS";
             if (!refresh && (dns ? dnsData != null : dhcpData != null)) { RenderNet(); return; }
             if (dns ? dnsLoading : dhcpLoading) { RenderNet(); return; }
@@ -1250,6 +1259,13 @@ namespace ADDoctor
 
         void RenderNet()
         {
+            if (netPage == "M365")
+            {
+                if (cloud == null) cloud = new CloudPage(this, SetStatus);
+                else cloud.Render();   // colours follow the theme
+                main.Content = cloud.Root;
+                return;
+            }
             if (conn == null || netPage == null) return;
             bool dns = netPage == "DNS";
             if (dns ? dnsData == null : dhcpData == null)
@@ -1353,6 +1369,7 @@ namespace ADDoctor
                 navAudit.IsChecked = false;
                 navDhcp.IsChecked = false;
                 navDns.IsChecked = false;
+                navCloud.IsChecked = false;
                 LeaveDashboard();
             }
             ShowResultsColumn(true);
@@ -1451,6 +1468,7 @@ namespace ADDoctor
             if (navAudit.IsChecked == true) navAudit.IsChecked = false;
             if (navDhcp.IsChecked == true) navDhcp.IsChecked = false;
             if (navDns.IsChecked == true) navDns.IsChecked = false;
+            if (navCloud.IsChecked == true) navCloud.IsChecked = false;
             int token = ++loadToken;
             loadingDn = hit.DistinguishedName;
             AdConnection c = conn;

@@ -20,7 +20,7 @@ if not exist bin mkdir bin
   /out:bin\ADDoctor.exe /win32icon:assets\ADDoctor.ico ^
   /lib:"%FW%" /lib:"%FW%\WPF" ^
   /r:System.dll /r:System.Core.dll /r:System.Xml.dll /r:System.Xml.Linq.dll /r:System.Xaml.dll ^
-  /r:System.DirectoryServices.dll /r:System.Management.dll /r:Microsoft.CSharp.dll ^
+  /r:System.DirectoryServices.dll /r:System.Management.dll /r:Microsoft.CSharp.dll /r:System.Web.Extensions.dll ^
   /r:WindowsBase.dll /r:PresentationCore.dll /r:PresentationFramework.dll ^
   /recurse:src\*.cs
 

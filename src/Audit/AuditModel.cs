@@ -99,6 +99,8 @@ namespace ADDoctor.DomainAudit
         // Id names the check that raised the finding (stable across runs and wording changes); Compliance maps controls to it.
         public string Id, Severity, Category, Title, Detail, Recommendation;
         public List<string> Affected = new List<string>();
+        // Optional button on the card: the admin center where the fix is made (Microsoft 365 findings).
+        public string Link, LinkText;
     }
     public class PreviousRun { public int Total; public DateTime? GeneratedOn; }
 

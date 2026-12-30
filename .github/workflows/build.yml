@@ -21,6 +21,14 @@ jobs:
           call build.bat < NUL
           if not exist bin\ADDoctor.exe exit /b 1
 
+      - name: Test the Microsoft 365 checks
+        shell: cmd
+        run: call tests\run-tests.bat
+
+      - name: Click through the Microsoft 365 page
+        shell: powershell
+        run: ./packaging/m365-page-test.ps1
+
       - name: Check the window fits a small screen
         shell: powershell
         run: ./packaging/window-size-test.ps1
