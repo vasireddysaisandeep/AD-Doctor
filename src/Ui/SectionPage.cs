@@ -112,6 +112,7 @@ namespace ADDoctor
             {
                 case "DNS": return Glyph.Dns;
                 case "DHCP": return Glyph.Dhcp;
+                case "Activity": return Glyph.History;
                 case "Microsoft 365": return "\uE753";   // cloud
                 default: return Glyph.Report;
             }

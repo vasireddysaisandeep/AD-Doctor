@@ -34,7 +34,7 @@ namespace ADDoctor.Compliance
             "DHCP-NO-ROUTER", "DHCP-NO-DNS", "DHCP-DNS-NOT-DC", "DHCP-INACTIVE-SCOPES" };
         static readonly string[] Inventory = { "CMP-STALE", "CMP-UNSUPPORTED-OS", "DNS-STALE-RECORDS", "DHCP-INACTIVE-SCOPES" };
 
-        const string NoLogs = "AD Doctor does not read audit policy, event log size or log retention, so this is not assessed here. Check it in your SIEM or log platform.";
+        const string NoLogs = "AD Doctor does not read audit policy, event log size or log retention, so this is not assessed here. The Activity page shows which events the domain controllers record and how far back their logs go.";
         const string NoTime = "AD Doctor checks that the Windows Time service runs on each DC, but not which time source the PDC emulator uses. Check it with w32tm /query /status on the PDC emulator.";
         const string NoMfa = "Multi-factor authentication is outside Active Directory, so it is not assessed here.";
 
