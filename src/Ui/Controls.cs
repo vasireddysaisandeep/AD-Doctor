@@ -43,6 +43,14 @@ namespace ADDoctor
         public GridRow Bold() { Weight = FontWeights.SemiBold; return this; }
         public GridRow WithTag(object t) { Tag = t; return this; }
 
+        /// <summary>The first n cells, as shown (used by the CSV export).</summary>
+        public string[] Cells(int n)
+        {
+            string[] all = { C0, C1, C2, C3, C4, C5, C6, C7, C8, C9 };
+            Array.Resize(ref all, Math.Min(n, all.Length));
+            return all;
+        }
+
         public bool Matches(string filter)
         {
             if (string.IsNullOrEmpty(filter)) return true;
@@ -213,6 +221,13 @@ namespace ADDoctor
             DockPanel head = new DockPanel();
             head.Margin = new Thickness(0, 0, 0, 10);
             DockPanel.SetDock(head, Dock.Top);
+            DataGrid table = TableIn(content);
+            if (headerRight == null && table != null)
+            {
+                Button export = IconBtn(Glyph.Save, "Export this list to CSV", delegate { CsvFile.Save(table, title); });
+                export.Margin = new Thickness(8, -6, 0, -6);   // keeps the title row as high as without a button
+                headerRight = export;
+            }
             if (headerRight != null) { DockPanel.SetDock(headerRight, Dock.Right); head.Children.Add(headerRight); }
             StackPanel left = new StackPanel();
             left.Orientation = Orientation.Horizontal;
@@ -349,7 +364,33 @@ namespace ADDoctor
                 if (c.Width.IsStar) c.MinWidth = 120;
                 g.Columns.Add(c);
             }
+            g.ContextMenu = TableMenu(g);
             return g;
+        }
+
+        /// <summary>Right-click menu of every table.</summary>
+        static ContextMenu TableMenu(DataGrid g)
+        {
+            MenuItem copy = new MenuItem { Header = "Copy selected rows" };
+            copy.Command = ApplicationCommands.Copy;
+            copy.CommandTarget = g;
+            MenuItem export = new MenuItem { Header = "Export list to CSV..." };
+            export.Click += delegate { CsvFile.Save(g, "AD Doctor list"); };
+            ContextMenu m = new ContextMenu();
+            m.SetResourceReference(Control.BackgroundProperty, "Surface");
+            m.SetResourceReference(Control.ForegroundProperty, "Text");
+            m.SetResourceReference(Control.BorderBrushProperty, "Border");
+            m.Items.Add(copy);
+            m.Items.Add(export);
+            return m;
+        }
+
+        /// <summary>The table that is the content of a card, if there is one. A FilteredGrid is left out: it has its own export button.</summary>
+        static DataGrid TableIn(UIElement content)
+        {
+            StackPanel p = content as StackPanel;
+            if (p != null) foreach (UIElement e in p.Children) if (e is DataGrid) return (DataGrid)e;
+            return content as DataGrid;
         }
 
         public static void OnOpen(DataGrid g, Action<GridRow> open)
@@ -378,7 +419,12 @@ namespace ADDoctor
             f.MaxWidth = 360;
             f.HorizontalAlignment = HorizontalAlignment.Left;
             f.Width = 360;
-            DockPanel.SetDock(f, Dock.Top);
+            Button export = CsvFile.Button(g, placeholder.StartsWith("Filter ", StringComparison.Ordinal) ? placeholder.Substring(7) : "AD Doctor list");
+            export.Margin = new Thickness(8, 0, 0, 10);
+            WrapPanel bar = new WrapPanel();
+            bar.Children.Add(f);
+            bar.Children.Add(export);
+            DockPanel.SetDock(bar, Dock.Top);
             g.ItemsSource = rows;
             f.TextChanged += delegate
             {
@@ -387,7 +433,7 @@ namespace ADDoctor
                 foreach (GridRow r in rows) if (r.Matches(t)) list.Add(r);
                 g.ItemsSource = list;
             };
-            dp.Children.Add(f);
+            dp.Children.Add(bar);
             dp.Children.Add(g);
             return dp;
         }
