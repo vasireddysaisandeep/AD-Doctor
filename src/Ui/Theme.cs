@@ -19,6 +19,7 @@ namespace ADDoctor
     {
         public const string IconFont = "Segoe Fluent Icons, Segoe MDL2 Assets";
         public const string UiFont = "Segoe UI Variable Text, Segoe UI";
+        public const string DisplayFont = "Segoe UI Variable Display, Segoe UI";   // titles and large numbers
 
         public static bool Dark { get; private set; }
         public static string StyleError;
@@ -26,25 +27,92 @@ namespace ADDoctor
 
         static ResourceDictionary current;
 
-        static readonly string[] Keys = {
-            "Bg", "Sidebar", "Surface", "Surface2", "Hover", "Selected", "Border", "Text", "TextDim",
-            "Accent", "AccentHover", "AccentText", "CritBg", "CritFg", "WarnBg", "WarnFg", "InfoBg", "InfoFg", "OkBg", "OkFg" };
+        // key, light, dark. "a>b" is a gradient from top to bottom, "a|b" from left to right.
+        static readonly string[][] Palette =
+        {
+            // canvas, cards and text
+            new string[] { "Bg",          "#EEF2F9", "#0F1420" },
+            new string[] { "Surface",     "#FFFFFF", "#171D2D" },
+            new string[] { "Surface2",    "#F3F6FB", "#1F2638" },
+            new string[] { "Hover",       "#EAEFF8", "#252D42" },
+            new string[] { "Selected",    "#E4E8FF", "#2A3260" },
+            new string[] { "Border",      "#DCE3EE", "#2A334A" },
+            new string[] { "Text",        "#111827", "#E7EBF3" },
+            new string[] { "TextDim",     "#566074", "#98A4BC" },
+            new string[] { "Accent",      "#4F5BD5", "#8C94FF" },
+            new string[] { "AccentHover", "#3F4AC4", "#A6ACFF" },
+            new string[] { "AccentText",  "#FFFFFF", "#0B0F19" },
+            new string[] { "TableHead",   "#E9EEFA", "#222A41" },
+            new string[] { "Scroll",      "#B9C3D6", "#3D4865" },
+            new string[] { "ScrollHover", "#8D99B3", "#5A6789" },
 
-        // "Daylight": cool off-white canvas, crisp white cards, slate text, indigo accent.
-        static readonly string[] Light = {
-            /* Bg       */ "#F4F6FB", /* Sidebar  */ "#ECEFF6", /* Surface */ "#FFFFFF", /* Surface2 */ "#F6F8FC",
-            /* Hover    */ "#EAEEF7", /* Selected */ "#E4E8FF", /* Border  */ "#E1E6EF", /* Text     */ "#111827",
-            /* TextDim  */ "#5B6477", /* Accent   */ "#4F5BD5", /* AccentHover */ "#3F4AC4", /* AccentText */ "#FFFFFF",
-            /* CritBg   */ "#FDECEC", /* CritFg   */ "#C8312B", /* WarnBg  */ "#FFF4D9", /* WarnFg   */ "#9A5B00",
-            /* InfoBg   */ "#EBEFFF", /* InfoFg   */ "#3B48C9", /* OkBg    */ "#E5F6EC", /* OkFg     */ "#17784A" };
+            // status
+            new string[] { "CritBg", "#FDECEC", "#3B1D25" }, new string[] { "CritFg", "#C8312B", "#FF8E8E" },
+            new string[] { "WarnBg", "#FFF4D9", "#3A2E16" }, new string[] { "WarnFg", "#9A5B00", "#FFC964" },
+            new string[] { "InfoBg", "#EBEFFF", "#1E2750" }, new string[] { "InfoFg", "#3B48C9", "#A3AEFF" },
+            new string[] { "OkBg",   "#E5F6EC", "#143127" }, new string[] { "OkFg",   "#17784A", "#5FDC9C" },
 
-        // "Midnight": deep navy-slate layers instead of flat grey, soft indigo accent, luminous status colours.
-        static readonly string[] DarkC = {
-            /* Bg       */ "#0F1420", /* Sidebar  */ "#0B0F19", /* Surface */ "#161C2B", /* Surface2 */ "#1C2334",
-            /* Hover    */ "#232B3F", /* Selected */ "#272F5C", /* Border  */ "#262F44", /* Text     */ "#E7EBF3",
-            /* TextDim  */ "#94A0B8", /* Accent   */ "#8C94FF", /* AccentHover */ "#A6ACFF", /* AccentText */ "#0B0F19",
-            /* CritBg   */ "#3B1D25", /* CritFg   */ "#FF8E8E", /* WarnBg  */ "#3A2E16", /* WarnFg   */ "#FFC964",
-            /* InfoBg   */ "#1E2750", /* InfoFg   */ "#A3AEFF", /* OkBg    */ "#143127", /* OkFg     */ "#5FDC9C" };
+            // the sidebar is dark ink in both themes (the indigo of the logo), so it has its own text colours
+            new string[] { "Sidebar",    "#20255A>#14183A", "#161B38>#0B0F1E" },
+            new string[] { "SideEdge",   "#14183A", "#0B0F1E" },
+            new string[] { "SideText",   "#CDD3F1", "#C3CAE6" },
+            new string[] { "SideStrong", "#FFFFFF", "#FFFFFF" },
+            new string[] { "SideDim",    "#9BA5D3", "#8A94BA" },
+            new string[] { "SideHover",  "#14FFFFFF", "#12FFFFFF" },
+            new string[] { "SideSel",    "#26FFFFFF", "#22FFFFFF" },
+            new string[] { "SideLine",   "#24FFFFFF", "#1EFFFFFF" },
+            new string[] { "SideMark",   "#FF6B70", "#FF6B70" },
+            new string[] { "SideWarn",   "#FFCB6B", "#FFCB6B" }, new string[] { "SideWarnBg", "#30F0A53A", "#30F0A53A" },
+            new string[] { "SideCrit",   "#FFC2C4", "#FFC2C4" }, new string[] { "SideCritBg", "#59E5484D", "#59E5484D" },
+
+            // the vital signs strip on the dashboard
+            new string[] { "Hero",       "#262C6E|#4F5BD5", "#1C2250|#343D8F" },
+            new string[] { "HeroText",   "#FFFFFF", "#FFFFFF" },
+            new string[] { "HeroDim",    "#D3D9FF", "#C3CAF5" },
+            new string[] { "HeroHover",  "#1FFFFFFF", "#1AFFFFFF" },
+            new string[] { "HeroLine",   "#33FFFFFF", "#26FFFFFF" }
+        };
+
+        // One colour per kind of object, used for its tiles, card titles and avatars wherever it appears.
+        // name, light text / tint / solid, dark text / tint / solid
+        static readonly string[][] Hues =
+        {
+            new string[] { "User",     "#3F4AC4", "#EDEFFF", "#5B6CF0", "#A9B3FF", "#222A52", "#5B6CF0" },
+            new string[] { "Group",    "#7B35B8", "#F5ECFD", "#9A5BE0", "#CFA6FF", "#30234C", "#8E55D6" },
+            new string[] { "Computer", "#0B756A", "#E0F6F3", "#17A396", "#5FD9CB", "#143836", "#128F84" },
+            new string[] { "Policy",   "#1D62AE", "#E3F0FD", "#2F82DA", "#86BCFF", "#19304F", "#2A74C4" },
+            new string[] { "Net",      "#0A6A8B", "#DEF3FA", "#168FB5", "#6FD0EE", "#133645", "#137E9F" },
+            new string[] { "Secure",   "#47536F", "#EAEEF6", "#64749A", "#AFBAD3", "#272F45", "#5A688C" },
+            new string[] { "Warn",     "#9A5B00", "#FFF3DA", "#DD9430", "#FFC964", "#3A2E16", "#B97A1E" },
+            new string[] { "High",     "#B4501C", "#FEF0E8", "#F07B3F", "#FFA66E", "#3F2617", "#C8602B" },
+            new string[] { "Health",   "#C0353F", "#FDECEE", "#E8525C", "#FF9AA2", "#401F29", "#D2434F" }
+        };
+
+        /// <summary>The hue of an icon's subject ("User", "Net", ...). Brush keys: "Hue" + name, + "Bg" (tint), + "Solid", + "Band" (card title band).</summary>
+        public static string HueOf(string glyph)
+        {
+            if (glyph == Glyph.User) return "User";
+            if (glyph == Glyph.Group || glyph == Glyph.Org) return "Group";
+            if (glyph == Glyph.Computer) return "Computer";
+            if (glyph == Glyph.Gpo || glyph == Glyph.Link || glyph == Glyph.Folder || glyph == Glyph.Report) return "Policy";
+            if (glyph == Glyph.Server || glyph == Glyph.Dns || glyph == Glyph.Dhcp || glyph == Glyph.Refresh) return "Net";
+            if (glyph == Glyph.Key || glyph == Glyph.Lock || glyph == Glyph.Unlock || glyph == Glyph.Shield || glyph == Glyph.Power) return "Secure";
+            if (glyph == Glyph.Warning) return "Warn";
+            if (glyph == Glyph.Health || glyph == Glyph.Error) return "Health";
+            return "User";
+        }
+
+        public static string HueOf(AdObjectKind k)
+        {
+            switch (k)
+            {
+                case AdObjectKind.User: return "User";
+                case AdObjectKind.Group: return "Group";
+                case AdObjectKind.Computer: return "Computer";
+                case AdObjectKind.Gpo: return "Policy";
+                default: return "Secure";
+            }
+        }
 
         /// <summary>"light", "dark" or "system" (follow Windows).</summary>
         public static string Mode { get; private set; }
@@ -77,12 +145,15 @@ namespace ADDoctor
         static void Apply(Application app)
         {
             ResourceDictionary d = new ResourceDictionary();
-            string[] colors = Dark ? DarkC : Light;
-            for (int i = 0; i < Keys.Length; i++)
+            foreach (string[] p in Palette) d[p[0]] = Parse(p[Dark ? 2 : 1]);
+            foreach (string[] h in Hues)
             {
-                SolidColorBrush b = new SolidColorBrush(ParseColor(colors[i]));
-                b.Freeze();
-                d[Keys[i]] = b;
+                int i = Dark ? 4 : 1;
+                string key = "Hue" + h[0];
+                d[key] = Parse(h[i]);
+                d[key + "Bg"] = Parse(h[i + 1]);
+                d[key + "Solid"] = Parse(h[i + 2]);
+                d[key + "Band"] = Parse(h[i + 1] + "|" + (Dark ? "#171D2D" : "#FFFFFF"));   // fades into the card (Surface)
             }
             if (current != null) app.Resources.MergedDictionaries.Remove(current);
             app.Resources.MergedDictionaries.Insert(0, d);
@@ -103,6 +174,16 @@ namespace ADDoctor
             Apply(Application.Current);
             foreach (Window w in Application.Current.Windows) ApplyTitleBar(w);
             if (Changed != null) Changed();
+        }
+
+        static Brush Parse(string spec)
+        {
+            int cut = spec.IndexOfAny(new char[] { '>', '|' });
+            Brush b;
+            if (cut < 0) b = new SolidColorBrush(ParseColor(spec));
+            else b = new LinearGradientBrush(ParseColor(spec.Substring(0, cut)), ParseColor(spec.Substring(cut + 1)), spec[cut] == '>' ? 90.0 : 0.0);
+            b.Freeze();
+            return b;
         }
 
         static Color ParseColor(string hex)

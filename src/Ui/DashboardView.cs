@@ -52,30 +52,27 @@ namespace ADDoctor
             return sp;
         }
 
-        public static FrameworkElement Build(DashboardData d, AdConnection c, Action<string> showList, Action<string> openSam, Action<string> openDn, Action refresh)
+        /// <param name="health">the last health run of this domain on this PC, or null</param>
+        public static FrameworkElement Build(DashboardData d, AdConnection c, RunStat health, Action openHealth, Action<string> showList, Action<string> openSam, Action<string> openDn, Action refresh)
         {
             Action<DashItem> drill = delegate (DashItem i) { if (i != null && i.ListKey != null) showList(i.ListKey); };
-            StackPanel root = new StackPanel();
-            root.Margin = new Thickness(28, 22, 16, 24);
+            DockPanel page = new DockPanel();
+            Border head = U.PageHeader("Dashboard", c.DomainDns + ", " + d.Dcs.Count + (d.Dcs.Count == 1 ? " domain controller" : " domain controllers") + ", updated " +
+                d.Generated.ToString("HH:mm", CultureInfo.CurrentCulture) + " in " + d.Duration.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " s",
+                Glyph.Dashboard, U.Row(U.Btn("Refresh", Glyph.Refresh, refresh, "Btn")), null);
+            DockPanel.SetDock(head, Dock.Top);
+            page.Children.Add(head);
 
-            // ---------------- header
-            DockPanel head = new DockPanel();
-            head.Margin = new Thickness(0, 0, 12, 18);
-            StackPanel btns = U.Row(U.Btn("Refresh", Glyph.Refresh, refresh, "Btn"));
-            DockPanel.SetDock(btns, Dock.Right);
-            head.Children.Add(btns);
-            StackPanel titles = new StackPanel();
-            titles.Children.Add(U.Text("Domain overview", 26, FontWeights.SemiBold, "Text"));
-            titles.Children.Add(U.Dim(c.DomainDns + "   ·   " + d.Dcs.Count + " domain controller(s)   ·   updated " +
-                d.Generated.ToString("HH:mm", CultureInfo.CurrentCulture) + " in " + d.Duration.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " s", 13));
-            head.Children.Add(titles);
-            root.Children.Add(head);
+            StackPanel root = new StackPanel();
+            root.Margin = new Thickness(28, 20, 16, 24);
 
             if (d.Errors.Count > 0)
                 root.Children.Add(U.M(U.Banner("Some data could not be collected: " + string.Join("  |  ", d.Errors.ToArray()), Glyph.Warning, "WarnBg", "WarnFg"), 0, 0, 12, 12));
 
-            // ---------------- KPI tiles
-            FillPanel tiles = new FillPanel();
+            root.Children.Add(VitalSigns(d, health, openHealth, showList, openDn));
+
+            // ---------------- what the domain holds
+            FillPanel tiles = new FillPanel { FillLast = true };
             int active = Find(d.UserStatus, "Active");
             int stale = 0;
             foreach (DashItem i in d.ComputerStatus) if (i.ListKey == "comp.stale") stale = i.Count;
@@ -85,33 +82,23 @@ namespace ADDoctor
             foreach (DashItem i in d.GroupTypes) if (i.ListKey == "grp.empty") emptyGroups = i.Count;
             int domainAdmins = 0;
             foreach (DashItem i in d.Privileged) if (i.ListKey == "priv.domainadmins") domainAdmins = i.Count;
-            int dcDown = d.Dcs.Count - d.DcOnline;
 
             tiles.Add(Tile(Glyph.User, N(d.Users), "Users", N(active) + " active", null, delegate { showList("users.all"); }));
-            tiles.Add(Tile(Glyph.Lock, N(d.LockedNow), "Locked out now", d.LockedNow > 0 ? "click to review & unlock" : "none", d.LockedNow > 0 ? (Severity?)Severity.Critical : Severity.OK, delegate { showList("users.locked"); }));
-            tiles.Add(Tile(Glyph.Key, N(d.PwdExpired), "Expired passwords", "enabled accounts", d.PwdExpired > 0 ? (Severity?)Severity.Warning : Severity.OK, delegate { showList("pwd.expired"); }));
             tiles.Add(Tile(Glyph.Computer, N(d.Computers), "Computers", N(stale) + " stale " + DashboardService.InactiveDays + "d+", null, delegate { showList("comp.all"); }));
             tiles.Add(Tile(Glyph.Group, N(d.Groups), "Groups", N(emptyGroups) + " empty", null, delegate { showList("grp.all"); }));
-            tiles.Add(Tile(Glyph.Gpo, N(d.Gpos), "GPOs", gpoProblems > 0 ? N(gpoProblems) + " need attention" : "all healthy", gpoProblems > 0 ? (Severity?)Severity.Warning : null, delegate { showList("gpo.all"); }));
-            tiles.Add(Tile(Glyph.Server, d.DcOnline + " / " + d.Dcs.Count, "DCs online", dcDown > 0 ? dcDown + " unreachable" : "all reachable", dcDown > 0 ? (Severity?)Severity.Critical : Severity.OK, delegate
-            {
-                if (dcDown > 0) showList("dc.down");
-                else if (d.Dcs.Count == 1 && !string.IsNullOrEmpty(d.Dcs[0].ComputerDn)) openDn(d.Dcs[0].ComputerDn);
-                else showList("dc.all");
-            }));
-            tiles.Add(Tile(Glyph.Shield, N(domainAdmins), "Domain Admins", "direct + nested users", domainAdmins > 10 ? (Severity?)Severity.Warning : null, delegate { showList("priv.domainadmins"); }));
+            tiles.Add(Tile(Glyph.Gpo, N(d.Gpos), "GPOs", gpoProblems > 0 ? N(gpoProblems) + " need attention" : "all healthy", null, delegate { showList("gpo.all"); }));
+            tiles.Add(Tile(Glyph.Shield, N(domainAdmins), "Domain Admins", "direct and nested users", domainAdmins > 10 ? (Severity?)Severity.Warning : null, delegate { showList("priv.domainadmins"); }));
             root.Children.Add(tiles);
 
             // ---------------- donuts
             FillPanel donuts = new FillPanel();
-            donuts.Margin = new Thickness(0, 6, 0, 0);
-            donuts.Add(Card("User accounts", Glyph.User, Charts.DonutWithLegend(d.UserStatus, "users", drill), 400));
-            donuts.Add(Card("Password health", Glyph.Key, Charts.DonutWithLegend(d.PasswordHealth, "enabled", drill), 400));
-            donuts.Add(Card("Computers", Glyph.Computer, Charts.DonutWithLegend(d.ComputerStatus, "computers", drill), 400));
-            donuts.Add(Card("GPO health", Glyph.Gpo, Charts.DonutWithLegend(d.GpoHealth, "GPOs", drill), 400));
-            donuts.Add(Card("Groups", Glyph.Group, Charts.DonutWithLegend(d.GroupTypes, "groups", drill), 400));
+            donuts.Add(Card("User accounts", Glyph.User, Charts.DonutWithLegend(d.UserStatus, "users", drill), 340));
+            donuts.Add(Card("Password health", Glyph.Key, Charts.DonutWithLegend(d.PasswordHealth, "enabled", drill), 340));
+            donuts.Add(Card("Computers", Glyph.Computer, Charts.DonutWithLegend(d.ComputerStatus, "computers", drill), 340));
+            donuts.Add(Card("GPO health", Glyph.Gpo, Charts.DonutWithLegend(d.GpoHealth, "GPOs", drill), 340));
+            donuts.Add(Card("Groups", Glyph.Group, Charts.DonutWithLegend(d.GroupTypes, "groups", drill), 340));
             if (d.BitLocker.Count > 0)
-                donuts.Add(Card("BitLocker (workstations)", Glyph.Lock, Charts.DonutWithLegend(d.BitLocker, "workstations", drill), 400));
+                donuts.Add(Card("BitLocker (workstations)", Glyph.Lock, Charts.DonutWithLegend(d.BitLocker, "workstations", drill), 340));
             root.Children.Add(donuts);
 
             // ---------------- bars
@@ -119,22 +106,124 @@ namespace ADDoctor
             FrameworkElement attention = d.Attention.Count == 0
                 ? (FrameworkElement)U.Banner("Nothing needs attention right now.", Glyph.Check, "OkBg", "OkFg")
                 : AttentionList(d.Attention, drill);
-            bars.Add(Card("Needs attention", Glyph.Warning, attention, 400));
-            bars.Add(Card("Computers by operating system", Glyph.Computer, Charts.Bars(d.OsBreakdown, drill), 400));
-            bars.Add(Card("Privileged access", Glyph.Shield, Charts.Bars(d.Privileged, drill), 400));
+            bars.Add(Card("Needs attention", Glyph.Warning, attention, 340));
+            bars.Add(Card("Computers by operating system", Glyph.Computer, Charts.Bars(d.OsBreakdown, drill, "HueComputerSolid"), 340));
+            bars.Add(Card("Privileged access", Glyph.Shield, Charts.Bars(d.Privileged, drill, "HueSecureSolid"), 340));
             root.Children.Add(bars);
 
             // ---------------- live lists
             FillPanel lists = new FillPanel();
             lists.Add(Card("Lockouts in the last 24 hours", Glyph.Lock, LockoutList(d, openSam), 600));
-            lists.Add(Card("Domain controllers", Glyph.Server, DcList(d, openDn), 400));
-            lists.Add(Card("Password & lockout policy", Glyph.Key, PolicyList(c), 400));
+            lists.Add(Card("Domain controllers", Glyph.Server, DcList(d, openDn), 340));
+            lists.Add(Card("Password & lockout policy", Glyph.Key, PolicyList(c), 340));
             root.Children.Add(lists);
 
             ScrollViewer sv = new ScrollViewer();
             sv.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             sv.Content = root;
-            return sv;
+            page.Children.Add(sv);
+            return page;
+        }
+
+        // ============================================================ vital signs
+
+        /// <summary>The strip that answers "is the domain well?": a verdict with its heartbeat, then the four readings to look at first.</summary>
+        static FrameworkElement VitalSigns(DashboardData d, RunStat health, Action openHealth, Action<string> showList, Action<string> openDn)
+        {
+            int crit = 0, warn = 0;
+            DashItem worst = null;
+            foreach (DashItem i in d.Attention)
+            {
+                if (i.Severity == Severity.Critical) crit++;
+                else if (i.Severity == Severity.Warning) warn++;
+                else continue;
+                if (worst == null || i.Severity > worst.Severity) worst = i;
+            }
+            int dcDown = d.Dcs.Count - d.DcOnline;
+
+            FillPanel row = new FillPanel();       // verdict and readings side by side, or stacked when the window is narrow
+            System.Windows.Controls.Primitives.UniformGrid readings = new System.Windows.Controls.Primitives.UniformGrid();
+            readings.Rows = 1;
+            readings.Width = 620;
+            readings.VerticalAlignment = VerticalAlignment.Center;
+            StackPanel verdict = new StackPanel();
+            verdict.Width = 300;
+            verdict.Margin = new Thickness(10, 2, 14, 6);
+            verdict.VerticalAlignment = VerticalAlignment.Center;
+            string title = crit > 0 ? crit + (crit == 1 ? " urgent problem" : " urgent problems") : warn > 0 ? warn + (warn == 1 ? " thing to look at" : " things to look at") : "The domain looks well";
+            verdict.Children.Add(U.Trim(U.Text(title, 20, FontWeights.SemiBold, "HeroText")));
+            verdict.Children.Add(U.Trim(U.Text(worst != null ? "Start with " + worst.Label + " (" + N(worst.Count) + ")" : "No urgent problems or warnings", 12.5, FontWeights.Normal, "HeroDim")));
+            verdict.Children.Add(Heartbeat(crit > 0 ? DashboardService.Red : warn > 0 ? DashboardService.Amber : DashboardService.Green));
+            row.Add(verdict);
+
+            readings.Children.Add(Reading(health == null ? "-" : health.Score.ToString(CultureInfo.CurrentCulture), "Health score",
+                health == null ? "run the first check" : "grade " + AuditService.Grade(health.Score) + ", " + health.Run.ToLocalTime().ToString("dd MMM", CultureInfo.CurrentCulture),
+                health == null ? DashboardService.Gray : AuditService.ScoreColor(health.Score), openHealth));
+            readings.Children.Add(Reading(d.DcOnline + " / " + d.Dcs.Count, "DCs online", dcDown > 0 ? dcDown + " unreachable" : "all reachable", dcDown > 0 ? DashboardService.Red : DashboardService.Green, delegate
+            {
+                if (dcDown > 0) showList("dc.down");
+                else if (d.Dcs.Count == 1 && !string.IsNullOrEmpty(d.Dcs[0].ComputerDn)) openDn(d.Dcs[0].ComputerDn);
+                else showList("dc.all");
+            }));
+            readings.Children.Add(Reading(N(d.LockedNow), "Locked out now", d.LockedNow > 0 ? "review and unlock" : "nobody", d.LockedNow > 0 ? DashboardService.Red : DashboardService.Green, delegate { showList("users.locked"); }));
+            readings.Children.Add(Reading(N(d.PwdExpired), "Expired passwords", "enabled accounts", d.PwdExpired > 0 ? DashboardService.Amber : DashboardService.Green, delegate { showList("pwd.expired"); }));
+
+            row.Add(readings);
+
+            Border b = new Border();
+            b.CornerRadius = new CornerRadius(12);
+            b.Padding = new Thickness(12, 14, 8, 14);
+            b.Margin = new Thickness(0, 0, 12, 12);
+            b.SetResourceReference(Border.BackgroundProperty, "Hero");
+            b.Child = row;
+            return b;
+        }
+
+        static Button Reading(string value, string label, string sub, string color, Action click)
+        {
+            Button b = new Button();
+            Style st = U.S("HeroBtn");
+            if (st != null) b.Style = st;
+            StackPanel sp = new StackPanel();
+            sp.Children.Add(U.Trim(U.Text(label, 12.5, FontWeights.SemiBold, "HeroDim")));
+            sp.Children.Add(U.Trim(U.Text(value, 28, FontWeights.SemiBold, "HeroText")));
+            DockPanel line = new DockPanel();
+            Border dot = new Border();
+            dot.Width = 9; dot.Height = 9; dot.CornerRadius = new CornerRadius(5);
+            dot.Margin = new Thickness(0, 1, 7, 0);
+            dot.VerticalAlignment = VerticalAlignment.Center;
+            dot.Background = Theme.Solid(color);
+            dot.BorderThickness = new Thickness(1);
+            dot.SetResourceReference(Border.BorderBrushProperty, "HeroText");
+            DockPanel.SetDock(dot, Dock.Left);
+            line.Children.Add(dot);
+            line.Children.Add(U.Trim(U.Text(sub, 12, FontWeights.Normal, "HeroDim")));
+            sp.Children.Add(line);
+            b.Content = sp;
+            b.ToolTip = label + ": " + value + "  (" + sub + ")";
+            b.Click += delegate { click(); };
+            return b;
+        }
+
+        static FrameworkElement Heartbeat(string color)
+        {
+            Grid g = new Grid();
+            g.Height = 30;
+            g.Margin = new Thickness(0, 8, 0, 0);
+            g.ClipToBounds = true;
+            g.SnapsToDevicePixels = false;
+            System.Windows.Shapes.Path p = new System.Windows.Shapes.Path();
+            string data = "M0,17 ";
+            for (int i = 0; i < 6; i++)
+                data += "h34 l5,-5 l5,5 h8 l4,4 l6,-19 l7,26 l5,-11 h10 l6,-6 l6,6 h34 ";
+            p.Data = Geometry.Parse(data);
+            p.HorizontalAlignment = HorizontalAlignment.Left;
+            p.VerticalAlignment = VerticalAlignment.Top;
+            p.StrokeThickness = 2;
+            p.StrokeLineJoin = PenLineJoin.Round;
+            p.Stroke = Theme.Solid(color);
+            g.Children.Add(p);
+            return g;
         }
 
         /// <summary>Titled card; width NaN = stretch to the available space.</summary>
@@ -155,27 +244,8 @@ namespace ADDoctor
         /// <summary>KPI tile (same look as the dashboard); width NaN = stretch.</summary>
         internal static Button Tile(string glyph, string value, string label, string sub, Severity? sev, Action click, double width)
         {
-            Button b = new Button();
-            Style st = U.S("TileBtn");
-            if (st != null) b.Style = st;
-            b.Width = width;
-            StackPanel sp = new StackPanel();
-            Border ic = new Border();
-            ic.Width = 32; ic.Height = 32; ic.CornerRadius = new CornerRadius(8);
-            ic.HorizontalAlignment = HorizontalAlignment.Left;
-            ic.SetResourceReference(Border.BackgroundProperty, sev.HasValue ? Theme.SevBg(sev.Value) : "Surface2");
-            TextBlock g = U.Icon(glyph, 15, sev.HasValue ? Theme.SevFg(sev.Value) : "Accent");
-            g.HorizontalAlignment = HorizontalAlignment.Center;
-            ic.Child = g;
-            sp.Children.Add(ic);
-            TextBlock v = U.Trim(U.Text(value, 28, FontWeights.SemiBold, sev.HasValue && sev.Value >= Severity.Warning ? Theme.SevFg(sev.Value) : "Text"));
-            v.Margin = new Thickness(0, 10, 0, 0);
-            sp.Children.Add(v);
-            sp.Children.Add(U.Trim(U.Text(label, 13, FontWeights.SemiBold, "Text")));
-            sp.Children.Add(U.Trim(U.Dim(sub, 12)));
-            b.Content = sp;
-            b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            b.ToolTip = label + ": " + value + (string.IsNullOrEmpty(sub) ? "" : "  (" + sub + ")");
+            string alert = !sev.HasValue ? null : sev.Value == Severity.Critical ? "Health" : sev.Value == Severity.Warning ? "Warn" : null;
+            Button b = U.StatTile(glyph, value, label, sub, Theme.HueOf(glyph), alert, width);
             if (click != null) b.Click += delegate { click(); };
             else b.Cursor = System.Windows.Input.Cursors.Arrow;   // nothing to open: don't pretend it's clickable
             return b;

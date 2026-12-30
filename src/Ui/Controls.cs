@@ -177,6 +177,7 @@ namespace ADDoctor
             t.Text = s ?? "";
             t.FontSize = size;
             t.FontWeight = weight;
+            if (size >= 16) t.FontFamily = new FontFamily(Theme.DisplayFont);
             t.VerticalAlignment = VerticalAlignment.Center;
             if (brushKey != null) t.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
             return t;
@@ -206,22 +207,161 @@ namespace ADDoctor
             return b;
         }
 
-        /// <summary>Card with a title row on top and content filling the rest.</summary>
+        /// <summary>Card with a title band on top, in the colour of its subject, and content filling the rest.</summary>
         public static Border TitledCard(string title, string glyph, UIElement content, UIElement headerRight)
         {
+            string hue = "Hue" + Theme.HueOf(glyph);
             DockPanel dp = new DockPanel();
             DockPanel head = new DockPanel();
-            head.Margin = new Thickness(0, 0, 0, 10);
-            DockPanel.SetDock(head, Dock.Top);
-            if (headerRight != null) { DockPanel.SetDock(headerRight, Dock.Right); head.Children.Add(headerRight); }
-            StackPanel left = new StackPanel();
-            left.Orientation = Orientation.Horizontal;
-            if (glyph != null) left.Children.Add(M(IconEl(glyph, 14, "TextDim"), 0, 0, 8, 0));
-            left.Children.Add(Text(title, 14, FontWeights.SemiBold, "Text"));
-            head.Children.Add(left);
-            dp.Children.Add(head);
-            dp.Children.Add(content);
-            return Card(dp, 16);
+            if (headerRight != null)
+            {
+                Button hb = headerRight as Button;
+                if (hb != null) hb.Margin = new Thickness(12, -3, -6, -3);   // no taller than the title
+                DockPanel.SetDock(headerRight, Dock.Right);
+                head.Children.Add(headerRight);
+            }
+            if (glyph != null)
+            {
+                FrameworkElement ic = M(IconEl(glyph, 15, hue), 0, 0, 9, 0);
+                DockPanel.SetDock(ic, Dock.Left);
+                head.Children.Add(ic);
+            }
+            head.Children.Add(Trim(Text(title, 14, FontWeights.SemiBold, hue)));
+            Border band = new Border();
+            band.Padding = new Thickness(16, 10, 16, 10);
+            band.CornerRadius = new CornerRadius(9, 9, 0, 0);
+            band.BorderThickness = new Thickness(0, 0, 0, 1);
+            band.SetResourceReference(Border.BackgroundProperty, hue + "Band");
+            band.SetResourceReference(Border.BorderBrushProperty, "Border");
+            band.Child = head;
+            DockPanel.SetDock(band, Dock.Top);
+            dp.Children.Add(band);
+            Border body = new Border();
+            body.Padding = new Thickness(16, 14, 16, 16);
+            body.Child = content;
+            dp.Children.Add(body);
+            return Card(dp, 0);
+        }
+
+        /// <summary>The bar at the top of every page: icon, title and a line under it, buttons on the right.</summary>
+        public static Border PageHeader(string title, string subtitle, string glyph, UIElement right, UIElement extra)
+        {
+            DockPanel dp = new DockPanel();
+            if (right != null)
+            {
+                FrameworkElement r = right as FrameworkElement;
+                if (r != null) { r.VerticalAlignment = VerticalAlignment.Center; r.Margin = new Thickness(16, 0, 0, 0); }
+                StackPanel row = right as StackPanel;
+                if (row != null) foreach (UIElement c in row.Children) { Button b = c as Button; if (b != null) b.Margin = new Thickness(8, 0, 0, 0); }
+                DockPanel.SetDock(right, Dock.Right);
+                dp.Children.Add(right);
+            }
+            string hue = "Hue" + Theme.HueOf(glyph);
+            Border tile = IconTile(glyph, 42, 20, hue + "Bg", hue);
+            tile.Margin = new Thickness(0, 0, 14, 0);
+            DockPanel.SetDock(tile, Dock.Left);
+            dp.Children.Add(tile);
+            StackPanel texts = new StackPanel();
+            texts.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel first = new DockPanel();
+            TextBlock t = Trim(Text(title, 21, FontWeights.SemiBold, "Text"));
+            DockPanel.SetDock(t, Dock.Left);
+            first.Children.Add(t);
+            if (extra != null) first.Children.Add(extra);
+            texts.Children.Add(first);
+            if (!string.IsNullOrEmpty(subtitle)) texts.Children.Add(Trim(Dim(subtitle, 12.5)));
+            dp.Children.Add(texts);
+            Border b2 = new Border();
+            b2.Padding = new Thickness(28, 14, 28, 14);
+            b2.BorderThickness = new Thickness(0, 0, 0, 1);
+            b2.SetResourceReference(Border.BackgroundProperty, "Surface");
+            b2.SetResourceReference(Border.BorderBrushProperty, "Border");
+            b2.Child = dp;
+            return b2;
+        }
+
+        /// <summary>An icon centred on a rounded square.</summary>
+        public static Border IconTile(string glyph, double size, double iconSize, string bgKey, string fgKey)
+        {
+            Border b = new Border();
+            b.Width = size; b.Height = size;
+            b.CornerRadius = new CornerRadius(Math.Round(size / 4));
+            b.SetResourceReference(Border.BackgroundProperty, bgKey);
+            FrameworkElement ic = IconEl(glyph, iconSize, fgKey);
+            ic.HorizontalAlignment = HorizontalAlignment.Center;
+            b.Child = ic;
+            return b;
+        }
+
+        /// <summary>Round picture of an object: a person's initials, or the icon of its kind, in the colour of its kind.</summary>
+        public static Border Avatar(AdObjectKind kind, string name, string glyph, double size, bool solid, bool disabled)
+        {
+            string hue = "Hue" + Theme.HueOf(kind);
+            string fg = disabled ? "TextDim" : solid ? null : hue;
+            Border b = new Border();
+            b.Width = size; b.Height = size;
+            b.CornerRadius = new CornerRadius(size / 2);
+            b.SetResourceReference(Border.BackgroundProperty, disabled ? "Surface2" : solid ? hue + "Solid" : hue + "Bg");
+            string ini = kind == AdObjectKind.User ? Initials(name) : "";
+            TextBlock t = ini.Length > 0 ? Text(ini, Math.Round(size * 0.37), FontWeights.SemiBold, fg) : Icon(glyph, Math.Round(size * 0.42), fg);
+            if (fg == null) t.Foreground = Brushes.White;
+            t.HorizontalAlignment = HorizontalAlignment.Center;
+            b.Child = t;
+            return b;
+        }
+
+        /// <summary>"Megan Bowen" and "megan.bowen" give MB, "svc-backup" SB, "krbtgt" K.</summary>
+        internal static string Initials(string name)
+        {
+            string s = "";
+            bool start = true;
+            foreach (char c in name ?? "")
+            {
+                if (char.IsLetterOrDigit(c)) { if (start && s.Length < 2) s += char.ToUpperInvariant(c); start = false; }
+                else start = true;
+            }
+            return s;
+        }
+
+        /// <summary>A number tile. Edge and icon carry the subject's colour (hue).</summary>
+        /// <param name="alert">the hue of the number and edge when it needs attention: "Warn", "High" or "Health" (red); else null</param>
+        public static Button StatTile(string glyph, string value, string label, string sub, string hue, string alert, double width)
+        {
+            Button b = new Button();
+            Style st = S("TileBtn");
+            if (st != null) b.Style = st;
+            b.Width = width;
+            b.Padding = new Thickness(0);
+            b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+
+            DockPanel dp = new DockPanel();
+            Border edge = new Border();
+            edge.Height = 4;
+            edge.CornerRadius = new CornerRadius(9, 9, 0, 0);
+            edge.SetResourceReference(Border.BackgroundProperty, "Hue" + (alert ?? hue) + "Solid");
+            DockPanel.SetDock(edge, Dock.Top);
+            dp.Children.Add(edge);
+
+            Grid g = new Grid();
+            g.Margin = new Thickness(16, 12, 14, 14);
+            Border ic = IconTile(glyph, 38, 18, "Hue" + hue + "Solid", null);
+            TextBlock it = ic.Child as TextBlock;
+            if (it != null) it.Foreground = Brushes.White;
+            System.Windows.Documents.TextElement.SetForeground(ic, Brushes.White);   // for the drawn icons
+            ic.HorizontalAlignment = HorizontalAlignment.Right;
+            ic.VerticalAlignment = VerticalAlignment.Top;
+            StackPanel sp = new StackPanel();
+            sp.Children.Add(M(Trim(Text(label, 13, FontWeights.SemiBold, "Hue" + hue)), 0, 0, 46, 0));
+            TextBlock v = Trim(Text(value, 30, FontWeights.SemiBold, alert == null ? "Text" : "Hue" + alert));
+            v.Margin = new Thickness(0, 1, 40, 0);
+            sp.Children.Add(v);
+            sp.Children.Add(Trim(Dim(sub, 12)));
+            g.Children.Add(sp);
+            g.Children.Add(ic);
+            dp.Children.Add(g);
+            b.Content = dp;
+            b.ToolTip = label + ": " + value + (string.IsNullOrEmpty(sub) ? "" : "  (" + sub + ")");
+            return b;
         }
 
         public static StackPanel Row(params UIElement[] items)
@@ -331,7 +471,7 @@ namespace ADDoctor
             g.HeadersVisibility = DataGridHeadersVisibility.Column;
             g.GridLinesVisibility = DataGridGridLinesVisibility.Horizontal;
             g.BorderThickness = new Thickness(0);
-            g.Background = Brushes.Transparent;
+            g.SetResourceReference(Control.BackgroundProperty, "Surface");
             VirtualizingPanel.SetIsVirtualizing(g, true);
             Style trim = new Style(typeof(TextBlock));
             trim.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));

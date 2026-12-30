@@ -117,15 +117,16 @@ namespace ADDoctor
             long inUse = active.Sum(x => (long)x.InUse), free = active.Sum(x => (long)x.Free);
             DhcpScope fullest = active.Where(x => x.HasStats).OrderByDescending(x => x.Percent).FirstOrDefault();
             string worst = SectionPage.Worst(d.Findings);
-            WrapPanel tiles = new WrapPanel();
-            tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Server, up + " / " + d.Servers.Count, "DHCP servers read", up < d.Servers.Count ? (d.Servers.Count - up) + " not read" : "all read",
+            FillPanel tiles = new FillPanel();
+            tiles.Margin = new Thickness(0, 0, -12, 0);
+            tiles.Add(DashboardView.Tile(ADDoctor.Glyph.Server, up + " / " + d.Servers.Count, "DHCP servers read", up < d.Servers.Count ? (d.Servers.Count - up) + " not read" : "all read",
                 up < d.Servers.Count ? (Severity?)Severity.Warning : Severity.OK, delegate { page.Show("Servers"); }));
-            tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Dhcp, N(active.Count), "Active scopes", N(d.AllScopes.Count() - active.Count) + " inactive", null, delegate { page.Show("Scopes"); }));
-            tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Computer, N(inUse), "Addresses in use", N(free) + " free", null, delegate { page.Show("Scopes"); }));
-            tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Warning, fullest == null ? "-" : fullest.Percent + "%", "Fullest scope", fullest == null ? "no statistics" : fullest.Id,
+            tiles.Add(DashboardView.Tile(ADDoctor.Glyph.Dhcp, N(active.Count), "Active scopes", N(d.AllScopes.Count() - active.Count) + " inactive", null, delegate { page.Show("Scopes"); }));
+            tiles.Add(DashboardView.Tile(ADDoctor.Glyph.Computer, N(inUse), "Addresses in use", N(free) + " free", null, delegate { page.Show("Scopes"); }));
+            tiles.Add(DashboardView.Tile(ADDoctor.Glyph.Warning, fullest == null ? "-" : fullest.Percent + "%", "Fullest scope", fullest == null ? "no statistics" : fullest.Id,
                 fullest == null ? (Severity?)null : fullest.Percent >= 95 ? Severity.Critical : fullest.Percent >= 80 ? Severity.Warning : Severity.OK,
                 fullest == null ? null : new Action(delegate { scopeKey = Key(fullest); page.Show("Leases"); })));
-            tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Shield, N(d.Findings.Count), "Findings", worst == null ? "nothing to fix" : "impact: " + worst.ToLowerInvariant(),
+            tiles.Add(DashboardView.Tile(ADDoctor.Glyph.Shield, N(d.Findings.Count), "Findings", worst == null ? "nothing to fix" : "impact: " + worst.ToLowerInvariant(),
                 SectionPage.TileSev(worst), delegate { page.Show("Findings"); }));
             sp.Children.Add(tiles);
 

@@ -7,10 +7,13 @@ namespace ADDoctor
 {
     /// <summary>
     /// Wraps like a WrapPanel, then widens the items so every row fills the available width. A last row with fewer items
-    /// is widened no more than the row above it, so equal items stay lined up in columns.
+    /// is widened no more than the row above it, so equal items stay lined up in columns, unless FillLast is set.
     /// </summary>
     public class FillPanel : Panel
     {
+        /// <summary>Also stretch a last row with fewer items. For a few cards that need no lining up.</summary>
+        public bool FillLast;
+
         readonly Dictionary<UIElement, double> basis = new Dictionary<UIElement, double>();
 
         /// <summary>Adds an item; its Width is the smallest width it gets and decides how many fit in a row.</summary>
@@ -32,7 +35,7 @@ namespace ADDoctor
                 double sum = 0;
                 while (end < Children.Count && (end == start || sum + basis[Children[end]] <= available)) sum += basis[Children[end++]];
                 double fill = sum > 0 && !double.IsInfinity(available) ? available / sum : 1;
-                scale = end == Children.Count ? Math.Min(fill, scale) : fill;
+                scale = end == Children.Count && !FillLast ? Math.Min(fill, scale) : fill;
                 double x = 0;
                 for (int i = start; i < end; i++)
                 {

@@ -107,13 +107,14 @@ namespace ADDoctor
             int stale = zones.Where(z => z.StaleCount > 0).Sum(z => z.StaleCount);
             int scav = d.Servers.Count(s => s.ScavengingHours > 0);
             string worst = SectionPage.Worst(d.Findings);
-            WrapPanel tiles = new WrapPanel();
-            tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Server, up + " / " + d.Servers.Count, "DNS servers read", up < d.Servers.Count ? (d.Servers.Count - up) + " not read" : "all read",
+            FillPanel tiles = new FillPanel();
+            tiles.Margin = new Thickness(0, 0, -12, 0);
+            tiles.Add(DashboardView.Tile(ADDoctor.Glyph.Server, up + " / " + d.Servers.Count, "DNS servers read", up < d.Servers.Count ? (d.Servers.Count - up) + " not read" : "all read",
                 up < d.Servers.Count ? (Severity?)Severity.Warning : Severity.OK, delegate { page.Show("Servers"); }));
-            tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Dns, N(zones.Count(z => z.ZoneType != 4)), "Zones", N(zones.Count(z => z.ZoneType == 4)) + " conditional forwarders", null, delegate { page.Show("Zones"); }));
-            tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Warning, N(d.Findings.Count), "Findings", worst == null ? "nothing to fix" : "impact: " + worst.ToLowerInvariant(),
+            tiles.Add(DashboardView.Tile(ADDoctor.Glyph.Dns, N(zones.Count(z => z.ZoneType != 4)), "Zones", N(zones.Count(z => z.ZoneType == 4)) + " conditional forwarders", null, delegate { page.Show("Zones"); }));
+            tiles.Add(DashboardView.Tile(ADDoctor.Glyph.Warning, N(d.Findings.Count), "Findings", worst == null ? "nothing to fix" : "impact: " + worst.ToLowerInvariant(),
                 SectionPage.TileSev(worst), delegate { page.Show("Findings"); }));
-            tiles.Children.Add(DashboardView.Tile(ADDoctor.Glyph.Clock, N(stale), "Stale A records", scav == 0 ? "no server scavenges" : scav + " server(s) scavenge",
+            tiles.Add(DashboardView.Tile(ADDoctor.Glyph.Clock, N(stale), "Stale A records", scav == 0 ? "no server scavenges" : scav + " server(s) scavenge",
                 stale > 0 ? (Severity?)Severity.Warning : Severity.OK, delegate { page.Show("Scavenging"); }));
             sp.Children.Add(tiles);
 
@@ -137,7 +138,7 @@ namespace ADDoctor
                     rows.Add(r);
                 }
                 Border b = SectionPage.Block("Domain controllers in DNS", ADDoctor.Glyph.Server,
-                    SectionPage.Table(rows, OpenDc, 300, "Domain controller|*", "Host (A) record|140", "LDAP SRV record|140", "Kerberos SRV record|150"));
+                    SectionPage.Table(rows, OpenDc, 300, "Domain controller|*", "Host (A) record|140", "LDAP SRV record|140", "Kerberos SRV record|165"));
                 b.Margin = new Thickness(0, 16, 0, 14);
                 sp.Children.Add(b);
             }

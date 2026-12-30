@@ -41,20 +41,8 @@ namespace ADDoctor
             this.build = build;
             DockPanel root = new DockPanel();
 
-            DockPanel head = new DockPanel();
-            head.Margin = new Thickness(28, 22, 28, 14);
+            Border head = U.PageHeader(title, subtitle, PageGlyph(title), headerRight, null);
             DockPanel.SetDock(head, Dock.Top);
-            if (headerRight != null)
-            {
-                FrameworkElement hr = headerRight as FrameworkElement;
-                if (hr != null) hr.VerticalAlignment = VerticalAlignment.Top;
-                DockPanel.SetDock(headerRight, Dock.Right);
-                head.Children.Add(headerRight);
-            }
-            StackPanel titles = new StackPanel();
-            titles.Children.Add(U.Text(title, 26, FontWeights.SemiBold, "Text"));
-            titles.Children.Add(U.Trim(U.Dim(subtitle, 13)));
-            head.Children.Add(titles);
             root.Children.Add(head);
 
             StackPanel nav = new StackPanel();
@@ -89,10 +77,7 @@ namespace ADDoctor
                 menu[sec.Name] = rb;
                 nav.Children.Add(rb);
             }
-            Border navHost = new Border();
-            navHost.Width = 230;
-            navHost.Padding = new Thickness(18, 4, 0, 16);
-            navHost.Child = nav;
+            Border navHost = MenuPane(nav);
             DockPanel.SetDock(navHost, Dock.Left);
             root.Children.Add(navHost);
 
@@ -101,13 +86,40 @@ namespace ADDoctor
             Root = root;
         }
 
+        /// <summary>The section menu down the left side of a page, on its own white pane.</summary>
+        internal static Border MenuPane(UIElement menu)
+        {
+            ScrollViewer sv = new ScrollViewer();
+            sv.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            sv.Content = menu;
+            Border b = new Border();
+            b.Width = 236;
+            b.Padding = new Thickness(12, 12, 6, 12);
+            b.BorderThickness = new Thickness(0, 0, 1, 0);
+            b.SetResourceReference(Border.BackgroundProperty, "Surface");
+            b.SetResourceReference(Border.BorderBrushProperty, "Border");
+            b.Child = sv;
+            return b;
+        }
+
+        static string PageGlyph(string title)
+        {
+            switch (title)
+            {
+                case "DNS": return Glyph.Dns;
+                case "DHCP": return Glyph.Dhcp;
+                case "Microsoft 365": return "\uE753";   // cloud
+                default: return Glyph.Report;
+            }
+        }
+
         public void Show(string section)
         {
             Current = section;
             RadioButton rb;
             if (menu.TryGetValue(section, out rb)) rb.IsChecked = true;
             StackPanel sp = new StackPanel();
-            sp.Margin = new Thickness(8, 4, 28, 28);
+            sp.Margin = new Thickness(24, 20, 28, 28);
             if (section != "Overview" && section != "Findings")
                 sp.Children.Add(U.M(U.Text(section, 18, FontWeights.SemiBold, "Text"), 0, 0, 0, 12));
             FrameworkElement fill;
@@ -122,7 +134,7 @@ namespace ADDoctor
                 // a large table with its own scrolling fills the space under the section header
                 body.Content = null;
                 DockPanel dp = new DockPanel();
-                dp.Margin = new Thickness(8, 4, 28, 12);
+                dp.Margin = new Thickness(24, 20, 28, 12);
                 sp.Margin = new Thickness(0);
                 DockPanel.SetDock(sp, Dock.Top);
                 dp.Children.Add(sp);

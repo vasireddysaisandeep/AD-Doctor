@@ -82,6 +82,7 @@ namespace ADDoctor
             Loaded += async delegate { await ConnectFlow(Settings.Get("server", ""), "", "", true); };
             Theme.Changed += OnThemeChanged;
             PreviewKeyDown += OnKey;
+            SizeChanged += delegate { if (resultsColumn.Width.Value > 0) ShowResultsColumn(true); };
         }
 
         // ============================================================ IHost
@@ -183,7 +184,7 @@ namespace ADDoctor
         RadioButton Nav(string text, string glyph, Action onCheck)
         {
             RadioButton rb = new RadioButton();
-            Style st = U.S("Nav");
+            Style st = U.S("SideNav");
             if (st != null) rb.Style = st;
             rb.GroupName = "nav";
             rb.ToolTip = text;
@@ -205,7 +206,7 @@ namespace ADDoctor
             t.Margin = new Thickness(12, 0, 6, 0);
             Grid.SetColumn(t, 1);
             g.Children.Add(t);
-            Border badge = U.Chip("", null, q[4] == "crit" ? "CritBg" : "Surface2", q[4] == "crit" ? "CritFg" : "TextDim");
+            Border badge = U.Chip("", null, "SideHover", "SideText");
             badge.Margin = new Thickness(0);
             badge.Padding = new Thickness(7, 1, 7, 1);
             badge.Visibility = Visibility.Collapsed;
@@ -214,7 +215,7 @@ namespace ADDoctor
             g.Children.Add(badge);
             quickBadges[key] = badge;
 
-            Button b = U.Btn(null, null, delegate { QuickClick(name, key); }, "NavBtn");
+            Button b = U.Btn(null, null, delegate { QuickClick(name, key); }, "SideBtn");
             b.Content = g;
             b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             b.Padding = new Thickness(10, 7, 10, 7);
@@ -246,8 +247,8 @@ namespace ADDoctor
                 if (l == null || t == null) { b.Visibility = Visibility.Collapsed; continue; }
                 t.Text = l.Count > 999 ? "999+" : l.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
                 bool crit = (b.Tag as string) == "crit" && l.Count > 0;
-                b.SetResourceReference(Border.BackgroundProperty, crit ? "CritBg" : "Surface2");
-                t.SetResourceReference(TextBlock.ForegroundProperty, crit ? "CritFg" : "TextDim");
+                b.SetResourceReference(Border.BackgroundProperty, crit ? "SideCritBg" : "SideHover");
+                t.SetResourceReference(TextBlock.ForegroundProperty, crit ? "SideCrit" : "SideText");
                 b.Visibility = Visibility.Visible;
             }
         }
@@ -387,7 +388,7 @@ namespace ADDoctor
             modeIcon.TextAlignment = TextAlignment.Center;
             modeIcon.VerticalAlignment = VerticalAlignment.Center;
             modeText = U.Trim(U.Text("", 12.5, FontWeights.SemiBold, null));
-            modeHint = U.Trim(U.Dim("", 11));
+            modeHint = U.Trim(U.Text("", 11, FontWeights.Normal, "SideDim"));
             StackPanel texts = new StackPanel();
             texts.Margin = new Thickness(12, 0, 0, 0);
             texts.VerticalAlignment = VerticalAlignment.Center;
@@ -398,7 +399,7 @@ namespace ADDoctor
             {
                 if (readOnlyLocked) ModernDialog.Alert(this, "Read-only mode", ReadOnlyMessage, false);
                 else SetReadOnly(!readOnly);
-            }, "NavBtn");
+            }, "SideBtn");
             b.Content = U.Row(modeIcon, texts);
             b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             b.Padding = new Thickness(10, 6, 10, 6);
@@ -414,8 +415,8 @@ namespace ADDoctor
         void UpdateModeButton()
         {
             if (modeBox == null) return;
-            string fg = readOnly ? "WarnFg" : "Text";
-            modeBox.SetResourceReference(Border.BackgroundProperty, readOnly ? "WarnBg" : "Surface2");
+            string fg = readOnly ? "SideWarn" : "SideStrong";
+            modeBox.SetResourceReference(Border.BackgroundProperty, readOnly ? "SideWarnBg" : "SideHover");
             modeIcon.Text = readOnly ? Glyph.Lock : Glyph.Unlock;
             modeIcon.SetResourceReference(TextBlock.ForegroundProperty, fg);
             modeText.SetResourceReference(TextBlock.ForegroundProperty, fg);
@@ -538,10 +539,8 @@ namespace ADDoctor
         {
             Border sb = new Border();
             sb.SetResourceReference(Border.BackgroundProperty, "Sidebar");
-            sb.SetResourceReference(Border.BorderBrushProperty, "Border");
-            sb.BorderThickness = new Thickness(0, 0, 1, 0);
             DockPanel dp = new DockPanel();
-            dp.Margin = new Thickness(8, 16, 8, 10);
+            dp.Margin = new Thickness(10, 16, 10, 10);
             sb.Child = dp;
 
             // ---- brand
@@ -549,8 +548,8 @@ namespace ADDoctor
             StackPanel brandText = new StackPanel();
             brandText.Margin = new Thickness(11, 0, 0, 0);
             brandText.VerticalAlignment = VerticalAlignment.Center;
-            brandText.Children.Add(U.Text("AD Doctor", 15, FontWeights.SemiBold, "Text"));
-            brandText.Children.Add(U.Dim("Identity troubleshooting", 11));
+            brandText.Children.Add(U.Text("AD Doctor", 16, FontWeights.SemiBold, "SideStrong"));
+            brandText.Children.Add(U.Text("Identity troubleshooting", 11, FontWeights.Normal, "SideDim"));
             sideTexts.Add(brandText);
             StackPanel brand = U.Row(logo, brandText);
             brand.Margin = new Thickness(5, 0, 0, 22);
@@ -564,12 +563,14 @@ namespace ADDoctor
 
             collapseIcon = (TextBlock)FixedIcon("", 12, null);
             collapseText = SideText("Collapse sidebar", 12.5, FontWeights.Normal, null);
-            Button collapse = U.Btn(null, null, delegate { SetSidebarCollapsed(!sideCollapsed); }, "NavBtn");
+            Button collapse = U.Btn(null, null, delegate { SetSidebarCollapsed(!sideCollapsed); }, "SideBtn");
             collapse.Content = U.Row(collapseIcon, U.M(collapseText, 12, 0, 0, 0));
             collapse.Padding = new Thickness(10, 7, 10, 7);
             collapse.ToolTip = "Collapse / expand the sidebar";
             footer.Children.Add(collapse);
-            footer.Children.Add(HairLine());
+            Border line = HairLine();
+            line.SetResourceReference(Border.BackgroundProperty, "SideLine");
+            footer.Children.Add(line);
             footer.Children.Add(BuildModeButton());
 
             Grid acct = new Grid();
@@ -580,14 +581,14 @@ namespace ADDoctor
             av.Width = 32; av.Height = 32;
             Border avBg = new Border();
             avBg.CornerRadius = new CornerRadius(16);
-            avBg.SetResourceReference(Border.BackgroundProperty, "Selected");
-            TextBlock avIcon = U.Icon(Glyph.Globe, 15, "Accent");
+            avBg.SetResourceReference(Border.BackgroundProperty, "SideSel");
+            TextBlock avIcon = U.Icon(Glyph.Globe, 15, "SideStrong");
             avIcon.HorizontalAlignment = HorizontalAlignment.Center;
             avBg.Child = avIcon;
             connDot = new Border();
             connDot.Width = 10; connDot.Height = 10; connDot.CornerRadius = new CornerRadius(5);
             connDot.BorderThickness = new Thickness(2);
-            connDot.SetResourceReference(Border.BorderBrushProperty, "Sidebar");
+            connDot.SetResourceReference(Border.BorderBrushProperty, "SideEdge");
             connDot.Background = Theme.Solid(DashboardService.Gray);
             connDot.HorizontalAlignment = HorizontalAlignment.Right;
             connDot.VerticalAlignment = VerticalAlignment.Bottom;
@@ -597,19 +598,19 @@ namespace ADDoctor
             StackPanel acctText = new StackPanel();
             acctText.Margin = new Thickness(10, 0, 4, 0);
             acctText.VerticalAlignment = VerticalAlignment.Center;
-            connName = U.Trim(U.Text("Not connected", 13, FontWeights.SemiBold, "Text"));
-            connDetail = U.Trim(U.Dim("", 11.5));
+            connName = U.Trim(U.Text("Not connected", 13, FontWeights.SemiBold, "SideStrong"));
+            connDetail = U.Trim(U.Text("", 11.5, FontWeights.Normal, "SideDim"));
             connDetail.MaxHeight = 18;
             acctText.Children.Add(connName);
             acctText.Children.Add(connDetail);
             sideTexts.Add(acctText);
             Grid.SetColumn(acctText, 1);
             acct.Children.Add(acctText);
-            TextBlock more = U.Icon("", 13, "TextDim");
+            TextBlock more = U.Icon("", 13, "SideDim");
             sideTexts.Add(more);
             Grid.SetColumn(more, 2);
             acct.Children.Add(more);
-            Button accountBtn = U.Btn(null, null, OpenAccountMenu, "NavBtn");
+            Button accountBtn = U.Btn(null, null, OpenAccountMenu, "SideBtn");
             accountBtn.Content = acct;
             accountBtn.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             accountBtn.Padding = new Thickness(7, 6, 7, 6);
@@ -651,8 +652,8 @@ namespace ADDoctor
             Grid qh = new Grid();
             qh.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             qh.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            qh.Children.Add(U.Text("QUICK LISTS", 11, FontWeights.SemiBold, "TextDim"));
-            quickChevron = U.Icon("", 10, "TextDim");
+            qh.Children.Add(U.Text("Quick lists", 12, FontWeights.SemiBold, "SideDim"));
+            quickChevron = U.Icon("", 10, "SideDim");
             Grid.SetColumn(quickChevron, 1);
             qh.Children.Add(quickChevron);
             Button qhb = U.Btn(null, null, delegate
@@ -661,7 +662,7 @@ namespace ADDoctor
                 quickPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
                 quickChevron.Text = show ? "" : "";
                 Settings.Set("quicklists", show ? "open" : "closed");
-            }, "NavBtn");
+            }, "SideBtn");
             qhb.Content = qh;
             qhb.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             qhb.Padding = new Thickness(10, 6, 10, 6);
@@ -681,7 +682,10 @@ namespace ADDoctor
             sv.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             sv.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
             sv.Content = nav;
-            sv.Margin = new Thickness(0, 0, 0, 8);
+            sv.Margin = new Thickness(0, 0, -6, 8);
+            // a scroll bar that suits the dark sidebar
+            sv.Resources["Scroll"] = Theme.Solid("#40FFFFFF");
+            sv.Resources["ScrollHover"] = Theme.Solid("#73FFFFFF");
             dp.Children.Add(sv);
             navDashboard.IsChecked = true;
             if (Settings.Get("sidebar", "full") == "rail") SetSidebarCollapsed(true);
@@ -691,6 +695,7 @@ namespace ADDoctor
         FrameworkElement BuildResults()
         {
             Border col = new Border();
+            col.SetResourceReference(Border.BackgroundProperty, "Surface");
             col.SetResourceReference(Border.BorderBrushProperty, "Border");
             col.BorderThickness = new Thickness(0, 0, 1, 0);
             DockPanel dp = new DockPanel();
@@ -716,7 +721,7 @@ namespace ADDoctor
             search.TextChanged += delegate { clear.Visibility = search.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed; };
             sg.Children.Add(clear);
             top.Children.Add(sg);
-            resultTitle = U.Text("", 14, FontWeights.SemiBold, "Text");
+            resultTitle = U.Text("", 16, FontWeights.SemiBold, "Text");
             resultTitle.Margin = new Thickness(4, 14, 0, 0);
             resultTitle.TextTrimming = TextTrimming.CharacterEllipsis;
             top.Children.Add(resultTitle);
@@ -768,6 +773,9 @@ namespace ADDoctor
             progress.Background = Brushes.Transparent;
             progress.SetResourceReference(Control.ForegroundProperty, "Accent");
             progress.Visibility = Visibility.Hidden;
+            progress.VerticalAlignment = VerticalAlignment.Top;   // over the page header, so nothing moves when it shows
+            Grid.SetRow(progress, 1);
+            Panel.SetZIndex(progress, 5);
             g.Children.Add(progress);
 
             main = new ContentControl();
@@ -777,7 +785,7 @@ namespace ADDoctor
 
             // ---- status bar: status text on the left, company credit on the right
             DockPanel statusBar = new DockPanel();
-            statusBar.Margin = new Thickness(28, 4, 24, 8);
+            statusBar.Margin = new Thickness(28, 6, 24, 7);
             TextBlock credit = U.Dim("Built by ", 11.5);
             credit.Inlines.Add(new System.Windows.Documents.Run(Brand.Company) { FontWeight = FontWeights.SemiBold });
             credit.Margin = new Thickness(16, 0, 0, 0);
@@ -791,8 +799,13 @@ namespace ADDoctor
             statusBar.Children.Add(updateLink);
             status = U.Trim(U.Dim("Starting...", 11.5));
             statusBar.Children.Add(status);
-            Grid.SetRow(statusBar, 2);
-            g.Children.Add(statusBar);
+            Border statusEdge = new Border();
+            statusEdge.BorderThickness = new Thickness(0, 1, 0, 0);
+            statusEdge.SetResourceReference(Border.BackgroundProperty, "Surface");
+            statusEdge.SetResourceReference(Border.BorderBrushProperty, "Border");
+            statusEdge.Child = statusBar;
+            Grid.SetRow(statusEdge, 2);
+            g.Children.Add(statusEdge);
 
             main.Content = EmptyState("Connecting...", "Looking for your domain.");
             return g;
@@ -819,7 +832,18 @@ namespace ADDoctor
             return sp;
         }
 
-        void ShowResultsColumn(bool show) { resultsColumn.Width = new GridLength(show ? 350 : 0); }
+        void ShowResultsColumn(bool show) { SetResultsWidth(show ? ResultsWidth : 0); }
+
+        void SetResultsWidth(double width)
+        {
+            double was = resultsColumn.Width.Value;
+            resultsColumn.Width = new GridLength(width);
+            // the panel remembers its widest row, which would push the status chips out of a list that got slimmer
+            if (width > 0 && width < was) results.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(VirtualizingStackPanel)));
+        }
+
+        /// <summary>The result list is slimmer on a small window, so the object view keeps enough room.</summary>
+        double ResultsWidth { get { return ActualWidth > 0 && ActualWidth < 1200 ? 290 : 350; } }
 
         // ============================================================ results row (also used by dialogs)
 
@@ -838,17 +862,12 @@ namespace ADDoctor
         public static FrameworkElement ResultRow(SearchHit h)
         {
             Grid g = new Grid();
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(45) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            Border av = new Border();
-            av.Width = 32; av.Height = 32; av.CornerRadius = new CornerRadius(16);
+            Border av = U.Avatar(h.Kind, h.Name, KindGlyph(h.Kind), 34, false, h.Disabled);
             av.HorizontalAlignment = HorizontalAlignment.Left;
-            av.SetResourceReference(Border.BackgroundProperty, "Surface2");
-            TextBlock gi = U.Icon(KindGlyph(h.Kind), 14, h.Disabled ? "TextDim" : "Accent");
-            gi.HorizontalAlignment = HorizontalAlignment.Center;
-            av.Child = gi;
 
             StackPanel txt = new StackPanel();
             txt.VerticalAlignment = VerticalAlignment.Center;
@@ -1031,8 +1050,16 @@ namespace ADDoctor
         void RenderDashboard()
         {
             if (dash == null) return;
-            try { main.Content = DashboardView.Build(dash, conn, ShowList, OpenSam, OpenDn, delegate { ShowDashboard(true); }); }
+            try { main.Content = DashboardView.Build(dash, conn, LastHealthRun(), ShowAudit, ShowList, OpenSam, OpenDn, delegate { ShowDashboard(true); }); }
             catch (Exception ex) { main.Content = EmptyState("Dashboard failed to render", ex.Message); }
+        }
+
+        /// <summary>The newest health run of the connected domain on this PC, null when it never ran.</summary>
+        RunStat LastHealthRun()
+        {
+            if (audit != null && audit.History.Count > 0) return audit.History[audit.History.Count - 1];
+            string[] runs = Settings.Get(AuditService.HistoryKey(conn.DomainDns), "").Split('|');
+            return RunStat.Parse(runs[runs.Length - 1]);
         }
 
         void ShowList(string key)
@@ -1079,14 +1106,10 @@ namespace ADDoctor
         FrameworkElement BuildDelegationPage()
         {
             DockPanel dp = new DockPanel();
-            dp.Margin = new Thickness(28, 22, 24, 0);
-            StackPanel titles = new StackPanel();
-            titles.Margin = new Thickness(0, 0, 0, 16);
-            titles.Children.Add(U.Text("Delegated permissions", 26, FontWeights.SemiBold, "Text"));
-            titles.Children.Add(U.Dim(conn.DomainDns + "   ·   who can do what, and where", 13));
-            DockPanel.SetDock(titles, Dock.Top);
-            dp.Children.Add(titles);
-            dp.Children.Add(new DelegationView(this, null, DelegationView.All).Root);
+            Border head = U.PageHeader("Delegated permissions", conn.DomainDns + ", who can do what, and where", Glyph.Shield, null, null);
+            DockPanel.SetDock(head, Dock.Top);
+            dp.Children.Add(head);
+            dp.Children.Add(U.M(new DelegationView(this, null, DelegationView.All).Root, 28, 20, 24, 16));
             return dp;
         }
 
@@ -1545,19 +1568,25 @@ namespace ADDoctor
         {
             current = d;
             DockPanel dp = new DockPanel();
-            dp.Margin = new Thickness(28, 20, 24, 0);
 
-            FrameworkElement header = BuildHeader(d);
+            Border header = new Border();
+            header.Padding = new Thickness(28, 18, 24, 0);
+            header.BorderThickness = new Thickness(0, 0, 0, 1);
+            header.SetResourceReference(Border.BackgroundProperty, "Surface");
+            header.SetResourceReference(Border.BorderBrushProperty, "Border");
+            header.Child = BuildHeader(d);
             DockPanel.SetDock(header, Dock.Top);
             dp.Children.Add(header);
 
             FrameworkElement issues = BuildIssues(d);
+            issues.Margin = new Thickness(28, 16, 12, 0);
             DockPanel.SetDock(issues, Dock.Top);
             dp.Children.Add(issues);
 
             tabs = new TabControl();
             Style ps = U.S("Pivot");
             if (ps != null) tabs.Style = ps;
+            tabs.Margin = new Thickness(28, 4, 24, 0);
             TabItem select = null;
             foreach (IDetailPage p in PageRegistry.Pages)
             {
@@ -1613,7 +1642,6 @@ namespace ADDoctor
         FrameworkElement BuildHeader(ObjectDetails d)
         {
             StackPanel wrap = new StackPanel();
-            wrap.Margin = new Thickness(0, 0, 0, 14);
 
             Grid g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -1625,15 +1653,10 @@ namespace ADDoctor
             back.Margin = new Thickness(-8, 10, 10, 0);
             g.Children.Add(back);
 
-            Border av = new Border();
+            Border av = U.Avatar(d.Kind, d.Name, KindGlyph(d.Kind), 54, true, false);
             Grid.SetColumn(av, 1);
-            av.Width = 54; av.Height = 54; av.CornerRadius = new CornerRadius(27);
             av.HorizontalAlignment = HorizontalAlignment.Left;
             av.VerticalAlignment = VerticalAlignment.Top;
-            av.SetResourceReference(Border.BackgroundProperty, "Accent");
-            TextBlock gi = U.Icon(KindGlyph(d.Kind), 22, "AccentText");
-            gi.HorizontalAlignment = HorizontalAlignment.Center;
-            av.Child = gi;
             g.Children.Add(av);
 
             StackPanel txt = new StackPanel();
@@ -1663,21 +1686,24 @@ namespace ADDoctor
             g.Children.Add(txt);
             wrap.Children.Add(g);
 
-            // ---- command bar (Entra-style): actions left, utilities right, hairlines above and below
+            // ---- command bar: actions, then utilities, hairline above
             Border bar = new Border();
-            bar.BorderThickness = new Thickness(0, 1, 0, 1);
+            bar.BorderThickness = new Thickness(0, 1, 0, 0);
             bar.SetResourceReference(Border.BorderBrushProperty, "Border");
             bar.Padding = new Thickness(0, 6, 0, 6);
             bar.Margin = new Thickness(0, 14, 0, 0);
-            DockPanel cmd = new DockPanel();
-            StackPanel util = U.Row(
-                Cmd(U.Btn("Refresh", Glyph.Refresh, Reload, "GhostBtn")),
-                Cmd(U.Btn("Copy DN", Glyph.Copy, delegate { try { Clipboard.SetText(d.Dn); SetStatus("DN copied."); } catch { } }, "GhostBtn")),
-                Cmd(U.Btn("Export", Glyph.Save, ActExport, "GhostBtn")));
-            DockPanel.SetDock(util, Dock.Right);
-            cmd.Children.Add(util);
-            WrapPanel actions = BuildActions(d);
-            cmd.Children.Add(actions);
+            WrapPanel cmd = BuildActions(d);
+            if (cmd.Children.Count > 0)
+            {
+                Border split = new Border();
+                split.Width = 1; split.Height = 20;
+                split.Margin = new Thickness(6, 0, 10, 0);
+                split.SetResourceReference(Border.BackgroundProperty, "Border");
+                cmd.Children.Add(split);
+            }
+            cmd.Children.Add(U.IconBtn(Glyph.Refresh, "Refresh (F5)", Reload));
+            cmd.Children.Add(U.IconBtn(Glyph.Copy, "Copy the distinguished name", delegate { try { Clipboard.SetText(d.Dn); SetStatus("DN copied."); } catch { } }));
+            cmd.Children.Add(U.IconBtn(Glyph.Save, "Export", ActExport));
             bar.Child = cmd;
             wrap.Children.Add(bar);
             return wrap;
@@ -1742,20 +1768,22 @@ namespace ADDoctor
 
         FrameworkElement BuildIssues(ObjectDetails d)
         {
-            WrapPanel wp = new WrapPanel();
+            StackPanel all = new StackPanel();
+            FillPanel wp = new FillPanel { FillLast = true };
             wp.Margin = new Thickness(0, 0, 0, 6);
+            all.Children.Add(wp);
             List<Finding> top = new List<Finding>();
             foreach (Finding f in d.Findings) if (f.Severity >= Severity.Warning) top.Add(f);
             int shown = 0;
             foreach (Finding f in top)
             {
                 if (shown == 3) break;   // the full list lives on the Overview tab
-                wp.Children.Add(IssueCard(f));
+                wp.Add(IssueCard(f));
                 shown++;
             }
             if (top.Count > shown)
-                wp.Children.Add(U.M(U.Btn("+" + (top.Count - shown) + " more", Glyph.ChevronRight, delegate { SelectPage("Overview", false); }, "GhostBtn"), 0, 0, 0, 12));
-            return wp;
+                all.Children.Add(U.M(U.Btn("+" + (top.Count - shown) + " more", Glyph.ChevronRight, delegate { SelectPage("Overview", false); }, "GhostBtn"), 0, -6, 0, 12));
+            return all;
         }
 
         Border IssueCard(Finding f)
@@ -1801,7 +1829,7 @@ namespace ADDoctor
             g.Children.Add(sp);
 
             Border card = U.Card(g, 0);
-            card.Width = 320;
+            card.Width = 270;
             card.Margin = new Thickness(0, 0, 12, 12);
             card.Cursor = Cursors.Hand;
             card.ToolTip = "Click for details and how to fix";

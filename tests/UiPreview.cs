@@ -1,0 +1,312 @@
+// Draws the main pages from invented sample data and saves them as pictures, light and dark, so a change to the look can
+// be checked without a domain. Fails when a page can't be drawn. Build and run it with tests\ui-preview.bat.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+namespace ADDoctor
+{
+    static class UiPreview
+    {
+        static MainWindow app;
+        static Window host;
+        static FrameworkElement ui;
+        static string folder, theme;
+        static int failures;
+
+        [STAThread]
+        static int Main(string[] args)
+        {
+            folder = args.Length > 0 ? args[0] : "bin\\preview";
+            Directory.CreateDirectory(folder);
+            Application a = new Application();
+            a.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());   // as in the running app
+            Theme.Init(a, "light");
+            if (Theme.StyleError != null) { Console.WriteLine("Styles failed to load: " + Theme.StyleError); return 1; }
+
+            // the main window is never shown, so it doesn't look for a domain; its content is drawn in a plain window
+            app = new MainWindow(false);
+            ui = (FrameworkElement)app.Content;
+            app.Content = null;
+            host = new Window();
+            host.WindowStyle = WindowStyle.None;
+            host.ShowInTaskbar = false;
+            host.Left = -4000; host.Top = 0;
+            host.FontFamily = app.FontFamily; host.FontSize = app.FontSize;
+            host.UseLayoutRounding = true;
+            host.SetResourceReference(Control.BackgroundProperty, "Bg");
+            host.SetResourceReference(Control.ForegroundProperty, "Text");
+            host.SizeToContent = SizeToContent.Manual;
+            Canvas free = new Canvas();   // lets a page be larger than the screen this runs on
+            free.Children.Add(ui);
+            host.Content = free;
+            host.Show();
+
+            AdConnection c = Connection();
+            Set("conn", c);
+            ((TextBlock)Get("connName")).Text = c.DomainDns;
+            ((Border)Get("connDot")).Background = Theme.Solid(DashboardService.Green);
+            Call("UpdateConnDetail");
+            Set("dash", Dashboard());
+            Call("UpdateQuickBadges");
+            app.SetStatus("Sample data");
+            AuditResult audit = Audit();
+            Set("audit", audit);
+            Set("dnsData", Dns());
+
+            foreach (bool dark in new bool[] { false, true })
+            {
+                theme = dark ? "dark" : "light";
+                typeof(Theme).GetMethod("Switch", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { dark });
+                ((RadioButton)Get("navDashboard")).IsChecked = true;
+                Call("ShowDashboard", false); Save("dashboard", 1520, 940);
+                if (!dark) Save("dashboard-laptop", 1024, 640);
+                audit.Section = "Overview"; Call("ShowAudit"); Save("health", 1520, 940);
+                audit.Section = "Findings"; Call("RenderAudit"); Save("findings", 1520, 940);
+                audit.Section = "Compliance"; Call("RenderAudit"); Save("compliance", 1520, 940);
+                Call("ShowNet", "DNS", false); Save("dns", 1520, 940);
+                ((RadioButton)Get("navUsers")).IsChecked = true;
+                Call("LeaveDashboard");
+                ObjectDetails u = User();
+                Call("ShowResults", Users(), "All users");
+                Call("ShowDetails", u); Save("user", 1520, 940);
+                if (!dark)
+                {
+                    Call("SetResultsWidth", 290.0);   // what a window this small gets
+                    Save("user-laptop", 1024, 640);
+                }
+                Set("current", null);
+                Call("ShowResultsColumn", false);
+            }
+            Console.WriteLine(failures == 0 ? "All pages were drawn." : failures + " page(s) failed.");
+            return failures == 0 ? 0 : 1;
+        }
+
+        // ------------------------------------------------------------ helpers
+
+        const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
+        static object Get(string field) { return typeof(MainWindow).GetField(field, Any).GetValue(app); }
+        static void Set(string field, object value) { typeof(MainWindow).GetField(field, Any).SetValue(app, value); }
+        static void Call(string method, params object[] args) { typeof(MainWindow).GetMethod(method, Any).Invoke(app, args); }
+
+        static void Save(string name, int width, int height)
+        {
+            ui.Width = width; ui.Height = height;
+            for (int i = 0; i < 3; i++) host.Dispatcher.Invoke(new Action(delegate { }), DispatcherPriority.ApplicationIdle);
+            string bad = Broken(ui);
+            if (bad != null) { failures++; Console.WriteLine("FAILED  " + name + " (" + theme + "): " + bad); }
+            DrawingVisual v = new DrawingVisual();
+            using (DrawingContext g = v.RenderOpen())
+            {
+                g.DrawRectangle(Theme.B("Bg"), null, new Rect(0, 0, width, height));
+                g.DrawRectangle(new VisualBrush(ui) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, new Rect(0, 0, ui.ActualWidth, ui.ActualHeight));
+            }
+            const double scale = 1.25;
+            RenderTargetBitmap r = new RenderTargetBitmap((int)(width * scale), (int)(height * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+            r.Render(v);
+            JpegBitmapEncoder e = new JpegBitmapEncoder();
+            e.QualityLevel = 88;
+            e.Frames.Add(BitmapFrame.Create(r));
+            using (FileStream f = File.Create(Path.Combine(folder, name + "-" + theme + ".jpg"))) e.Save(f);
+            if (bad == null) Console.WriteLine("OK      " + name + " (" + theme + ")");
+        }
+
+        /// <summary>The text of the app's own "could not draw this" messages, if one is on the page.</summary>
+        static string Broken(DependencyObject o)
+        {
+            TextBlock t = o as TextBlock;
+            if (t != null && (t.Text.Contains("failed to render") || t.Text.Contains("failed to load"))) return t.Text;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++)
+            {
+                string s = Broken(VisualTreeHelper.GetChild(o, i));
+                if (s != null) return s;
+            }
+            return null;
+        }
+
+        // ------------------------------------------------------------ sample data
+
+        const string Dn = "DC=corp,DC=contoso,DC=com";
+
+        static AdConnection Connection()
+        {
+            AdConnection c = new AdConnection();
+            c.DomainDn = Dn; c.DomainDns = "corp.contoso.com"; c.NetbiosName = "CORP";
+            c.ConnectedDc = "DC01.corp.contoso.com"; c.PdcName = c.ConnectedDc;
+            c.Policy.MaxPwdAge = TimeSpan.FromDays(90); c.Policy.MinPwdLength = 12; c.Policy.PwdHistory = 24;
+            c.Policy.LockoutThreshold = 10; c.Policy.LockoutDuration = TimeSpan.FromMinutes(15); c.Policy.ObservationWindow = TimeSpan.FromMinutes(15);
+            foreach (string n in new string[] { "DC01", "DC02", "DC03" })
+                c.Dcs.Add(new DcInfo { Name = n + ".corp.contoso.com", Site = n == "DC03" ? "Pune" : "Hyderabad", IsPdc = n == "DC01", ComputerDn = "CN=" + n + ",OU=Domain Controllers," + Dn });
+            return c;
+        }
+
+        static readonly string[] People = { "Aarav Menon", "Ananya Rao", "Benjamin Carter", "Camila Nelson", "Daniel Evans", "Divya Iyer", "Emily Walker", "Farah Khan",
+            "Grace Lin", "Harish Kumar", "Isaac Owens", "Jia Wei", "Karan Shah", "Leila Haddad", "Megan Bowen", "Nikhil Verma", "Olivia Stone", "Priya Nair", "svc-backup", "svc-sql" };
+
+        static List<SearchHit> Users()
+        {
+            List<SearchHit> l = new List<SearchHit>();
+            for (int i = 0; i < People.Length; i++)
+                l.Add(new SearchHit { Kind = AdObjectKind.User, Name = People[i], SamAccountName = People[i].ToLowerInvariant().Replace(' ', '.'),
+                    DistinguishedName = "CN=" + People[i] + ",OU=" + (i % 3 == 0 ? "Finance" : i % 3 == 1 ? "Sales" : "Engineering") + "," + Dn, Disabled = i == 4 || i == 11, Extra = i == 1 || i == 7 ? "LOCKED" : null });
+            return l;
+        }
+
+        static void Fill(DashboardData d, string key, string title, int count)
+        {
+            List<SearchHit> l = d.List(key, title), from = Users();
+            for (int i = 0; i < count; i++) l.Add(from[i % from.Count]);
+        }
+
+        static DashboardData Dashboard()
+        {
+            DashboardData d = new DashboardData();
+            d.Duration = TimeSpan.FromSeconds(3.4);
+            d.Users = 1284; d.Computers = 946; d.Groups = 312; d.Gpos = 47; d.LockedNow = 2; d.PwdExpired = 14; d.DcOnline = 3;
+            d.UserStatus.Add(new DashItem("Active", 1071, DashboardService.Green, "users.active"));
+            d.UserStatus.Add(new DashItem("Inactive 90d+", 88, DashboardService.Amber, "users.inactive"));
+            d.UserStatus.Add(new DashItem("Locked out", 2, DashboardService.Red, "users.locked"));
+            d.UserStatus.Add(new DashItem("Disabled", 123, DashboardService.Gray, "users.disabled"));
+            d.PasswordHealth.Add(new DashItem("Valid", 1012, DashboardService.Green, "pwd.ok"));
+            d.PasswordHealth.Add(new DashItem("Expiring 14d", 61, DashboardService.Amber, "pwd.expiring"));
+            d.PasswordHealth.Add(new DashItem("Expired", 14, DashboardService.Red, "pwd.expired"));
+            d.PasswordHealth.Add(new DashItem("Must change", 9, DashboardService.Purple, "pwd.mustchange"));
+            d.PasswordHealth.Add(new DashItem("Never expires", 65, DashboardService.Slate, "pwd.never"));
+            d.ComputerStatus.Add(new DashItem("Active", 861, DashboardService.Green, "comp.active"));
+            d.ComputerStatus.Add(new DashItem("Stale 90d+", 52, DashboardService.Amber, "comp.stale"));
+            d.ComputerStatus.Add(new DashItem("Disabled", 33, DashboardService.Gray, "comp.disabled"));
+            d.GpoHealth.Add(new DashItem("Healthy", 38, DashboardService.Green, "gpo.healthy"));
+            d.GpoHealth.Add(new DashItem("Version mismatch", 0, DashboardService.Red, "gpo.mismatch"));
+            d.GpoHealth.Add(new DashItem("Unlinked", 6, DashboardService.Amber, "gpo.unlinked"));
+            d.GpoHealth.Add(new DashItem("Empty", 3, DashboardService.Slate, "gpo.empty"));
+            d.GroupTypes.Add(new DashItem("Security", 218, DashboardService.Blue, "grp.security"));
+            d.GroupTypes.Add(new DashItem("Distribution", 57, DashboardService.Teal, "grp.distribution"));
+            d.GroupTypes.Add(new DashItem("Empty", 37, DashboardService.Amber, "grp.empty"));
+            d.BitLocker.Add(new DashItem("Key in AD", 702, DashboardService.Green, "bl.has"));
+            d.BitLocker.Add(new DashItem("No key in AD", 96, DashboardService.Red, "bl.none"));
+            foreach (string[] o in new string[][] { new string[] { "Windows 11 Enterprise", "512" }, new string[] { "Windows 10 Enterprise", "286" },
+                new string[] { "Windows Server 2022 Standard", "84" }, new string[] { "Windows Server 2019 Standard", "49" }, new string[] { "Windows Server 2025 Datacenter", "15" } })
+                d.OsBreakdown.Add(new DashItem(o[0], int.Parse(o[1]), DashboardService.Blue, "os." + o[0]));
+            d.Privileged.Add(new DashItem("Domain Admins", 6, DashboardService.Red, "priv.domainadmins"));
+            d.Privileged.Add(new DashItem("Enterprise Admins", 2, DashboardService.Red, "priv.ea"));
+            d.Privileged.Add(new DashItem("Administrators", 11, DashboardService.Orange, "priv.admins"));
+            d.Privileged.Add(new DashItem("Backup Operators", 3, DashboardService.Orange, "priv.backup"));
+            Attention(d, "Locked-out users", 2, Severity.Critical, "users.locked");
+            Attention(d, "Expired passwords", 14, Severity.Critical, "pwd.expired");
+            Attention(d, "Workstations without BitLocker key", 96, Severity.Warning, "bl.none");
+            Attention(d, "Stale computers", 52, Severity.Warning, "comp.stale");
+            Attention(d, "Inactive users", 88, Severity.Warning, "users.inactive");
+            Attention(d, "Empty groups", 37, Severity.Info, "grp.empty");
+            int ms = 2;
+            foreach (DcInfo i in Connection().Dcs)
+                d.Dcs.Add(new DcStatus { Name = i.Name, Site = i.Site, IsPdc = i.IsPdc, Online = true, LatencyMs = ms += 3, ComputerDn = i.ComputerDn, Ip = "10.20.0." + (10 + ms) });
+            for (int i = 0; i < 5; i++)
+                d.Lockouts.Add(new EventItem { Time = DateTime.Now.AddMinutes(-37 * (i + 1)), Target = i % 2 == 0 ? "ananya.rao" : "farah.khan", Source = i % 2 == 0 ? "LAP-0212" : "MAIL-GW", Dc = "DC01", EventId = 4740 });
+            Fill(d, "users.disabled", "Disabled users", 123); Fill(d, "pwd.never", "Password never expires", 65); Fill(d, "pwd.mustchange", "Must change password", 9);
+            Fill(d, "users.admincount", "Admin-protected users", 18); Fill(d, "comp.disabled", "Disabled computers", 33); Fill(d, "grp.privileged", "Privileged groups", 13);
+            return d;
+        }
+
+        static void Attention(DashboardData d, string label, int count, Severity s, string key)
+        {
+            d.Attention.Add(new DashItem(label, count, DashboardService.Red, key) { Severity = s });
+            Fill(d, key, label, count);
+        }
+
+        static AuditResult Audit()
+        {
+            DateTime now = DateTime.Now;
+            DomainAudit.AuditData a = new DomainAudit.AuditData();
+            a.Meta.Domain = "corp.contoso.com"; a.Meta.NetBIOS = "CORP"; a.Meta.GeneratedOn = now; a.Meta.Collector = "CORP\\admin on ADMIN-PC";
+            a.Domain.Name = "corp.contoso.com"; a.Domain.NetBIOS = "CORP"; a.Domain.DomainMode = a.Domain.ForestMode = "Windows2016"; a.Domain.DCCount = 3;
+            a.Domain.Users = 1284; a.Domain.EnabledUsers = 1161; a.Domain.Computers = 946; a.Domain.EnabledComputers = 913; a.Domain.MachineAccountQuota = 10; a.Domain.RecycleBin = true;
+            a.Domain.FSMO.PDC = a.Domain.FSMO.RID = a.Domain.FSMO.Infrastructure = a.Domain.FSMO.Schema = a.Domain.FSMO.Naming = "DC01";
+            foreach (string n in new string[] { "DC01", "DC02", "DC03" })
+            {
+                DomainAudit.DcInfo d = new DomainAudit.DcInfo { Name = n, HostName = n + ".corp.contoso.com", IP = "10.20.0.1" + n[3], Site = n == "DC03" ? "Pune" : "Hyderabad", OS = "Windows Server 2022",
+                    IsGC = true, Reachable = true, RemoteCollected = true, LdapCollected = true, BackupCollected = true, LdapSigning = 2, ChannelBinding = n == "DC03" ? 0 : 2, SMB1 = false, LastBackup = now.AddDays(n == "DC03" ? -12 : -1) };
+                foreach (string s in new string[] { "NTDS", "DNS", "KDC", "Netlogon", "DFSR" }) d.Services[s] = "Running";
+                d.Services["Spooler"] = n == "DC02" ? "Running" : "Stopped";
+                a.DCs.Add(d);
+            }
+            a.Replication.Add(new DomainAudit.ReplLink { Server = "DC01", Partner = "DC02", Partition = Dn, LastSuccess = now.AddMinutes(-6) });
+            DomainAudit.PrivGroup g = new DomainAudit.PrivGroup { Name = "Domain Admins", Count = 6 };
+            foreach (string s in new string[] { "administrator", "karan.shah", "grace.lin", "svc-backup", "nikhil.verma", "isaac.owens" })
+                g.Members.Add(new DomainAudit.PrivMember { Sam = s, Enabled = true, PwdLastSet = now.AddDays(-140), PwdNeverExpires = s == "svc-backup", HasSPN = s == "svc-backup", LastLogon = now.AddDays(-1) });
+            a.Privileged.Groups.Add(g);
+            a.Privileged.KrbtgtPwdLastSet = now.AddDays(-412);
+            a.Users.Total = 1284; a.Users.Enabled = 1161;
+            a.Users.Stale.Add(new DomainAudit.StaleUser { Sam = "jia.wei", LastLogon = now.AddDays(-230) });
+            a.Users.PwdNeverExpires.AddRange(new string[] { "svc-sql", "svc-backup", "leila.haddad" });
+            a.Users.Kerberoastable.Add(new DomainAudit.SpnUser { Sam = "svc-backup", SPN = "BackupSvc/bkp01", Privileged = true });
+            a.Computers.Total = 946; a.Computers.Enabled = 913;
+            a.Computers.UnconstrainedDelegation.Add("PRINT01");
+            a.GPO = new DomainAudit.GpoInfo { Total = 47, Linked = 41, SysvolOk = true, SysvolDFSR = true };
+            a.GPO.Unlinked.Add(new DomainAudit.GpoRef { Name = "Old proxy settings", Modified = now.AddYears(-2) });
+            a.Security.PasswordPolicy = new DomainAudit.PasswordPolicyInfo { MinLength = 12, MaxAgeDays = 90, History = 24, Complexity = true, LockoutThreshold = 10 };
+            a.Security.FGPPCount = 1; a.Security.LapsWindows = true; a.Security.LapsEligible = 900; a.Security.LapsCovered = 720;
+            a.Sites.Add(new DomainAudit.SiteInfo { Name = "Hyderabad", Subnets = 6, DCs = 2 });
+            a.Sites.Add(new DomainAudit.SiteInfo { Name = "Pune", Subnets = 2, DCs = 1 });
+
+            AuditResult r = new AuditResult();
+            r.Domain = "corp.contoso.com"; r.Data = a; r.Options = new DomainAudit.AuditOptions();
+            r.Started = now.AddSeconds(-74); r.Finished = now;
+            r.Findings = DomainAudit.Analyzer.Analyze(a, r.Options);
+            r.Dns = Dns(); r.Dhcp = new DhcpData();
+            r.PreviousTotal = r.Findings.Count + 4; r.PreviousRun = now.AddDays(-7);
+            for (int i = 5; i >= 0; i--)
+                r.History.Add(new RunStat { Run = now.AddDays(-7 * i).ToUniversalTime(), Critical = i / 2, High = r.Count("High") + i / 2, Medium = r.Count("Medium") + i, Low = r.Count("Low") });
+            return r;
+        }
+
+        static DnsData Dns()
+        {
+            DnsData d = new DnsData();
+            d.Domain = "corp.contoso.com"; d.Collected = DateTime.Now; d.ZoneServer = "DC01.corp.contoso.com";
+            foreach (DcInfo i in Connection().Dcs)
+            {
+                d.Servers.Add(new DnsServerInfo { Name = i.Name, Reachable = true, ScavengingHours = 168, ZoneCount = 9 });
+                d.DcChecks.Add(new DnsDcCheck { Dc = i.Name, HostRecord = true, LdapSrv = i.Site != "Pune", KerberosSrv = true });
+            }
+            d.Zones.Add(new DnsZoneInfo { Name = "corp.contoso.com", Server = d.ZoneServer, ZoneType = 1, DsIntegrated = true, AllowUpdate = 2, Aging = true, StaleCount = 23 });
+            d.Zones.Add(new DnsZoneInfo { Name = "partner.example", Server = d.ZoneServer, ZoneType = 4 });
+            d.Findings.Add(new DomainAudit.Finding { Id = "DNS-SRV", Severity = "High", Category = NetChecks.DnsCategory, Title = "DC03 has no LDAP SRV record", Detail = "Clients can't find this domain controller through DNS.",
+                Recommendation = "Restart Netlogon on DC03, or run nltest /dsregdns, and check that the zone accepts secure updates.", Affected = new List<string> { "DC03" } });
+            return d;
+        }
+
+        static ObjectDetails User()
+        {
+            ObjectDetails d = new ObjectDetails();
+            d.Kind = AdObjectKind.User; d.Name = "Ananya Rao"; d.Sam = "ananya.rao"; d.Dn = "CN=Ananya Rao,OU=Sales," + Dn; d.LockedOut = true;
+            d.Row = new AdRow();
+            DateTime now = DateTime.Now;
+            Prop(d.Row, "userAccountControl", 512); Prop(d.Row, "msDS-User-Account-Control-Computed", 16);
+            Prop(d.Row, "lastLogonTimestamp", now.AddHours(-3).ToFileTimeUtc()); Prop(d.Row, "pwdLastSet", now.AddDays(-84).ToFileTimeUtc());
+            Prop(d.Row, "msDS-UserPasswordExpiryTimeComputed", now.AddDays(6.5).ToFileTimeUtc());
+            Prop(d.Row, "department", "Sales"); Prop(d.Row, "mail", "ananya.rao@contoso.com");
+            d.FillAttributes();
+            foreach (DcInfo i in Connection().Dcs)
+                d.DcLogons.Add(new DcLogonInfo { DcName = i.Name, Site = i.Site, IsPdc = i.IsPdc, Reachable = true, LastLogon = now.AddHours(-3), BadPwdCount = i.IsPdc ? 10 : 4 });
+            foreach (string[] g in new string[][] { new string[] { "Domain Users", "Global" }, new string[] { "Sales Team", "Global" }, new string[] { "CRM Users", "Domain Local" }, new string[] { "VPN Access", "Universal" }, new string[] { "Users", "Builtin" } })
+                d.EffectiveGroups.Add(new MemberRow { Name = g[0], Sam = g[0], Kind = g[1], DistinguishedName = "CN=" + g[0] + "," + Dn, Direct = g[0] != "Users" });
+            d.AddSummary("Logon name", "CORP\\ananya.rao"); d.AddSummary("UPN", "ananya.rao@contoso.com"); d.AddSummary("Department", "Sales"); d.AddSummary("Status", "Enabled, locked out");
+            d.AddSummary("Password last set", now.AddDays(-84).ToString("yyyy-MM-dd HH:mm")); d.AddSummary("Location", "corp.contoso.com/Sales");
+            d.Add(Severity.Critical, "Account is locked out", "10 bad passwords counted on DC01, last from LAP-0212.", "Unlock the account, then find the device that keeps sending the old password.").FixAction = "unlock";
+            d.Add(Severity.Warning, "Password expires in 6 days", "The password was last set 84 days ago.", "Ask the user to change it before it expires, especially if they work over VPN.");
+            d.Add(Severity.Info, "Group membership", "5 security groups. Estimated Kerberos token: about 1320 bytes.", "");
+            d.Add(Severity.OK, "Kerberos pre-authentication is on", "", "");
+            return d;
+        }
+
+        static void Prop(AdRow r, string name, object value) { r.Props[name] = new List<object> { value }; }
+    }
+}

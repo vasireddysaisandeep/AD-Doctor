@@ -75,11 +75,11 @@ namespace ADDoctor
             root.Children.Add(head);
 
             // ---- status tiles
-            WrapPanel tiles = new WrapPanel();
-            tiles.Margin = new Thickness(0, 0, 0, 6);
-            tiles.Children.Add(Tile(ControlStatus.Fail, cur.Count(ControlStatus.Fail)));
-            tiles.Children.Add(Tile(ControlStatus.Pass, cur.Count(ControlStatus.Pass)));
-            tiles.Children.Add(Tile(ControlStatus.NotAssessed, cur.Count(ControlStatus.NotAssessed)));
+            FillPanel tiles = new FillPanel();
+            tiles.Margin = new Thickness(0, 0, -12, 6);
+            tiles.Add(Tile(ControlStatus.Fail, cur.Count(ControlStatus.Fail)));
+            tiles.Add(Tile(ControlStatus.Pass, cur.Count(ControlStatus.Pass)));
+            tiles.Add(Tile(ControlStatus.NotAssessed, cur.Count(ControlStatus.NotAssessed)));
             root.Children.Add(tiles);
 
             // ---- controls, failing first
@@ -106,26 +106,11 @@ namespace ADDoctor
 
         Button Tile(ControlStatus s, int count)
         {
-            Button b = new Button();
-            Style st = U.S("TileBtn");
-            if (st != null) b.Style = st;
-            b.Width = 196;
             bool selected = statusFilter.HasValue && statusFilter.Value == s;
+            Button b = U.StatTile(GlyphOf(s), count.ToString(CultureInfo.CurrentCulture), s == ControlStatus.Fail ? "Failing controls" : s == ControlStatus.Pass ? "Passing controls" : "Not assessed",
+                selected ? "showing only these" : count > 0 ? "click to show only these" : "none",
+                s == ControlStatus.Fail ? "Health" : s == ControlStatus.Pass ? "Computer" : "Secure", count > 0 && s == ControlStatus.Fail ? "Health" : null, 196);
             if (selected) { b.SetResourceReference(Button.BorderBrushProperty, "Accent"); b.BorderThickness = new Thickness(2); }
-            StackPanel sp = new StackPanel();
-            Border ic = new Border();
-            ic.Width = 32; ic.Height = 32; ic.CornerRadius = new CornerRadius(8);
-            ic.HorizontalAlignment = HorizontalAlignment.Left;
-            ic.SetResourceReference(Border.BackgroundProperty, count > 0 ? BgKey(s) : "Surface2");
-            TextBlock g = U.Icon(GlyphOf(s), 15, count > 0 ? FgKey(s) : "TextDim");
-            g.HorizontalAlignment = HorizontalAlignment.Center;
-            g.VerticalAlignment = VerticalAlignment.Center;
-            ic.Child = g;
-            sp.Children.Add(ic);
-            sp.Children.Add(U.M(U.Text(count.ToString(CultureInfo.CurrentCulture), 28, FontWeights.SemiBold, count > 0 ? FgKey(s) : "Text"), 0, 10, 0, 0));
-            sp.Children.Add(U.Text(s == ControlStatus.Fail ? "Failing controls" : s == ControlStatus.Pass ? "Passing controls" : "Not assessed", 13, FontWeights.SemiBold, "Text"));
-            sp.Children.Add(U.Dim(selected ? "showing only these" : count > 0 ? "click to show only these" : "none", 12));
-            b.Content = sp;
             b.Click += delegate { statusFilter = selected ? (ControlStatus?)null : s; Render(); };
             return b;
         }
