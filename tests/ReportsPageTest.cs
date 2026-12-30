@@ -87,6 +87,7 @@ static class ReportsPageTest
             Theme.Init(app, "light");
             Check(Theme.StyleError == null, "styles: " + Theme.StyleError);
             win = new MainWindow(false);
+            win.Width = 1360; win.Height = 820;
             Set("conn", new AdConnection { DomainDns = "corp.local", DomainDn = "DC=corp,DC=local" });
             ReportsState state = new ReportsState();
             Set("reports", state);
@@ -101,6 +102,8 @@ static class ReportsPageTest
                 if (r.Id == "users-all") Picture("users"); else Draw();
                 DataGrid g = Find<DataGrid>((DependencyObject)win.Content, x => true);
                 Check(g != null, r.Id + ": no table");
+                Point edge = g.TranslatePoint(new Point(g.ActualWidth, g.ActualHeight), (UIElement)win.Content);
+                Check(edge.X <= 1360 && edge.Y <= 820, r.Id + ": the table ends at " + edge + ", outside the window");
                 Check(g.Items.Count == 6, r.Id + ": " + g.Items.Count + " rows");
                 Check(g.Columns.Count == r.VisibleColumns.Length, r.Id + ": columns");
             }
