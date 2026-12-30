@@ -694,16 +694,17 @@ namespace ADDoctor.Cloud
                 "/mail-apps:People using mail>mail-old:!Old protocols",
             "Teams=Teams" +
                 "/teams:Teams>teams-public:Public>teams-private:Private>teams-guests:With guests>teams-new:New in 30 days>teams-noowner:!No active owner>teams-oneowner:One owner>teams-inactive:!Unused 90 days",
-            "SharePoint and OneDrive=SharePoint,OneDrive" +
+            "SharePoint, OneDrive=SharePoint,OneDrive" +
                 "/sites:SharePoint sites>sites-unused:Unused 90 days>sites-full:!Nearly full" +
                 "/drives:OneDrives>drives-unused:Unused 90 days>drives-full:!Nearly full" +
                 "/files-use:People using files>files-outside:Share outside",
             "Devices=Intune" +
                 "/intune:Managed by Intune>intune-bad:!Not compliant>intune-plain:!Not encrypted>intune-silent:!No sync for 30 days>intune-disk:!Short of disk space" +
                 "/devices:Entra devices>devices-joined:Entra joined>devices-hybrid:Hybrid joined>devices-personal:Registered>devices-stale:!Unused 90 days",
-            "Licenses and apps=Licenses" +
+            "Licenses=Licenses" +
                 "/lic-users:Licensed users>lic-none:Without a license>lic-disabled:!Blocked, still licensed>lic-inactive:!Inactive, still licensed>lic-errors:!Errors" +
-                "/subs:Subscriptions>subs-soon:Renew or end soon>subs-trial:Trials>subs-ended:!Expired" +
+                "/subs:Subscriptions>subs-soon:Renew or end soon>subs-trial:Trials>subs-ended:!Expired",
+            "Apps=" +
                 "/apps:App registrations>ent:Enterprise apps>keys-soon:!Secrets expire soon>keys-old:!Expired secrets>apps-noowner:Without an owner"
         };
 

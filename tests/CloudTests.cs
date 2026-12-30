@@ -317,7 +317,7 @@ static class CloudTests
         Check(CloudReports.Count(users.Run(d), users.Column("Department")).First(k => k.Key == "IT").Value == 3, "breakdown by department");
         foreach (CloudReport r in CloudReports.All) Check(r.Count(d) == r.Run(d).Count, r.Id + " counts what it lists");
         List<CloudReports.Service> eye = CloudReports.BirdsEye(d);
-        Check(eye.Count == 7 && eye.All(s => s.Blocks.Count > 0 && s.Blocks.All(b => b.Head.Count != null && b.Facts.All(f => f.Count != null))), "bird's-eye view is complete");
+        Check(eye.Count == 8 && eye.All(s => s.Blocks.Count > 0 && s.Blocks.All(b => b.Head.Count != null && b.Facts.All(f => f.Count != null))), "bird's-eye view is complete");
         Check(eye.SelectMany(s => s.Areas).All(a => d.Findings.Any(f => f.Category == a)), "bird's-eye view uses the names of the findings");
         Check(eye[1].Blocks[0].Percent == 80 && CloudReports.BirdsEye(empty).All(s => s.Blocks.All(b => b.Head.Count == null && b.Percent == null)), "share with MFA: " + eye[1].Blocks[0].Percent);
 

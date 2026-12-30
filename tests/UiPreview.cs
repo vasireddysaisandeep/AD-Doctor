@@ -80,9 +80,9 @@ namespace ADDoctor
                 typeof(CloudPage).GetMethod("ShowSample", Any).Invoke(Get("cloud"), null);
                 WaitForSample();
                 Save("m365", 1520, 940);
-                Save("m365-overview", 1520, 2100);
                 object cloudView = typeof(CloudPage).GetField("view", Any).GetValue(Get("cloud"));
                 SectionPage cloudPage = (SectionPage)typeof(CloudView).GetField("page", Any).GetValue(cloudView);
+                cloudPage.Show("Overview"); Save("m365-overview", 1520, 2100);
                 foreach (string s in CloudInsights.Sections) { cloudPage.Show(s); Save("m365-" + s.ToLowerInvariant().Replace(' ', '-'), 1520, 1700); }
                 cloudPage.Show(CloudReportsView.Section); Save("m365-reports", 1520, 1700);
                 object cloudReports = typeof(CloudView).GetField("reports", Any).GetValue(cloudView);

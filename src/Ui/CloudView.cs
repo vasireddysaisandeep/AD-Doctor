@@ -160,13 +160,13 @@ namespace ADDoctor
             string worst = SectionPage.Worst(d.Findings);
             tiles.Add(Tile(Glyph.Warning, N(d.Findings.Count), "Findings", worst == null ? "nothing to fix" : "impact: " + worst.ToLowerInvariant(), SectionPage.TileSev(worst), "Findings"));
             if (d.Controls != null && d.MaxScore > 0)
-                tiles.Add(Tile(Glyph.Check, (int)Math.Round(100 * d.Score / d.MaxScore) + "%", "Microsoft Secure Score", d.Score.ToString("0.#", CultureInfo.CurrentCulture) + " of " + d.MaxScore.ToString("0.#", CultureInfo.CurrentCulture) + " points", null, Score));
+                tiles.Add(Tile(Glyph.Check, (int)Math.Round(100 * d.Score / d.MaxScore) + "%", "Secure Score", d.Score.ToString("0.#", CultureInfo.CurrentCulture) + " of " + d.MaxScore.ToString("0.#", CultureInfo.CurrentCulture) + " points", null, Score));
             if (d.Services != null)
                 tiles.Add(Tile(Glyph.Server, N(d.Services.Count - down.Count) + " / " + N(d.Services.Count), "Services healthy", down.Count == 0 ? "no outages" : N(down.Count) + " with a problem", down.Count == 0 ? Severity.OK : Severity.Warning, Health));
             if (d.Alerts != null)
             {
                 int o = d.Alerts.Count(a => a.Open);
-                tiles.Add(Tile(Glyph.Shield, N(o), "Open security alerts", o == 0 ? "nothing to do" : "from Microsoft Defender", o == 0 ? Severity.OK : Severity.Critical, CloudInsights.Alerts));
+                tiles.Add(Tile(Glyph.Shield, N(o), "Security alerts", o == 0 ? "nothing to do" : "open, from Defender", o == 0 ? Severity.OK : Severity.Critical, CloudInsights.Alerts));
             }
             sp.Children.Add(tiles);
 
@@ -192,7 +192,7 @@ namespace ADDoctor
 
         Button Tile(string glyph, string value, string label, string sub, Severity? sev, string section)
         {
-            return DashboardView.Tile(glyph, value, label, sub, sev, delegate { page.Show(section); });
+            return DashboardView.Tile(glyph, value, label, sub, sev, delegate { page.Show(section); }, 160);
         }
 
         Border Link(string text, string section)
