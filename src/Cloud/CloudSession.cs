@@ -22,18 +22,15 @@ namespace ADDoctor.Cloud
             "Directory.Read.All", "Policy.Read.All", "AuditLog.Read.All", "IdentityRiskyUser.Read.All", "Reports.Read.All",
             "SecurityEvents.Read.All", "ServiceHealth.Read.All", "SharePointTenantSettings.Read.All",
             "DeviceManagementManagedDevices.Read.All", "DeviceManagementConfiguration.Read.All", "DeviceManagementServiceConfig.Read.All",
-            "SecurityAlert.Read.All", "ExchangeMessageTrace.Read.All"
+            "SecurityAlert.Read.All", "ExchangeMessageTrace.Read.All",
+            "Sites.Read.All"   // only for the names and addresses of sites; AD Doctor never reads files
         };
-        /// <summary>Asked for only when the user ticks the box for site names. It would also allow reading files, which AD Doctor never does.</summary>
-        public const string SitesScope = "Sites.Read.All";
         static readonly string[] SignInScopes = { "openid", "profile", "offline_access" };
         const string Login = "https://login.microsoftonline.com/";
 
         public string ClientId { get; private set; }
         public string TenantId { get; private set; }
         public string User { get; private set; }
-        /// <summary>Signed in with the extra permission for the names of SharePoint sites.</summary>
-        public bool SiteNames { get; private set; }
         /// <summary>Permissions on the app registration that go beyond reading. AD Doctor doesn't use them, but they should be removed.</summary>
         public List<string> ExtraPermissions { get; private set; }
 
@@ -51,16 +48,15 @@ namespace ADDoctor.Cloud
                 if (DateTime.UtcNow < expires) return access;
                 if (refresh == null) throw new InvalidOperationException("The Microsoft 365 sign-in has expired. Sign in again.");
                 Accept(Post(authority + "/oauth2/v2.0/token", "client_id", ClientId, "grant_type", "refresh_token",
-                    "refresh_token", refresh, "scope", ScopeText(SiteNames)));
+                    "refresh_token", refresh, "scope", ScopeText()));
                 return access;
             }
         }
 
-        public static string ScopeText(bool siteNames)
+        public static string ScopeText()
         {
             List<string> l = new List<string>(SignInScopes);
             foreach (string s in Scopes) l.Add("https://graph.microsoft.com/" + s);
-            if (siteNames) l.Add("https://graph.microsoft.com/" + SitesScope);
             return string.Join(" ", l.ToArray());
         }
 
@@ -85,14 +81,13 @@ namespace ADDoctor.Cloud
             return tenant;
         }
 
-        public static CloudSession SignIn(string clientId, string tenant, bool siteNames, Action<string> openBrowser, CancellationToken cancel)
+        public static CloudSession SignIn(string clientId, string tenant, Action<string> openBrowser, CancellationToken cancel)
         {
             Guid id;
             if (!Guid.TryParse((clientId ?? "").Trim(), out id))
                 throw new ArgumentException("Enter the application (client) ID of the app registration. It looks like 1b2c3d4e-0000-0000-0000-000000000000.");
             CloudSession s = new CloudSession();
             s.ClientId = id.ToString();
-            s.SiteNames = siteNames;
             s.authority = Login + CheckTenant(tenant);
 
             string verifier = Random(32), state = Random(16);
@@ -105,10 +100,10 @@ namespace ADDoctor.Cloud
             {
                 string redirect = "http://localhost:" + ((IPEndPoint)listener.LocalEndpoint).Port;
                 openBrowser(s.authority + "/oauth2/v2.0/authorize?" + Form("client_id", s.ClientId, "response_type", "code", "redirect_uri", redirect,
-                    "response_mode", "query", "scope", ScopeText(siteNames), "state", state, "code_challenge", challenge, "code_challenge_method", "S256", "prompt", "select_account"));
+                    "response_mode", "query", "scope", ScopeText(), "state", state, "code_challenge", challenge, "code_challenge_method", "S256", "prompt", "select_account"));
                 string code = WaitForCode(listener, state, cancel);
                 s.Accept(Post(s.authority + "/oauth2/v2.0/token", "client_id", s.ClientId, "grant_type", "authorization_code", "code", code,
-                    "redirect_uri", redirect, "code_verifier", verifier, "scope", ScopeText(siteNames)));
+                    "redirect_uri", redirect, "code_verifier", verifier, "scope", ScopeText()));
             }
             finally { listener.Stop(); }
             // stay on the tenant that was signed in to, whatever was typed

@@ -27,10 +27,9 @@ namespace ADDoctor.Cloud
 
         CloudCollector(IGraph graph, IDnsLookup lookup, CancellationToken ct) { g = graph; dns = lookup; cancel = ct; }
 
-        public static CloudData Collect(IGraph graph, IDnsLookup lookup, Action<string> progress, CancellationToken ct, bool siteNames = false)
+        public static CloudData Collect(IGraph graph, IDnsLookup lookup, Action<string> progress, CancellationToken ct)
         {
             CloudCollector c = new CloudCollector(graph, lookup, ct);
-            c.d.SiteNames = siteNames;
             c.Run(progress ?? delegate { });
             return c.d;
         }
@@ -330,7 +329,7 @@ namespace ADDoctor.Cloud
                 Id = Col(r, "Site Id"), Url = CloudText.Shown(Col(r, "Site URL")), Owner = CloudText.Shown(Col(r, "Owner Display Name")), OwnerMail = Col(r, "Owner Principal Name"), Template = Col(r, "Root Web Template"),
                 Used = Num(r, "Storage Used (Byte)"), Quota = Num(r, "Storage Allocated (Byte)"), Files = Num(r, "File Count"), LastActivity = JNode.ParseDate(Col(r, "Last Activity Date"))
             }).ToList();
-            if (d.SiteNames) ReadSiteNames();
+            ReadSiteNames();
         }
 
         /// <summary>

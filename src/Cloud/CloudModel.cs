@@ -31,7 +31,6 @@ namespace ADDoctor.Cloud
         public List<Mailbox> Mailboxes;
         public List<CloudDrive> Drives;
         public List<CloudSite> Sites;
-        public bool SiteNames;                  // the names of the sites were asked for
         public JNode SharePoint;                // sharepointSettings
         public List<CloudTeam> Teams;
 
