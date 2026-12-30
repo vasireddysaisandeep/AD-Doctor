@@ -87,7 +87,7 @@ namespace ADDoctor
             else if (exp.HasValue)
             {
                 double left = (exp.Value - DateTime.Now).TotalDays;
-                t.Add(T(Glyph.Key, Days(left), "Until password expires", "on " + ShortDate(exp), left < 7 ? (Severity?)Severity.Warning : Severity.OK, toOverview));
+                t.Add(T(Glyph.Key, Days(left), "Password expires", "on " + ShortDate(exp), left < 7 ? (Severity?)Severity.Warning : Severity.OK, toOverview));
             }
             else
                 t.Add(T(Glyph.Key, "OK", "Password", "no expiry computed", null, toOverview));

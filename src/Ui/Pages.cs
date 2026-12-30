@@ -76,11 +76,9 @@ namespace ADDoctor
             List<Button> tiles = ObjectKpis.Tiles(d, host);
             if (tiles.Count > 0)
             {
-                System.Windows.Controls.Primitives.UniformGrid ug = new System.Windows.Controls.Primitives.UniformGrid();
-                ug.Columns = tiles.Count;
-                ug.Rows = 1;
+                FillPanel ug = new FillPanel { FillLast = true };   // one row, or more when the window is narrow
                 ug.Margin = new Thickness(0, 0, 0, 2);
-                foreach (Button t in tiles) ug.Children.Add(t);
+                foreach (Button t in tiles) { t.Width = 158; ug.Add(t); }
                 root.Children.Add(ug);
             }
 

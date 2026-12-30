@@ -115,21 +115,21 @@ namespace ADDoctor
             if (down.Count > 0) sp.Children.Add(Link("Microsoft reports a problem with " + string.Join(", ", down.Select(s => s.Name).ToArray()) + ". Check this before you troubleshoot.", Health));
             if (d.Errors.Count > 0) sp.Children.Add(Link(N(d.Errors.Count) + " part(s) could not be read. See Not collected.", Missing));
 
-            WrapPanel tiles = new WrapPanel();
+            FillPanel tiles = new FillPanel { Margin = new Thickness(0, 0, -12, 0) };
             string worst = SectionPage.Worst(d.Findings);
-            tiles.Children.Add(Tile(Glyph.Warning, N(d.Findings.Count), "Findings", worst == null ? "nothing to fix" : "impact: " + worst.ToLowerInvariant(), SectionPage.TileSev(worst), "Findings"));
+            tiles.Add(Tile(Glyph.Warning, N(d.Findings.Count), "Findings", worst == null ? "nothing to fix" : "impact: " + worst.ToLowerInvariant(), SectionPage.TileSev(worst), "Findings"));
             foreach (string area in Sections.Skip(3).Take(7))
             {
                 List<DomainAudit.Finding> f = Of(area);
                 bool read = Tables(null, area);
                 worst = SectionPage.Worst(f);
-                tiles.Children.Add(Tile(GlyphOf(area), read || f.Count > 0 ? N(f.Count) : "-", area, !read && f.Count == 0 ? "not collected" : worst == null ? "no findings" : "impact: " + worst.ToLowerInvariant(),
+                tiles.Add(Tile(GlyphOf(area), read || f.Count > 0 ? N(f.Count) : "-", area, !read && f.Count == 0 ? "not collected" : worst == null ? "no findings" : "impact: " + worst.ToLowerInvariant(),
                     !read && f.Count == 0 ? null : SectionPage.TileSev(worst), area));
             }
             if (d.Controls != null && d.MaxScore > 0)
-                tiles.Children.Add(Tile(Glyph.Check, (int)Math.Round(100 * d.Score / d.MaxScore) + "%", "Microsoft Secure Score", d.Score.ToString("0.#", CultureInfo.CurrentCulture) + " of " + d.MaxScore.ToString("0.#", CultureInfo.CurrentCulture) + " points", null, Score));
+                tiles.Add(Tile(Glyph.Check, (int)Math.Round(100 * d.Score / d.MaxScore) + "%", "Microsoft Secure Score", d.Score.ToString("0.#", CultureInfo.CurrentCulture) + " of " + d.MaxScore.ToString("0.#", CultureInfo.CurrentCulture) + " points", null, Score));
             if (d.Services != null)
-                tiles.Children.Add(Tile(Glyph.Server, N(d.Services.Count - down.Count) + " / " + N(d.Services.Count), "Services healthy", down.Count == 0 ? "no outages" : N(down.Count) + " with a problem", down.Count == 0 ? Severity.OK : Severity.Warning, Health));
+                tiles.Add(Tile(Glyph.Server, N(d.Services.Count - down.Count) + " / " + N(d.Services.Count), "Services healthy", down.Count == 0 ? "no outages" : N(down.Count) + " with a problem", down.Count == 0 ? Severity.OK : Severity.Warning, Health));
             sp.Children.Add(tiles);
 
             Button find = U.Btn("Find a user and see what is wrong", Glyph.Search, delegate { userId = null; page.Show(Users); }, "AccentBtn");

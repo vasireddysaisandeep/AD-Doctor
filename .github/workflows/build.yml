@@ -21,6 +21,18 @@ jobs:
           call build.bat < NUL
           if not exist bin\ADDoctor.exe exit /b 1
 
+      - name: Draw the main pages from sample data
+        shell: cmd
+        run: call tests\ui-preview.bat
+
+      - name: Upload pictures of the pages
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ADDoctor-ui-preview
+          path: bin/preview
+          if-no-files-found: ignore
+
       - name: Test the reports and the CSV export
         shell: cmd
         run: call tests\run-report-tests.bat

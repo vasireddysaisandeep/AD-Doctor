@@ -205,36 +205,28 @@ namespace ADDoctor
             DockPanel root = new DockPanel();
 
             // ---------------- header
-            DockPanel head = new DockPanel();
-            head.Margin = new Thickness(28, 22, 28, 14);
-            DockPanel.SetDock(head, Dock.Top);
-            StackPanel btns = U.Row(U.Btn("Run again", Glyph.Refresh, rerun, "Btn"));
-            btns.VerticalAlignment = VerticalAlignment.Top;
-            DockPanel.SetDock(btns, Dock.Right);
-            head.Children.Add(btns);
-            StackPanel titles = new StackPanel();
-            titles.Children.Add(U.Text("Health", 26, FontWeights.SemiBold, "Text"));
             TimeSpan took = r.Finished - r.Started;
-            titles.Children.Add(U.Trim(U.Dim(r.Domain + "   ·   run " + r.Finished.ToString("dd MMM yyyy HH:mm", CultureInfo.CurrentCulture) +
-                " in " + (took.TotalMinutes >= 1 ? ((int)took.TotalMinutes) + " min " + took.Seconds + " s" : ((int)took.TotalSeconds) + " s") +
-                "   ·   " + (r.Data.Meta.Collector ?? ""), 13)));
+            Border ch = null;
             if (r.PreviousTotal.HasValue)
             {
                 int delta = r.Findings.Count - r.PreviousTotal.Value;
                 string when = r.PreviousRun.HasValue ? r.PreviousRun.Value.ToLocalTime().ToString("dd MMM yyyy", CultureInfo.CurrentCulture) : "the last run";
-                Border ch = delta < 0 ? U.Chip(N(-delta) + " fewer findings than on " + when, Glyph.Check, "OkBg", "OkFg")
-                          : delta > 0 ? U.Chip(N(delta) + " more findings than on " + when, Glyph.Warning, "WarnBg", "WarnFg")
-                          : U.Chip("Same number of findings as on " + when, Glyph.Info, "Surface2", "TextDim");
+                ch = delta < 0 ? U.Chip(N(-delta) + " fewer findings than on " + when, Glyph.Check, "OkBg", "OkFg")
+                   : delta > 0 ? U.Chip(N(delta) + " more findings than on " + when, Glyph.Warning, "WarnBg", "WarnFg")
+                   : U.Chip("Same number of findings as on " + when, Glyph.Info, "Surface2", "TextDim");
                 ch.HorizontalAlignment = HorizontalAlignment.Left;
-                ch.Margin = new Thickness(0, 8, 0, 0);
-                titles.Children.Add(ch);
+                ch.VerticalAlignment = VerticalAlignment.Center;
+                ch.Margin = new Thickness(12, 2, 0, 0);
             }
-            head.Children.Add(titles);
+            Border head = U.PageHeader("Health", r.Domain + ", checked " + r.Finished.ToString("dd MMM yyyy HH:mm", CultureInfo.CurrentCulture) +
+                " in " + (took.TotalMinutes >= 1 ? ((int)took.TotalMinutes) + " min " + took.Seconds + " s" : ((int)took.TotalSeconds) + " s") +
+                (string.IsNullOrEmpty(r.Data.Meta.Collector) ? "" : " by " + r.Data.Meta.Collector),
+                Glyph.Health, U.Row(U.Btn("Run again", Glyph.Refresh, rerun, "Btn")), ch);
+            DockPanel.SetDock(head, Dock.Top);
             root.Children.Add(head);
 
             // ---------------- section menu
             StackPanel nav = new StackPanel();
-            nav.Margin = new Thickness(0, 0, 10, 0);
             foreach (string s in Sections)
             {
                 string sec = s;
@@ -267,10 +259,7 @@ namespace ADDoctor
                 menu[sec] = rb;
                 nav.Children.Add(rb);
             }
-            Border navHost = new Border();
-            navHost.Width = 230;
-            navHost.Padding = new Thickness(18, 4, 0, 16);
-            navHost.Child = nav;
+            Border navHost = SectionPage.MenuPane(nav);
             DockPanel.SetDock(navHost, Dock.Left);
             root.Children.Add(navHost);
 
@@ -290,7 +279,7 @@ namespace ADDoctor
             if (menu.TryGetValue(section, out rb)) rb.IsChecked = true;
 
             StackPanel sp = new StackPanel();
-            sp.Margin = new Thickness(8, 4, 28, 28);
+            sp.Margin = new Thickness(24, 20, 28, 28);
             if (section != "Overview" && section != "Findings")
                 sp.Children.Add(U.M(U.Text(section, 18, FontWeights.SemiBold, "Text"), 0, 0, 0, 12));
 
@@ -353,18 +342,20 @@ namespace ADDoctor
                     "See Not collected for the reasons.", Glyph.Warning, "WarnBg", "WarnFg");
                 b.Cursor = Cursors.Hand;
                 b.MouseLeftButtonUp += delegate { Show("Not collected"); };
-                sp.Children.Add(U.M(b, 0, 0, 12, 12));
+                sp.Children.Add(U.M(b, 0, 0, 0, 12));
             }
 
             // ---------------- score, severity donut, trend
-            WrapPanel top = new WrapPanel();
-            top.Children.Add(Card("Health score", Glyph.Health, ScoreCard(), 330));
-            top.Children.Add(Card("Findings by severity", Glyph.Warning, SeverityDonut(), 400));
-            top.Children.Add(Card("Trend", Glyph.History, TrendChart(), 400));
+            FillPanel top = new FillPanel { FillLast = true };
+            top.Margin = new Thickness(0, 0, -12, 0);
+            top.Add(Card("Health score", Glyph.Health, ScoreCard(), 330));
+            top.Add(Card("Findings by severity", Glyph.Warning, SeverityDonut(), 340));
+            top.Add(Card("Trend", Glyph.History, TrendChart(), 340));
             sp.Children.Add(top);
 
             // ---------------- one tile per area
-            WrapPanel tiles = new WrapPanel();
+            FillPanel tiles = new FillPanel();
+            tiles.Margin = new Thickness(0, 0, -12, 0);
             foreach (string s in Sections)
             {
                 if (CategoriesOf(s).Length == 0) continue;
@@ -372,22 +363,22 @@ namespace ADDoctor
                 int n = CountIn(sec);
                 string w = WorstIn(sec);
                 bool noDhcp = sec == "DHCP" && n == 0 && NoDhcpServers;
-                tiles.Children.Add(DashboardView.Tile(SectionGlyph(sec), N(n), sec,
+                tiles.Add(DashboardView.Tile(SectionGlyph(sec), N(n), sec,
                     noDhcp ? "no DHCP server found" : n == 0 ? "all checks passed" : "impact: " + w.ToLowerInvariant(),
                     noDhcp ? (Severity?)null : TileSev(n, w), delegate { Show(sec); }));
             }
             if (r.Data.Errors.Count > 0)
-                tiles.Children.Add(DashboardView.Tile(Glyph.Info, N(r.Data.Errors.Count), "Not collected", "checks that could not run",
+                tiles.Add(DashboardView.Tile(Glyph.Info, N(r.Data.Errors.Count), "Not collected", "checks that could not run",
                     Severity.Warning, delegate { Show("Not collected"); }));
             sp.Children.Add(tiles);
 
             // ---------------- areas, DCs, compliance
-            WrapPanel mid = new WrapPanel();
-            mid.Margin = new Thickness(0, 6, 0, 0);
-            mid.Children.Add(Card("Findings by area", Glyph.List, AreaBars(), 520));
-            mid.Children.Add(Card("Domain controllers", Glyph.Server, DcStatus(), 400));
-            mid.Children.Add(Card("Compliance", Glyph.Report, ComplianceSummary(), 520));
-            mid.Children.Add(Card("Domain summary", Glyph.Info, Summary(), 400));
+            FillPanel mid = new FillPanel { FillLast = true };
+            mid.Margin = new Thickness(0, 0, -12, 0);
+            mid.Add(Card("Findings by area", Glyph.List, AreaBars(), 520));
+            mid.Add(Card("Domain controllers", Glyph.Server, DcStatus(), 400));
+            mid.Add(Card("Compliance", Glyph.Report, ComplianceSummary(), 520));
+            mid.Add(Card("Domain summary", Glyph.Info, Summary(), 400));
             sp.Children.Add(mid);
 
             // ---------------- the most urgent findings, so the overview answers "what do I fix first"
@@ -428,7 +419,7 @@ namespace ADDoctor
             grade.HorizontalAlignment = HorizontalAlignment.Center;
             grade.Margin = new Thickness(0, 6, 0, 0);
             TextBlock gt = U.Text("Grade " + AuditService.Grade(score) + "   ·   " + AuditService.Rating(score), 12.5, FontWeights.SemiBold, null);
-            gt.Foreground = Theme.Solid(color);
+            gt.SetResourceReference(TextBlock.ForegroundProperty, "Text");
             grade.Child = gt;
             sp.Children.Add(grade);
 
@@ -674,10 +665,11 @@ namespace ADDoctor
         void Privileged(StackPanel sp)
         {
             DomainAudit.PrivInfo p = r.Data.Privileged;
-            WrapPanel w = new WrapPanel();
-            w.Children.Add(Card("Privileged groups", Glyph.Shield, PrivBars(), 460));
+            FillPanel w = new FillPanel { FillLast = true };
+            w.Margin = new Thickness(0, 0, -12, 0);
+            w.Add(Card("Privileged groups", Glyph.Shield, PrivBars(), 460));
             DomainAudit.AdminAccount a = p.Administrator;
-            w.Children.Add(Card("Key accounts", Glyph.Key, Kv(
+            w.Add(Card("Key accounts", Glyph.Key, Kv(
                 Pair("krbtgt password", p.KrbtgtPwdLastSet.HasValue ? "changed " + Days(p.KrbtgtPwdLastSet.Value) + " ago" : "Not collected"),
                 Pair("Built-in Administrator", string.IsNullOrEmpty(a.Sam) ? "Not collected" : a.Sam + (a.Enabled ? ", enabled" : ", disabled")),
                 Pair("Administrator password", a.PwdLastSet.HasValue ? "changed " + Days(a.PwdLastSet.Value) + " ago" : "-"),
@@ -735,8 +727,9 @@ namespace ADDoctor
         void Computers(StackPanel sp)
         {
             DomainAudit.ComputerInfo c = r.Data.Computers;
-            WrapPanel w = new WrapPanel();
-            w.Children.Add(Card("Summary", Glyph.Computer, Kv(
+            FillPanel w = new FillPanel { FillLast = true };
+            w.Margin = new Thickness(0, 0, -12, 0);
+            w.Add(Card("Summary", Glyph.Computer, Kv(
                 Pair("Computers", N(c.Enabled) + " enabled of " + N(c.Total)),
                 Pair("Stale (inactive > " + r.Options.StaleComputerDays + " days)", N(c.Stale.Count)),
                 Pair("Unsupported OS", N(c.Unsupported.Count)),
@@ -746,7 +739,7 @@ namespace ADDoctor
             string[] pal = { DashboardService.Blue, DashboardService.Teal, DashboardService.Purple, DashboardService.Orange, DashboardService.Pink, DashboardService.Green, DashboardService.Amber, DashboardService.Slate };
             for (int i = 0; i < c.OSBreakdown.Count && i < 10; i++)
                 os.Add(new DashItem(c.OSBreakdown[i].OS ?? "Unknown", c.OSBreakdown[i].Count, pal[i % pal.Length], null));
-            w.Children.Add(Card("Operating systems", Glyph.Computer, os.Count > 0 ? Charts.Bars(os, null) : (UIElement)U.Dim("Not collected.", 12.5), 460));
+            w.Add(Card("Operating systems", Glyph.Computer, os.Count > 0 ? Charts.Bars(os, null) : (UIElement)U.Dim("Not collected.", 12.5), 460));
             sp.Children.Add(w);
 
             List<GridRow> un = new List<GridRow>();
@@ -789,8 +782,9 @@ namespace ADDoctor
         {
             DomainAudit.SecurityInfo s = r.Data.Security;
             DomainAudit.PasswordPolicyInfo p = s.PasswordPolicy;
-            WrapPanel w = new WrapPanel();
-            w.Children.Add(Card("Default password policy", Glyph.Lock, Kv(
+            FillPanel w = new FillPanel { FillLast = true };
+            w.Margin = new Thickness(0, 0, -12, 0);
+            w.Add(Card("Default password policy", Glyph.Lock, Kv(
                 Pair("Minimum length", p.MinLength + " characters"),
                 Pair("Complexity", p.Complexity ? "On" : "Off"),
                 Pair("Maximum age", p.MaxAgeDays == 0 ? "Never expires" : p.MaxAgeDays + " days"),
@@ -799,7 +793,7 @@ namespace ADDoctor
                 Pair("Reversible encryption", p.ReversibleEncryption ? "On" : "Off"),
                 Pair("Fine-grained policies", N(s.FGPPCount))), 460));
             string laps = !s.LapsWindows && !s.LapsLegacy ? "Not deployed" : (s.LapsWindows && s.LapsLegacy ? "Windows LAPS and legacy LAPS" : s.LapsWindows ? "Windows LAPS" : "Legacy LAPS");
-            w.Children.Add(Card("Domain features", Glyph.Shield, Kv(
+            w.Add(Card("Domain features", Glyph.Shield, Kv(
                 Pair("LAPS", laps),
                 Pair("LAPS coverage", s.LapsEligible > 0 ? N(s.LapsCovered) + " of " + N(s.LapsEligible) + " computers (" + (int)Math.Round(100.0 * s.LapsCovered / s.LapsEligible) + "%)" : "-"),
                 Pair("AD Recycle Bin", r.Data.Domain.RecycleBin == true ? "Enabled" : r.Data.Domain.RecycleBin == false ? "Not enabled" : "Not collected"),
@@ -980,11 +974,12 @@ namespace ADDoctor
         {
             // ---- severity tiles: click to filter, click again to show all
             filterHost.Children.Clear();
-            WrapPanel tiles = new WrapPanel();
+            FillPanel tiles = new FillPanel();
+            tiles.Margin = new Thickness(0, 0, -12, 0);
             foreach (string s in Sevs)
             {
                 string sev = s;
-                tiles.Children.Add(SevTile(sev, Count(sev, null), sevFilter == sev, delegate { sevFilter = sevFilter == sev ? null : sev; Render(); }));
+                tiles.Add(SevTile(sev, Count(sev, null), sevFilter == sev, delegate { sevFilter = sevFilter == sev ? null : sev; Render(); }));
             }
             filterHost.Children.Add(tiles);
 
@@ -1026,29 +1021,11 @@ namespace ADDoctor
 
         static Button SevTile(string sev, int count, bool selected, Action click)
         {
-            Button b = new Button();
-            Style st = U.S("TileBtn");
-            if (st != null) b.Style = st;
-            b.Width = 196;
-            if (selected) b.BorderBrush = Theme.Solid(SevHex(sev));
-            if (selected) b.BorderThickness = new Thickness(2);
-            StackPanel sp = new StackPanel();
-            Border ic = new Border();
-            ic.Width = 32; ic.Height = 32; ic.CornerRadius = new CornerRadius(8);
-            ic.HorizontalAlignment = HorizontalAlignment.Left;
-            ic.Background = count > 0 ? Tint(SevHex(sev)) : Theme.B("Surface2");
-            TextBlock g = U.Icon(sev == "Critical" ? Glyph.Error : sev == "Low" ? Glyph.Info : Glyph.Warning, 15, null);
-            g.Foreground = count > 0 ? Theme.Solid(SevFgHex(sev)) : Theme.B("TextDim");
-            g.HorizontalAlignment = HorizontalAlignment.Center;
-            ic.Child = g;
-            sp.Children.Add(ic);
-            TextBlock v = U.Text(N(count), 28, FontWeights.SemiBold, count > 0 ? null : "Text");
-            if (count > 0) v.Foreground = Theme.Solid(SevFgHex(sev));
-            v.Margin = new Thickness(0, 10, 0, 0);
-            sp.Children.Add(v);
-            sp.Children.Add(U.Text(sev, 13, FontWeights.SemiBold, "Text"));
-            sp.Children.Add(U.Dim(selected ? "showing only these" : count > 0 ? "click to show only these" : "none", 12));
-            b.Content = sp;
+            string hue = sev == "Critical" ? "Health" : sev == "High" ? "High" : sev == "Medium" ? "Warn" : "User";
+            Button b = U.StatTile(sev == "Critical" ? Glyph.Error : sev == "Low" ? Glyph.Info : Glyph.Warning, N(count), sev,
+                selected ? "showing only these" : count > 0 ? "click to show only these" : "none",
+                hue, count > 0 ? hue : null, 196);
+            if (selected) { b.BorderBrush = Theme.Solid(SevHex(sev)); b.BorderThickness = new Thickness(2); }
             b.ToolTip = sev + " findings: " + count;
             b.Click += delegate { click(); };
             return b;

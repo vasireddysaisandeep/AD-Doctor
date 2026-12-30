@@ -11,6 +11,9 @@ on:
       version:
         description: 'Version number only, e.g. 2.0.0'
         required: true
+      test_build:
+        description: 'Number of the test build, e.g. 1. Publishes a pre-release that the update check does not offer. Leave empty for a real release'
+        required: false
 
 permissions:
   contents: write
@@ -23,11 +26,13 @@ jobs:
         shell: bash
         env:
           INPUT: ${{ inputs.version }}
+          TEST: ${{ inputs.test_build }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             v=$(printf '%s' "$INPUT" | grep -oE '[0-9]+(\.[0-9]+)+' | head -1)
             if [ -z "$v" ]; then echo "::error::Type a version number such as 1.0.0"; exit 1; fi
-            echo "TAG=v$v" >> "$GITHUB_ENV"
+            t=$(printf '%s' "$TEST" | tr -cd '0-9')
+            echo "TAG=v$v${t:+-test$t}" >> "$GITHUB_ENV"
           else
             echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
           fi
@@ -39,7 +44,7 @@ jobs:
         run: |
           # the exe's file version comes from AssemblyVersion in src/Program.cs; a mismatch ships an exe that reports the wrong version
           code=$(grep -oE 'AssemblyVersion\("[0-9.]+"\)' src/Program.cs | grep -oE '[0-9]+(\.[0-9]+)+')
-          want="${TAG#v}"
+          want="${TAG#v}"; want="${want%%-*}"
           case "$want" in *.*.*.*) ;; *) want="$want.0" ;; esac
           if [ "$code" != "$want" ]; then
             echo "::error::src/Program.cs has AssemblyVersion $code but the release is $TAG. Update AssemblyVersion and AssemblyFileVersion to $want first."
@@ -68,6 +73,7 @@ jobs:
           tag_name: ${{ env.TAG }}
           name: AD Doctor ${{ env.TAG }}
           target_commitish: ${{ github.sha }}
+          prerelease: ${{ contains(env.TAG, '-test') }}
           body: "Built by Parityfox Services LLP.\n\nDownload the file below and run it. The program isn't code-signed, so Windows SmartScreen may say it's from an unknown publisher: choose **More info → Run anyway**."
           generate_release_notes: true
           fail_on_unmatched_files: true

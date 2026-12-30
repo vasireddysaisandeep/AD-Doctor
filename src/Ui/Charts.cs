@@ -59,7 +59,7 @@ namespace ADDoctor
             int total = 0;
             int nonZero = 0;
             foreach (DashItem i in items) { total += i.Count; if (i.Count > 0) nonZero++; }
-            double c = size / 2, R = size / 2, r = R * 0.64;
+            double c = size / 2, R = size / 2, r = R * 0.70;
             double gap = nonZero > 1 ? 1.6 : 0;
 
             if (total == 0)
@@ -95,7 +95,7 @@ namespace ADDoctor
             center.HorizontalAlignment = HorizontalAlignment.Center;
             center.VerticalAlignment = VerticalAlignment.Center;
             center.IsHitTestVisible = false;
-            TextBlock n = U.Text(total.ToString("N0", CultureInfo.CurrentCulture), size > 140 ? 24 : 18, FontWeights.SemiBold, "Text");
+            TextBlock n = U.Text(total.ToString("N0", CultureInfo.CurrentCulture), size > 140 ? 28 : 24, FontWeights.SemiBold, "Text");
             n.HorizontalAlignment = HorizontalAlignment.Center;
             TextBlock l = U.Dim(centerLabel, 11.5);
             l.HorizontalAlignment = HorizontalAlignment.Center;
@@ -114,10 +114,10 @@ namespace ADDoctor
             {
                 DashItem local = i;
                 Grid row = new Grid();
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(37) });
                 Border dot = new Border();
                 dot.Width = 10; dot.Height = 10; dot.CornerRadius = new CornerRadius(3);
                 dot.Background = Theme.Solid(i.Color);
@@ -139,8 +139,8 @@ namespace ADDoctor
             Grid g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            FrameworkElement d = Donut(items, 132, centerLabel, click);
-            d.Margin = new Thickness(0, 0, 18, 0);
+            FrameworkElement d = Donut(items, 120, centerLabel, click);
+            d.Margin = new Thickness(0, 0, 14, 0);
             d.VerticalAlignment = VerticalAlignment.Center;
             FrameworkElement l = Legend(items, click);
             l.VerticalAlignment = VerticalAlignment.Center;
@@ -151,7 +151,10 @@ namespace ADDoctor
         }
 
         /// <summary>Horizontal bars, longest first as given.</summary>
-        public static FrameworkElement Bars(List<DashItem> items, Action<DashItem> click)
+        public static FrameworkElement Bars(List<DashItem> items, Action<DashItem> click) { return Bars(items, click, null); }
+
+        /// <param name="brushKey">one colour for every bar, when the bars only compare sizes; null = each item's own colour</param>
+        public static FrameworkElement Bars(List<DashItem> items, Action<DashItem> click, string brushKey)
         {
             int max = 1;
             foreach (DashItem i in items) max = Math.Max(max, i.Count);
@@ -174,7 +177,8 @@ namespace ADDoctor
                 bg.SetResourceReference(Border.BackgroundProperty, "Surface2");
                 Border fill = new Border();
                 fill.CornerRadius = new CornerRadius(4);
-                fill.Background = Theme.Solid(i.Color);
+                if (brushKey == null) fill.Background = Theme.Solid(i.Color);
+                else fill.SetResourceReference(Border.BackgroundProperty, brushKey);
                 fill.HorizontalAlignment = HorizontalAlignment.Left;
                 double frac = (double)i.Count / max;
                 track.Children.Add(bg);

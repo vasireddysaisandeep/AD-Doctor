@@ -63,6 +63,9 @@ namespace ADDoctor
         /// <summary>Runs kept for the trend on the Health overview.</summary>
         public const int HistoryRuns = 10;
 
+        /// <summary>The setting that holds those runs, oldest first.</summary>
+        public static string HistoryKey(string domain) { return "audit.history." + (domain ?? "").ToLowerInvariant(); }
+
         /// <summary>
         /// Health score, 0-100: 100 with no findings, lower with each one. Weights: Critical 10, High 5, Medium 2, Low 0.5.
         /// The curve flattens, so large domains still move when findings are fixed (one High gives 91, ten Medium 71),
@@ -138,7 +141,7 @@ namespace ADDoctor
             Settings.Set(key, r.Findings.Count.ToString(CultureInfo.InvariantCulture) + "|" + r.Finished.ToString("o", CultureInfo.InvariantCulture));
 
             // counts by severity of the last runs, for the trend chart
-            string hkey = "audit.history." + (c.DomainDns ?? "").ToLowerInvariant();
+            string hkey = HistoryKey(c.DomainDns);
             foreach (string e in Settings.Get(hkey, "").Split('|'))
             {
                 RunStat s = RunStat.Parse(e);
