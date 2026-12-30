@@ -94,7 +94,19 @@ function Test-Sections([string]$mode) {
     if (-not (Find-Text 'The mailbox is full')) { Save-Picture 'user'; throw 'The user did not open' }
     Save-Picture "$mode-user"
     Write-Host "OK  $mode  one user"
-    $sections = 'Findings', 'Find a user', 'Entra ID', 'Exchange', 'SharePoint', 'OneDrive', 'Teams', 'Intune', 'Licenses', 'Sign-ins', 'Audit log', 'Usage', 'Email traffic', 'External sharing', 'Security alerts', 'Service health', 'Secure Score', 'Not collected'
+    # a number opens its report; sorting and opening a person work there
+    Click-Text 'Overview'
+    $number = Find-Text 'Entra ID, Can sign in: 14'   # can be below the edge of a small screen, so it is pressed without the mouse
+    if (-not $number) { throw 'The overview does not show the numbers of the tenant' }
+    $number.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 900
+    if (-not (Find-Text 'Users who can sign in')) { Save-Picture 'report'; throw 'The report did not open' }
+    Click-Text 'Department'
+    Save-Picture "$mode-report"
+    Click-Text 'Grady Archie' -Twice
+    if (-not (Find-Text 'Groups and teams')) { Save-Picture 'report'; throw 'The person did not open from the report' }
+    Write-Host "OK  $mode  one report"
+    $sections = 'Findings', 'Find a user', 'Detailed reports', 'Entra ID', 'Exchange', 'SharePoint', 'OneDrive', 'Teams', 'Intune', 'Licenses', 'Sign-ins', 'Audit log', 'Usage', 'Email traffic', 'External sharing', 'Security alerts', 'Service health', 'Secure Score', 'Not collected'
     foreach ($s in $sections) {
         Click-Text $s
         $item = Find-MenuItem $s

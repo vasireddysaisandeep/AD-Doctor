@@ -140,25 +140,6 @@ namespace ADDoctor
 
         static string Newest(int shown, int all, string text) { return all > shown ? text + " (newest " + N(shown) + " of " + N(all) + ")" : text; }
 
-        // ------------------------------------------------------------ overview
-
-        /// <summary>A row of tiles for the overview page. Nothing when no activity could be read.</summary>
-        public void Overview(StackPanel sp)
-        {
-            List<Button> t = new List<Button>();
-            if (d.SignIns != null)
-            {
-                int bad = d.SignIns.Count(s => s.Result == SignInResult.Failed);
-                t.Add(Tile(Glyph.Key, N(bad), "Failed sign-ins", Pct(bad, d.SignIns.Count) + " of all, last " + CloudData.SignInDays + " days", SectionPage.TileSev(SectionPage.Worst(Of(d, SignIns))), delegate { show(SignIns); }));
-            }
-            if (d.Audits != null) t.Add(Tile(Glyph.List, N(d.Audits.Count), "Admin and user changes", "last " + CloudData.AuditDays + " days", null, delegate { show(Audit); }));
-            if (d.Traces != null) { int q = d.Traces.Count(Stopped); t.Add(Tile(Glyph.Mail, N(q), "Spam and phishing", "last " + CloudData.MailDays + " days", null, delegate { show(Mail); })); }
-            if (d.Alerts != null) { int o = d.Alerts.Count(a => a.Open); t.Add(Tile(Glyph.Shield, N(o), "Open security alerts", o == 0 ? "nothing to do" : "from Microsoft Defender", o == 0 ? Severity.OK : Severity.Critical, delegate { show(Alerts); })); }
-            if (t.Count == 0) return;
-            sp.Children.Add(U.M(U.Text("Activity", 16, FontWeights.SemiBold, "Text"), 0, 18, 0, 10));
-            Tiles(sp, t.ToArray());
-        }
-
         static bool Stopped(MailTrace t) { return t.Status == "quarantined" || t.Status == "filteredAsSpam"; }
 
         // ------------------------------------------------------------ sign-ins

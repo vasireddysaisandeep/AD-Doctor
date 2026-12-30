@@ -46,7 +46,7 @@ static class CloudTests
         if (Environment.GetCommandLineArgs().Contains("/list"))
             foreach (Finding f in Read(new SampleTenant()).Findings) Console.WriteLine(f.Severity + " / " + f.Category + " / " + f.Title + " / " + string.Join("; ", f.Affected));
         if (Environment.GetCommandLineArgs().Contains("/live")) Live();
-        Permissions(); Parsing(); Sample(); Gaps(); Rules(); Healthy(); OneUser(); Activity(); Callback();
+        Permissions(); Parsing(); Sample(); Gaps(); Rules(); Healthy(); OneUser(); Activity(); Reports(); Callback();
         Console.WriteLine(passed + " passed, " + failed + " failed");
         return failed == 0 ? 0 : 1;
     }
@@ -269,6 +269,68 @@ static class CloudTests
         SampleTenant hidden = new SampleTenant();
         foreach (string key in hidden.Answers.Keys.Where(k => k.StartsWith("/reports/get")).ToArray()) hidden.Answers[key] = hidden.Answers[key].Replace("@", "");
         Check(Find(Read(hidden), "LICENSE-UNUSED") == null, "hidden names don't make licenses unused");
+    }
+
+    static List<CloudReportRow> Rows(CloudData d, string id) { return CloudReports.Find(id).Run(d); }
+    static string Names(CloudData d, string id) { return string.Join(",", Rows(d, id).Select(r => r.Text(0)).ToArray()); }
+
+    /// <summary>Every report runs on full, partial and empty data, and the ones that need care list the right things.</summary>
+    static void Reports()
+    {
+        CloudData d = Read(new SampleTenant());
+        Check(CloudReports.All.Count > 100 && CloudReports.All.Select(r => r.Id).Distinct().Count() == CloudReports.All.Count, "report IDs are unique: " + CloudReports.All.Count);
+        foreach (CloudReport r in CloudReports.All)
+        {
+            List<CloudReportRow> rows = r.Run(d);
+            Check(rows != null && rows.All(x => x.Values.Length == r.Columns.Length), r.Id + " runs on the sample");
+            Check(CloudReports.Categories.Contains(r.Category) && r.Title.Length > 0 && r.Description.Length > 0 && r.Columns.Any(c => c.Shown) && r.Columns.Select(c => c.Name).Distinct().Count() == r.Columns.Length, r.Id + " is complete");
+            for (int i = 0; i < r.Columns.Length; i++) { int c = i; rows.OrderBy(x => x.Values[c], Comparer<object>.Create(CloudReports.Compare)).ToList(); CloudReports.Count(rows, c); }
+        }
+        SampleTenant none = new SampleTenant();
+        none.Answers.Clear();
+        CloudData empty = Read(none);
+        foreach (CloudReport r in CloudReports.All) Check(r.Run(empty) == null, r.Id + " says that nothing was read instead of showing an empty list");
+        foreach (string key in new SampleTenant().Answers.Keys.ToArray())
+        {
+            SampleTenant t = new SampleTenant();
+            t.Answers.Remove(key);
+            CloudData part = Read(t);
+            try { foreach (CloudReport r in CloudReports.All) { List<CloudReportRow> rows = r.Run(part); if (rows != null) foreach (CloudReportRow x in rows) for (int i = 0; i < r.Columns.Length; i++) x.Text(i); } CloudReports.BirdsEye(part); }
+            catch (Exception ex) { Check(false, "reports without " + key + ": " + ex.Message); }
+        }
+
+        Check(Names(d, "users-nogroup") == "Admin (Megan Bowen),Admin (old MSP)", "in no group: " + Names(d, "users-nogroup"));
+        Check(Names(d, "users-badmanager") == "Nestor Wilke", "blocked manager: " + Names(d, "users-badmanager"));
+        Check(Names(d, "users-new") == "Nestor Wilke", "new users: " + Names(d, "users-new"));
+        Check(Names(d, "admins-nomfa") == "Admin (old MSP)" && Names(d, "mfa-weak") == "Alex Wilber" && Names(d, "mfa-passwordless") == "Lee Gu", "MFA reports");
+        Check(Names(d, "pw-same") == "Miriam Graham", "password never changed: " + Names(d, "pw-same"));
+        Check(Names(d, "groups-empty") == "Old project" && Names(d, "groups-nested") == "Printer access" && Names(d, "groups-badowner") == "Project Orion", "groups: " + Names(d, "groups-empty") + " / " + Names(d, "groups-nested") + " / " + Names(d, "groups-badowner"));
+        Check(!Names(d, "groups-noowner").Contains("VPN"), "synced groups aren't reported as ownerless");
+        Check(d.Groups.First(g => g.Id == "t8").OtherMembers == 1, "a device is counted apart from people");
+        Check(Rows(d, "users-deleted")[0].Text(1) == "joni.sherman@contoso.com" && Rows(d, "users-deleted")[0].Text(4) == "24", "deleted user keeps the old name: " + Rows(d, "users-deleted")[0].Text(4));
+        Check(Rows(d, "roles-app").Count == 2, "Microsoft's own apps are left out of app permissions");
+        Check(Names(d, "apps-redirect") == "Old intranet" && Names(d, "keys-old") == "Old intranet" && Names(d, "keys-soon") == "Payroll connector", "apps");
+        Check(Rows(d, "lic-assigned").Any(r => r.Text(1) == "Adele Vance" && r.Text(3) == "By group") && Rows(d, "lic-assigned").Any(r => r.Text(1) == "Lee Gu" && r.Text(3) == "Directly"), "license by group");
+        Check(Rows(d, "mail-old").Count == 1 && Rows(d, "devices-stale").Count == 2, "old protocols and unused devices");
+        Check(CloudReports.MembersOf(d.Groups.First(g => g.Id == "t1")).Run(d).Count == 5, "members of one group");
+        CloudReport users = CloudReports.Find("users");
+        Check(CloudReports.Count(users.Run(d), users.Column("Department")).First(k => k.Key == "IT").Value == 3, "breakdown by department");
+        foreach (CloudReport r in CloudReports.All) Check(r.Count(d) == r.Run(d).Count, r.Id + " counts what it lists");
+        List<CloudReports.Service> eye = CloudReports.BirdsEye(d);
+        Check(eye.Count == 9 && eye.All(s => s.Blocks.Count > 0 && s.Blocks.All(b => b.Head.Count != null && b.Facts.All(f => f.Count != null))), "bird's-eye view is complete");
+        Check(eye.SelectMany(s => s.Areas).All(a => d.Findings.Any(f => f.Category == a)), "bird's-eye view uses the names of the findings");
+        Check(eye[1].Blocks[0].Percent == 80 && CloudReports.BirdsEye(empty).All(s => s.Blocks.All(b => b.Head.Count == null && b.Percent == null)), "share with MFA: " + eye[1].Blocks[0].Percent);
+
+        Check(CloudReports.Compare(null, "Never") < 0 && CloudReports.Compare("Never", DateTime.UtcNow) < 0 && CloudReports.Compare(DateTime.UtcNow.AddDays(-9), DateTime.UtcNow) < 0 && CloudReports.Compare(new ByteSize(900), new ByteSize(5L << 30)) < 0, "cells sort by value");
+
+        // more members than Graph lists with a group: they are read one group at a time
+        SampleTenant big = new SampleTenant();
+        big.Answers["/groups"] = "{\"value\":[{\"id\":\"big\",\"displayName\":\"Big\",\"members\":[" + string.Join(",", Enumerable.Range(0, 20).Select(i => "{\"@odata.type\":\"#microsoft.graph.user\",\"id\":\"u01\"}").ToArray()) + "]}]}";
+        big.Answers["/groups/big/members"] = "{\"value\":[" + string.Join(",", Enumerable.Range(0, 45).Select(i => "{\"@odata.type\":\"#microsoft.graph.device\",\"id\":\"d" + i + "\"}").ToArray()) + "]}";
+        Check(Read(big).Groups[0].MemberIds.Count == 45, "large groups are read completely");
+        big.Answers.Remove("/groups/big/members");
+        CloudData cut = Read(big);
+        Check(cut.Groups[0].MembersCut && cut.Errors.Any(e => e.Check == "Members of large groups"), "a large group that can't be read is marked");
     }
 
     /// <summary>The browser's answer on localhost: unused connections and answers with another state are ignored.</summary>

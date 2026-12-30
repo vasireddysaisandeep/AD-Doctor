@@ -47,12 +47,12 @@ namespace ADDoctor.Cloud
                 Part("App registrations", ReadApps), Part("App permissions", ReadGrants), Part("Licenses", ReadSkus), Part("Mail domains", ReadDomains),
                 Part("Mailbox usage", ReadMailboxes), Part("OneDrive usage", ReadDrives), Part("SharePoint site usage", ReadSites),
                 Part("SharePoint and OneDrive settings", delegate { d.SharePoint = g.Get("/admin/sharepoint/settings"); }),
-                Part("Teams", ReadTeams), Part("Intune devices", ReadDevices), Part("Intune compliance policies", ReadCompliance),
+                Part("Groups and Teams", ReadTeams), Part("Intune devices", ReadDevices), Part("Intune compliance policies", ReadCompliance),
                 Part("Intune compliance settings", delegate { d.NoPolicyMeansNoncompliant = g.Get("/deviceManagement?$select=settings")["settings"]["secureByDefault"].Bool; }),
                 Part("Apple push certificate", ReadApns), Part("Apple app tokens", ReadVpp),
                 Part("Service health", ReadHealth), Part("Microsoft Secure Score", ReadScore)
             };
-            parts = parts.Concat(ActivityParts()).ToArray();
+            parts = parts.Concat(DirectoryParts()).Concat(ActivityParts()).ToArray();
             int done = 0;
             // Graph throttles per app and tenant: a few reads at a time is faster than many
             Parallel.ForEach(parts, new ParallelOptions { MaxDegreeOfParallelism = 4 }, delegate (KeyValuePair<string, Action> p)
@@ -93,7 +93,7 @@ namespace ADDoctor.Cloud
         void ReadUsers()
         {
             const string fields = "/users?$select=id,displayName,userPrincipalName,accountEnabled,userType,createdDateTime,usageLocation," +
-                "onPremisesSyncEnabled,onPremisesProvisioningErrors,assignedLicenses,licenseAssignmentStates";
+                "onPremisesSyncEnabled,onPremisesProvisioningErrors,assignedLicenses,licenseAssignmentStates" + ProfileFields;
             List<JNode> l;
             try
             {
@@ -126,6 +126,7 @@ namespace ADDoctor.Cloud
                 }
                 foreach (JNode a in n["onPremisesProvisioningErrors"].Items)
                     u.SyncErrors.Add((a["category"].Str ?? "Error") + " on " + (a["propertyCausingError"].Str ?? "an attribute") + (a["value"].Str == null ? "" : ": " + a["value"].Str));
+                ReadProfile(u, n);
                 users.Add(u);
             }
             d.Users = users;
@@ -207,29 +208,15 @@ namespace ADDoctor.Cloud
             d.Policies = list;
         }
 
-        void ReadApps()
-        {
-            List<CloudApp> apps = new List<CloudApp>();
-            foreach (JNode n in All("/applications?$select=id,displayName,passwordCredentials,keyCredentials&$top=999", "App registrations"))
-            {
-                CloudApp a = new CloudApp();
-                a.Name = n["displayName"].Str ?? "(no name)";
-                foreach (JNode c in n["passwordCredentials"].Items.Concat(n["keyCredentials"].Items))
-                {
-                    a.Credentials++;
-                    a.LastExpiry = Latest(a.LastExpiry, c["endDateTime"].Date);
-                }
-                apps.Add(a);
-            }
-            d.Apps = apps;
-        }
-
         const string MicrosoftTenant = "f8cdef31-a31e-4b4a-93e4-5f571e91255a";
 
         void ReadGrants()
         {
             Dictionary<string, JNode> apps = new Dictionary<string, JNode>();
-            foreach (JNode n in All("/servicePrincipals?$select=id,displayName,appOwnerOrganizationId&$top=999", "Enterprise apps")) apps[n["id"].Str ?? ""] = n;
+            foreach (JNode n in All("/servicePrincipals?$select=id,appId,displayName,appOwnerOrganizationId,accountEnabled,servicePrincipalType,preferredSingleSignOnMode,appRoleAssignmentRequired,passwordCredentials,keyCredentials&$top=999", "Enterprise apps")) apps[n["id"].Str ?? ""] = n;
+            d.EnterpriseApps = apps.Values.Select(Enterprise).OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            try { ReadAppRoles(apps.Values); }
+            catch (GraphException ex) { d.Error("Permissions of apps", GraphClient.Explain(ex, Roles)); }
             Dictionary<string, AppGrant> grants = new Dictionary<string, AppGrant>();
             foreach (JNode n in All("/oauth2PermissionGrants?$top=999", "App permissions"))
             {
@@ -357,15 +344,9 @@ namespace ADDoctor.Cloud
         void ReadTeams()
         {
             Dictionary<string, CloudTeam> byId = new Dictionary<string, CloudTeam>(StringComparer.OrdinalIgnoreCase);
-            foreach (JNode n in All("/groups?$filter=resourceProvisioningOptions/Any(x:x%20eq%20'Team')&$select=id,displayName,visibility,createdDateTime&$expand=owners($select=id)", "Teams"))
-            {
-                CloudTeam t = new CloudTeam();
-                t.Id = n["id"].Str ?? ""; t.Name = n["displayName"].Str ?? t.Id;
-                t.Public = (n["visibility"].Str ?? "").Equals("Public", StringComparison.OrdinalIgnoreCase);
-                t.Created = n["createdDateTime"].Date;
-                foreach (JNode o in n["owners"].Items) t.OwnerIds.Add(o["id"].Str);
-                byId[t.Id] = t;
-            }
+            ReadGroups();
+            foreach (CloudGroup x in d.Groups.Where(x => x.IsTeam))
+                byId[x.Id] = new CloudTeam { Id = x.Id, Name = x.Name, Public = (x.Visibility ?? "").Equals("Public", StringComparison.OrdinalIgnoreCase), Created = x.Created, OwnerIds = x.OwnerIds, Group = x };
             d.Teams = byId.Values.OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
             try
             {
@@ -375,6 +356,7 @@ namespace ADDoctor.Cloud
                     if (!byId.TryGetValue(Col(r, "Team Id"), out t)) continue;
                     t.InReport = true;
                     t.Guests = (int)Num(r, "Guests");
+                    t.ActiveUsers = (int)Num(r, "Active Users"); t.Channels = (int)Num(r, "Active Channels");
                     t.LastActivity = JNode.ParseDate(Col(r, "Last Activity Date"));
                 }
             }
@@ -385,12 +367,13 @@ namespace ADDoctor.Cloud
 
         void ReadDevices()
         {
-            d.Devices = All("/deviceManagement/managedDevices?$select=id,deviceName,userPrincipalName,operatingSystem,osVersion,complianceState,lastSyncDateTime,isEncrypted,jailBroken", "Intune devices")
+            d.Devices = All("/deviceManagement/managedDevices?$select=id,deviceName,userPrincipalName,operatingSystem,osVersion,complianceState,lastSyncDateTime,isEncrypted,jailBroken,manufacturer,model,serialNumber,enrolledDateTime,managedDeviceOwnerType,totalStorageSpaceInBytes,freeStorageSpaceInBytes", "Intune devices")
                 .Select(n => new CloudDevice
                 {
                     Name = n["deviceName"].Str ?? "(no name)", Owner = n["userPrincipalName"].Str ?? "", Os = n["operatingSystem"].Str, Version = n["osVersion"].Str,
                     Compliance = n["complianceState"].Str, LastSync = n["lastSyncDateTime"].Date, Encrypted = n["isEncrypted"].Bool,
-                    Jailbroken = (n["jailBroken"].Str ?? "").Equals("True", StringComparison.OrdinalIgnoreCase)
+                    Maker = n["manufacturer"].Str, Model = n["model"].Str, Serial = n["serialNumber"].Str, Enrolled = n["enrolledDateTime"].Date, Ownership = n["managedDeviceOwnerType"].Str,
+                    Disk = (long)n["totalStorageSpaceInBytes"].Num, Free = (long)n["freeStorageSpaceInBytes"].Num, Jailbroken = (n["jailBroken"].Str ?? "").Equals("True", StringComparison.OrdinalIgnoreCase)
                 }).ToList();
         }
 
@@ -473,6 +456,7 @@ namespace ADDoctor.Cloud
             if (d.NamesHidden)
                 d.Error("Names in usage reports", "The tenant hides user, group and site names in reports, so mailbox, OneDrive and site problems can't be tied to a name. To show them: " + CloudText.ShowNames);
             if (d.Teams != null) foreach (CloudTeam t in d.Teams) t.ActiveOwners = t.OwnerIds.Count;
+            JoinDirectory();
             if (d.Users == null) { JoinActivity(null); return; }
 
             Dictionary<string, CloudUser> byId = new Dictionary<string, CloudUser>(StringComparer.OrdinalIgnoreCase), byUpn = new Dictionary<string, CloudUser>(StringComparer.OrdinalIgnoreCase);

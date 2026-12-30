@@ -44,7 +44,7 @@ namespace ADDoctor
         public GridRow WithTag(object t) { Tag = t; return this; }
 
         /// <summary>The first n cells, as shown (used by the CSV export).</summary>
-        public string[] Cells(int n)
+        public virtual string[] Cells(int n)
         {
             string[] all = { C0, C1, C2, C3, C4, C5, C6, C7, C8, C9 };
             Array.Resize(ref all, Math.Min(n, all.Length));

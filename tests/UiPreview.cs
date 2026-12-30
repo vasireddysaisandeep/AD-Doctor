@@ -82,7 +82,15 @@ namespace ADDoctor
                 Save("m365", 1520, 940);
                 object cloudView = typeof(CloudPage).GetField("view", Any).GetValue(Get("cloud"));
                 SectionPage cloudPage = (SectionPage)typeof(CloudView).GetField("page", Any).GetValue(cloudView);
+                cloudPage.Show("Overview"); Save("m365-overview", 1520, 2100);
                 foreach (string s in CloudInsights.Sections) { cloudPage.Show(s); Save("m365-" + s.ToLowerInvariant().Replace(' ', '-'), 1520, 1700); }
+                cloudPage.Show(CloudReportsView.Section); Save("m365-reports", 1520, 1700);
+                object cloudReports = typeof(CloudView).GetField("reports", Any).GetValue(cloudView);
+                foreach (string id in new string[] { "users", "mfa", "groups", "lic-assigned", "audit" })
+                {
+                    typeof(CloudReportsView).GetMethod("Open", Any).Invoke(cloudReports, new object[] { id });
+                    Save("m365-report-" + id, 1520, 940);
+                }
                 typeof(CloudView).GetMethod("Open", Any).Invoke(cloudView, new object[] { "user", "grady.archie@contoso.com" });
                 Save("m365-one-user", 1520, 2200);
                 ((RadioButton)Get("navUsers")).IsChecked = true;
