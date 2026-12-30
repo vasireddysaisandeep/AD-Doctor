@@ -21,7 +21,7 @@ namespace ADDoctor
     }
 
     /// <summary>"Detailed reports" of the Microsoft 365 page: the list of reports, and one open report with breakdown, filter, columns and export.</summary>
-    class CloudReportsView
+    public class CloudReportsView
     {
         public const string Section = "Detailed reports";
 
