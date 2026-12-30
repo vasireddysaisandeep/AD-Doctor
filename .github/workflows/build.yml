@@ -21,6 +21,10 @@ jobs:
           call build.bat < NUL
           if not exist bin\ADDoctor.exe exit /b 1
 
+      - name: Test the reports and the CSV export
+        shell: cmd
+        run: call tests\run-report-tests.bat
+
       - name: Check the window fits a small screen
         shell: powershell
         run: ./packaging/window-size-test.ps1

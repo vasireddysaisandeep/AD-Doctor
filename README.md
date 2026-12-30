@@ -22,6 +22,7 @@ Built by **Parityfox Services LLP**.
 - **Dashboard.** Counts, donut and bar charts and live lists for the whole domain. Every tile, slice, bar and row opens the objects behind it.
 - **Health.** A read-only security and configuration check of the domain, its DCs, replication, privileged access, accounts, Group Policy, security settings, sites and trusts, DNS and DHCP. You get a 0-100 score with a grade, a trend over the last 10 runs, and a card for every finding with the fix and the affected objects.
 - **Compliance.** The Health results mapped to ISO 27001, NIST SP 800-53, NIST CSF 2.0, SOC 2, PCI DSS v4, HIPAA, CERT-In, GDPR and DPDP, control by control, with a CSV export.
+- **Reports.** 50 ready-made lists over the whole domain: users, passwords, admin accounts, groups, computers, OUs, contacts, printers and security. Filter them and export them to CSV.
 - **Object view.** Full detail for any user, computer, group or GPO: issue cards with one-click fixes, logon data from every DC, nested membership, applied GPOs, lockout sources, change history, BitLocker keys and every attribute decoded.
 - **Delegation.** Who can do what in the domain, decoded into readable permissions, with sensitive rights highlighted and groups expandable to the people in them.
 - **DNS and DHCP.** Servers, zones, records, scavenging and forwarders; DHCP servers, scopes, leases, reservations, failover and options. Read and manage them without RSAT.
@@ -61,7 +62,7 @@ AD Doctor connects to the domain of the PC it runs on, as the signed-in user. Th
 - the **Full access / Read-only** mode switch. *Read-only* hides every change action, DNS and DHCP changes included, and your choice is remembered.
 - the **Light / Dark / System** theme switch. *System* follows Windows and switches live, and your choice is remembered.
 
-The sidebar holds **Dashboard, Health, Users, Computers, Groups, Group Policy, DHCP, DNS** and **Delegation**, followed by the quick lists. It can collapse to a narrow rail of icons.
+The sidebar holds **Dashboard, Health, Reports, Users, Computers, Groups, Group Policy, DHCP, DNS** and **Delegation**, followed by the quick lists. It can collapse to a narrow rail of icons.
 
 Just above the domain name, the mode button always shows whether AD Doctor is in **Read-only** (amber, with a lock) or **Full access**. Click it to switch. Started with `/readonly`, it stays on Read-only.
 
@@ -72,7 +73,7 @@ Just above the domain name, the mode button always shows whether AD Doctor is in
 | F5 | Refresh |
 | Alt+Left | Back |
 
-Double-click a row in any table to open that object.
+Double-click a row in any table to open that object. **Export CSV** saves a list for Excel the way you see it, filtered and sorted. It is above or beside the bigger lists, and in the right-click menu of every table.
 
 ## Dashboard
 
@@ -145,6 +146,27 @@ Each area has its own section with its findings and the data behind them:
 - **Thresholds.** Where a framework sets a number, the default domain password policy is compared with it: PCI DSS 8.3.6 (12 characters), 8.3.4 (lockout within 10 attempts), 8.3.7 (history of 4), 8.3.9 (90-day change where passwords are the only factor), 8.2.6 (90-day inactive accounts), and CERT-In RPP.1 and RPP.2 (lockout within 3 to 5 attempts).
 - **Not assessed** is always shown, never hidden: when a check could not run, or when a control is outside what AD Doctor reads (logging, time source, MFA). A control that passed while some of its checks could not run is marked *partly assessed*.
 - **Not a certification.** The results are evidence for the Active Directory, DNS and DHCP part of each control, not an audit opinion. GDPR and DPDP name no technical settings, so the checks are mapped to their security-safeguard obligations.
+
+## Reports
+
+**Reports** lists objects from the whole domain, without the 1,000-row limit of the search. Pick a report, filter it, double-click a row to open the object, or choose **Export CSV**. The file also has columns that don't fit on the screen, such as e-mail, location and distinguished name. Reports are read-only.
+
+| Category | Reports |
+|---|---|
+| Users | All, recently created, about to expire, expired, inactive for 90 days, never signed in, disabled, locked out, without a manager, without an e-mail address, service accounts |
+| Passwords | Details of all users, about to expire, expired, recently changed, older than 180 days, never expires, not required, reversible encryption |
+| Admin accounts | All (nested groups included), with old passwords, inactive |
+| Groups | All, without a manager, empty, security, distribution, recently created |
+| Computers | All, servers, inactive, disabled, unsupported operating systems, recently joined, trusted for delegation |
+| Organizational units | All with their contents, empty, not protected from deletion, blocking inheritance, with linked GPOs |
+| Contacts | All, without e-mail or phone, recently changed, who are managers |
+| Printers | All published printers, color, black-and-white, recently changed |
+| Security | Accounts without AES encryption, who can copy all passwords (DCSync) |
+
+Good to know:
+
+- *Last sign-in* comes from an attribute that domain controllers share only every 9 to 14 days, so it can be two weeks behind. The object view asks every DC for the exact time.
+- Text that Excel would run as a formula gets an apostrophe in front in the CSV file.
 
 ## Object view
 
@@ -239,7 +261,7 @@ Available in *Full access* mode:
 
 | Feature | What's needed |
 |---|---|
-| Dashboard, object view, Delegation | Any domain user (read access) |
+| Dashboard, Reports, object view, Delegation | Any domain user (read access) |
 | LAPS and PSO details | Delegated read rights |
 | BitLocker recovery keys | Read access to `msFVE-RecoveryInformation` (Domain Admins by default) |
 | BitLocker live status | Device online, WMI/RPC (port 135) reachable, local admin on the device |
@@ -273,6 +295,7 @@ Open an issue with what you clicked, what you expected and what happened. For He
 
 - Each object view tab is a class that implements `IDetailPage` (`src\Ui\Pages.cs`). Write the class and add it to `PageRegistry.Pages`.
 - Dashboard data comes from `DashboardService` and is drawn by `DashboardView`. The charts in `Charts.cs` take any list of `DashItem`.
+- Reports are defined in `src\ReportService.cs`: a title, the columns, an LDAP filter and a rule. `tests\run-report-tests.bat` checks them without a domain.
 - Health checks are collected in `src\Audit` and `src\Network\NetChecks.cs`. Each finding has a stable ID that `src\Compliance\Frameworks.cs` maps to framework controls.
 - Colours are named theme brushes in `Theme.cs`.
 
@@ -294,6 +317,8 @@ src/
   UpdateCheck.cs        start-up check of the latest GitHub release (portable EXE only)
   AppPackage.cs         Microsoft Store install or portable EXE, and where settings and logs go
   DashboardService.cs   domain-wide statistics
+  ReportService.cs      the reports: filters, rules and rows
+  CsvText.cs            CSV text for every export
   AdActions.cs          fix actions and the action log
   AdDecode.cs, ObjectDetails.cs, Models.cs
   Network/
@@ -316,6 +341,8 @@ src/
     DnsView.cs          DNS page
     DhcpView.cs         DHCP page
     SectionPage.cs      page with a section menu, shared by DNS and DHCP
+    ReportsView.cs      Reports page
+    CsvFile.cs          Export CSV for any table
     NetDialogs.cs       zone/scope picker, new record, new reservation
     Pages.cs            object view tabs (IDetailPage)
     ObjectKpis.cs       number tiles in the object view
@@ -325,4 +352,5 @@ src/
     Dialogs.cs          themed dialogs: confirm, connect, password, pickers
     Theme.cs, Styles.cs themes, control templates, settings
     HtmlReport.cs       object HTML export
+tests/                  tests of the reports and the CSV export
 ```
