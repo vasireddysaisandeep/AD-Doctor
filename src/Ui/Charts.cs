@@ -364,8 +364,8 @@ namespace ADDoctor
                 Grid.SetRow(slot, 1); Grid.SetColumn(slot, i);
                 StackPanel stack = new StackPanel();
                 stack.VerticalAlignment = VerticalAlignment.Bottom;
-                stack.HorizontalAlignment = HorizontalAlignment.Center;
-                stack.Width = 22;
+                stack.MaxWidth = 22;   // centred; narrower when there are many columns
+                stack.Margin = new Thickness(1, 0, 1, 0);
                 stack.Opacity = c.Highlight ? 1 : 0.8;
                 List<Border> parts = new List<Border>();
                 List<DashItem> shown = new List<DashItem>();

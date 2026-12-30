@@ -37,6 +37,10 @@ jobs:
         shell: cmd
         run: call tests\run-report-tests.bat
 
+      - name: Test the Activity page with real events
+        shell: powershell
+        run: ./tests/activity-log-test.ps1
+
       - name: Test the Microsoft 365 checks
         shell: cmd
         run: call tests\run-tests.bat

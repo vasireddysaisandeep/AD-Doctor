@@ -76,6 +76,14 @@ namespace ADDoctor
                 audit.Section = "Compliance"; Call("RenderAudit"); Save("compliance", 1520, 940);
                 Call("ShowNet", "DNS", false); Save("dns", 1520, 940);
                 Call("ShowNet", "Reports", false); Save("reports", 1520, 940);
+                foreach (string page in new string[] { ActivityView.Overview, ActivityView.SignIns, ActivityView.Failures, ActivityView.OldProtocols, ActivityView.Lockouts, ActivityView.Sensitive, ActivityView.AllChanges, ActivityView.Coverage })
+                {
+                    ActivityState st = Activity(24 * 7);
+                    st.Section = page;
+                    Set("activity", st);
+                    Call("ShowNet", "Activity", false); Save("activity-" + page.ToLowerInvariant().Replace(' ', '-'), 1520, 940);
+                    if (!dark && (page == ActivityView.Overview || page == ActivityView.SignIns)) Save("activity-" + page.ToLowerInvariant() + "-laptop", 1024, 640);
+                }
                 Call("ShowNet", "M365", false);
                 typeof(CloudPage).GetMethod("ShowSample", Any).Invoke(Get("cloud"), null);
                 WaitForSample();
@@ -307,6 +315,53 @@ namespace ADDoctor
             for (int i = 5; i >= 0; i--)
                 r.History.Add(new RunStat { Run = now.AddDays(-7 * i).ToUniversalTime(), Critical = i / 2, High = r.Count("High") + i / 2, Medium = r.Count("Medium") + i, Low = r.Count("Low") });
             return r;
+        }
+
+        static ActivityState Activity(int hours)
+        {
+            DateTime now = DateTime.Now;
+            ActivityData d = new ActivityData { Hours = hours, To = now, From = now.AddHours(-hours), Topics = ActivityRules.NewTopics() };
+            Random rnd = new Random(7);
+            foreach (string dc in new string[] { "DC01", "DC02", "DC03" })
+            {
+                d.Dcs.Add(dc); d.Read.Add(dc);
+                d.Logs.Add(new ActivityLog { Dc = dc, Oldest = now.AddDays(dc == "DC03" ? -4.2 : -19), Records = 812345, Bytes = 512L << 20, MaxBytes = 1024L << 20, Mode = "Overwrites the oldest" });
+                foreach (AuditTopic t in d.Topics) if (t.Name.IndexOf("Distribution") < 0 && !(dc == "DC03" && t.Name.StartsWith("Failed"))) t.SeenOn.Add(dc);
+            }
+            d.Notes.Add("The Security log of DC03 goes back only to " + now.AddDays(-4.2).ToString("yyyy-MM-dd HH:mm") + ". Anything older is gone. A larger log keeps more.");
+            string[] from = { "LAP-0212", "MAIL-GW", "10.20.4.17", "10.20.7.88", "APP01" };
+            for (int i = 0; i < 240; i++)
+            {
+                string reason = ActivityRules.Reasons[Math.Min(4, (int)(rnd.NextDouble() * rnd.NextDouble() * 6))];
+                d.Failures.Add(new ActivityItem { Id = 4771, Time = now.AddHours(-hours * rnd.NextDouble()), Dc = "DC0" + rnd.Next(1, 4), What = i % 4 == 0 ? "NTLM" : "Kerberos", Reason = reason, Detail = reason == ActivityRules.WrongPassword ? "Bad password" : reason,
+                    Target = reason == ActivityRules.UnknownUser ? "test" + rnd.Next(20) : People[(int)(People.Length * rnd.NextDouble() * rnd.NextDouble())].ToLowerInvariant().Replace(' ', '.'), Source = from[rnd.Next(from.Length)] });
+            }
+            d.Failures.Sort((a, b) => b.Time.CompareTo(a.Time));
+            for (int i = 0; i < 9; i++)
+                d.Lockouts.Add(new ActivityItem { Id = 4740, Time = now.AddHours(-hours * (i + 0.4) / 9), Dc = "DC01", Area = ActivityRules.Users, Target = i % 3 == 0 ? "farah.khan" : "ananya.rao", Source = i % 3 == 0 ? "MAIL-GW" : "LAP-0212", By = i % 2 == 0 ? "CORP\\helpdesk1" : "", Detail = i % 2 == 0 ? "Unlocked 2026-12-29 09:12" : "" });
+            string[][] c = { new string[] { ActivityRules.Groups, ActivityRules.Added, "Domain Admins", "Nikhil Verma", "CORP\\karan.shah", "x" }, new string[] { ActivityRules.Users, "User created", "olivia.stone", "", "CORP\\helpdesk1", "" },
+                new string[] { ActivityRules.Users, "Password reset", "daniel.evans", "", "CORP\\helpdesk1", "" }, new string[] { ActivityRules.OusGpos, "GPO changed", "Workstation baseline", "Settings edited", "CORP\\karan.shah", "" },
+                new string[] { ActivityRules.Users, "User changed", "svc-sql", "No Kerberos pre-authentication: on", "CORP\\karan.shah", "x" }, new string[] { ActivityRules.Computers, "Computer created", "LAP-0344$", "", "CORP\\join-svc", "" },
+                new string[] { ActivityRules.Policy, "Password policy changed", "corp.contoso.com", "Lockout after 10", "CORP\\administrator", "x" }, new string[] { ActivityRules.OusGpos, "OU moved", "Contractors", "From Sales to the domain root", "CORP\\karan.shah", "" },
+                new string[] { ActivityRules.Permissions, "Permissions changed", "Finance", "OU", "CORP\\administrator", "" }, new string[] { ActivityRules.Groups, ActivityRules.Removed, "CRM Users", "Jia Wei", "CORP\\helpdesk2", "" } };
+            for (int i = 0; i < 64; i++)
+            {
+                string[] x = c[i < 10 ? i : rnd.Next(c.Length)];
+                d.Changes.Add(new ActivityItem { Id = x[1] == "User created" ? 4720 : x[1] == "Password reset" ? 4724 : 1, Time = now.AddHours(-hours * (i + rnd.NextDouble()) / 64), Dc = "DC01", Area = x[0], What = x[1], Target = x[2], Detail = x[3], By = x[4], Admin = x[5] == "x" });
+            }
+            SignInData s = new SignInData { Hours = hours, To = now, From = d.From };
+            for (int i = 0; i < 1800; i++)
+            {
+                DateTime t = now.Date.AddDays(-rnd.Next(hours / 24)).AddHours(8 + 10 * rnd.NextDouble());
+                RawEvent r = new RawEvent { Id = i % 9 == 0 ? 4776 : 4768, Time = t > now ? now : t, Dc = "DC01" };
+                r.Data["TargetUserName"] = People[rnd.Next(People.Length)].ToLowerInvariant().Replace(' ', '.');
+                r.Data["TicketEncryptionType"] = r.Data["TargetUserName"] == "svc-sql" ? "0x17" : "0x12";
+                r.Data["IpAddress"] = "::ffff:10.20.4." + (10 + rnd.Next(5)); r.Data["Workstation"] = "APP0" + rnd.Next(1, 3);
+                ActivityRules.AddSignIn(s, r);
+            }
+            ActivityState st = new ActivityState { Hours = hours };
+            st.Data[hours] = d; st.SignIns[hours] = s;
+            return st;
         }
 
         static DnsData Dns()

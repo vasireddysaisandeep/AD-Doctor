@@ -27,7 +27,7 @@ namespace ADDoctor
             { 4756, "Member added (universal group)" }, { 4757, "Member removed (universal group)" }, { 4758, "Universal group deleted" }
         };
 
-        static readonly Dictionary<string, string> Codes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        internal static readonly Dictionary<string, string> Codes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             { "0x6", "unknown user name" }, { "0x12", "account disabled, expired, locked or outside logon hours" },
             { "0x17", "password expired" }, { "0x18", "BAD PASSWORD" }, { "0x25", "clock skew too great" },
@@ -154,7 +154,7 @@ namespace ADDoctor
             return result;
         }
 
-        static EventLogSession OpenSession(AdConnection c, string dc)
+        internal static EventLogSession OpenSession(AdConnection c, string dc)
         {
             if (string.IsNullOrEmpty(c.User)) return new EventLogSession(dc);
             string domain = "", user = c.User;
@@ -260,13 +260,13 @@ namespace ADDoctor
             return e;
         }
 
-        static string Get(Dictionary<string, string> d, string k)
+        internal static string Get(Dictionary<string, string> d, string k)
         {
             string v;
             return d.TryGetValue(k, out v) && v != null ? v.Trim() : "";
         }
 
-        static string Ip(string s)
+        internal static string Ip(string s)
         {
             if (s.StartsWith("::ffff:", StringComparison.OrdinalIgnoreCase)) s = s.Substring(7);
             return s == "-" ? "" : s;

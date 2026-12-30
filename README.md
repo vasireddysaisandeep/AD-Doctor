@@ -22,6 +22,7 @@ Built by **Parityfox Services LLP**.
 - **Dashboard.** Counts, donut and bar charts and live lists for the whole domain. Every tile, slice, bar and row opens the objects behind it.
 - **Health.** A read-only security and configuration check of the domain, its DCs, replication, privileged access, accounts, Group Policy, security settings, sites and trusts, DNS and DHCP. You get a 0-100 score with a grade, a trend over the last 10 runs, and a card for every finding with the fix and the affected objects.
 - **Compliance.** The Health results mapped to ISO 27001, NIST SP 800-53, NIST CSF 2.0, SOC 2, PCI DSS v4, HIPAA, CERT-In, GDPR and DPDP, control by control, with a CSV export.
+- **Activity.** Sign-ins, failed sign-ins, lockouts and every change in the whole domain for the last 24 hours, 7 days or 30 days, with who did it and from where.
 - **Reports.** 50 ready-made lists over the whole domain: users, passwords, admin accounts, groups, computers, OUs, contacts, printers and security. Filter them and export them to CSV.
 - **Object view.** Full detail for any user, computer, group or GPO: issue cards with one-click fixes, logon data from every DC, nested membership, applied GPOs, lockout sources, change history, BitLocker keys and every attribute decoded.
 - **Delegation.** Who can do what in the domain, decoded into readable permissions, with sensitive rights highlighted and groups expandable to the people in them.
@@ -77,7 +78,7 @@ With *On-premises* or *Hybrid*, AD Doctor connects to the domain of the PC it ru
 - the **On-premises / Cloud / Hybrid** menu switch
 - the **Light / Dark / System** theme switch. *System* follows Windows and switches live, and your choice is remembered.
 
-The sidebar holds **Dashboard, Health, Reports, Users, Computers, Groups, Group Policy, DHCP, DNS, Delegation** and **Microsoft 365**, followed by the quick lists. *On-premises* leaves out Microsoft 365, and *Cloud* shows only the [Microsoft 365 sections](#microsoft-365). It can collapse to a narrow rail of icons.
+The sidebar holds **Dashboard, Health, Activity, Reports, Users, Computers, Groups, Group Policy, DHCP, DNS, Delegation** and **Microsoft 365**, followed by the quick lists. *On-premises* leaves out Microsoft 365, and *Cloud* shows only the [Microsoft 365 sections](#microsoft-365). It can collapse to a narrow rail of icons.
 
 Just above the domain name, the mode button always shows whether AD Doctor is in **Read-only** (amber, with a lock) or **Full access**. Click it to switch. Started with `/readonly`, it stays on Read-only.
 
@@ -161,6 +162,28 @@ Each area has its own section with its findings and the data behind them:
 - **Thresholds.** Where a framework sets a number, the default domain password policy is compared with it: PCI DSS 8.3.6 (12 characters), 8.3.4 (lockout within 10 attempts), 8.3.7 (history of 4), 8.3.9 (90-day change where passwords are the only factor), 8.2.6 (90-day inactive accounts), and CERT-In RPP.1 and RPP.2 (lockout within 3 to 5 attempts).
 - **Not assessed** is always shown, never hidden: when a check could not run, or when a control is outside what AD Doctor reads (logging, time source, MFA). A control that passed while some of its checks could not run is marked *partly assessed*.
 - **Not a certification.** The results are evidence for the Active Directory, DNS and DHCP part of each control, not an audit opinion. GDPR and DPDP name no technical settings, so the checks are mapped to their security-safeguard obligations.
+
+## Activity
+
+**Activity** shows what happened in the whole domain, read from the Security logs of all domain controllers. Choose the last 24 hours, 7 days or 30 days at the top. It is read-only. Double-click a row to open the object.
+
+| Section | What's on it |
+|---|---|
+| Overview | Totals, failed sign-ins and changes per hour or day, the latest sensitive changes, the accounts and computers with most failures, and who changes most |
+| Sign-ins | Every account that signed in: how often, when last and from which devices |
+| Failed sign-ins | Each refused attempt with the reason (wrong password, unknown user, locked, disabled or expired, password expired), where it came from and the DC. An attempt that two DCs logged counts once |
+| Old protocols | Who still uses NTLM, or Kerberos with RC4 or DES, and for which service |
+| Lockouts | Each lockout, the computer that caused it, how often it happened, and who unlocked the account |
+| Sensitive changes | Admin group membership, accounts that became easier to attack, permissions on the domain and AdminSDHolder, security policies, trusts and cleared logs |
+| All changes, and one section per area | Users, groups and members, computers, OUs and GPOs, permissions, policies, DNS records and other objects: what changed, by whom and when |
+| Log coverage | How far back each DC's log goes, and which kinds of events were recorded, with the audit setting for each |
+
+Good to know:
+
+- AD Doctor keeps no history of its own. It shows what the domain controllers still have, and says so when a log doesn't reach back far enough. A larger Security log keeps more.
+- Changes to OUs, GPOs, permissions and DNS records, and moved objects, are logged only when *Directory Service Changes* is audited and the domain has an auditing entry. *Log coverage* shows what is missing.
+- Up to 20,000 events of each kind (100,000 successful sign-ins) are read per DC, newest first. A note says from when on the list is complete.
+- Values of changed attributes are not shown, except for names and descriptions, because an attribute can hold a password.
 
 ## Reports
 
@@ -317,7 +340,7 @@ Available in *Full access* mode:
 | BitLocker recovery keys | Read access to `msFVE-RecoveryInformation` (Domain Admins by default) |
 | BitLocker live status | Device online, WMI/RPC (port 135) reachable, local admin on the device |
 | Device card (signed-in and last user) | Same as BitLocker live status. If the device can't be reached, the last user comes from Kerberos events (4768) on the DCs, which needs Event Log Readers and "Audit Kerberos Authentication Service" |
-| Lockout list, Security events | Event Log Readers (or admin) on the DCs, Remote Event Log Management allowed through the firewall, auditing turned on |
+| Activity, lockout list, Security events | Event Log Readers (or admin) on the DCs, Remote Event Log Management allowed through the firewall, auditing turned on |
 | Fix actions | The matching delegated rights in AD |
 | GPO settings report | RSAT Group Policy Management |
 | DNS page and checks | DnsAdmins or administrator on the DNS servers. Changes need the same |
@@ -348,6 +371,7 @@ Open an issue with what you clicked, what you expected and what happened. For He
 - Each object view tab is a class that implements `IDetailPage` (`src\Ui\Pages.cs`). Write the class and add it to `PageRegistry.Pages`.
 - Dashboard data comes from `DashboardService` and is drawn by `DashboardView`. The charts in `Charts.cs` take any list of `DashItem`.
 - Reports are defined in `src\ReportService.cs`: a title, the columns, an LDAP filter and a rule. `tests\run-report-tests.bat` checks them without a domain.
+- Activity: the event log queries are in `src\ActivityService.cs`, and the rules that turn events into lines are in `src\ActivityModel.cs`. `tests\run-activity-tests.bat` checks the rules without a domain.
 - Health checks are collected in `src\Audit` and `src\Network\NetChecks.cs`. Each finding has a stable ID that `src\Compliance\Frameworks.cs` maps to framework controls.
 - Microsoft 365 checks are in `src\Cloud\CloudChecks.cs`. Add the data to `CloudCollector.cs`, an example to `SampleTenant.cs`, and the finding's ID to `tests\CloudTests.cs`; `tests\run-tests.bat` runs the tests.
 - Colours are named theme brushes in `Theme.cs`.
@@ -379,6 +403,8 @@ src/
     DhcpApi.cs          DHCP Server Management API (dhcpsapi.dll)
     DhcpService.cs      DHCP servers, scopes, leases, reservations, failover, changes
     NetChecks.cs        DNS and DHCP findings
+  ActivityService.cs    reads the Security logs of all DCs for the Activity page
+  ActivityModel.cs      turns events into sign-ins, lockouts and changes
   Audit/
     AuditCollector.cs   read-only health check over LDAP, WMI and SYSVOL
     AuditModel.cs       data model and finding rules
@@ -404,7 +430,8 @@ src/
     DhcpView.cs         DHCP page
     CloudPage.cs        Microsoft 365 setup, sign-in and progress
     CloudView.cs        Microsoft 365 results
-    SectionPage.cs      page with a section menu, shared by DNS, DHCP, Reports and Microsoft 365
+    SectionPage.cs      page with a section menu, shared by DNS, DHCP, Activity, Reports and Microsoft 365
+    ActivityView.cs     Activity page
     ReportsView.cs      Reports page
     CsvFile.cs          Export CSV for any table
     NetDialogs.cs       zone/scope picker, new record, new reservation
