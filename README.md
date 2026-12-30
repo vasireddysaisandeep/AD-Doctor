@@ -1,6 +1,6 @@
 # AD Doctor
 
-**Active Directory, DNS and DHCP troubleshooting in one portable Windows app.**
+**Active Directory, DNS, DHCP and Microsoft 365 troubleshooting in one portable Windows app.**
 
 AD Doctor shows the state of a whole domain on one dashboard, runs a read-only health check with a score and a list of findings, maps those findings to compliance frameworks, and opens any user, computer, group or GPO with everything you need to find a problem and fix it. It is a single EXE: no install, no RSAT, no PowerShell modules and no third-party libraries.
 
@@ -26,12 +26,13 @@ Built by **Parityfox Services LLP**.
 - **Object view.** Full detail for any user, computer, group or GPO: issue cards with one-click fixes, logon data from every DC, nested membership, applied GPOs, lockout sources, change history, BitLocker keys and every attribute decoded.
 - **Delegation.** Who can do what in the domain, decoded into readable permissions, with sensitive rights highlighted and groups expandable to the people in them.
 - **DNS and DHCP.** Servers, zones, records, scavenging and forwarders; DHCP servers, scopes, leases, reservations, failover and options. Read and manage them without RSAT.
+- **Microsoft 365.** A read-only check of Entra ID, Exchange, SharePoint, OneDrive, Teams and Intune. Every finding has the steps to fix it, and *Find a user* shows everything that is wrong with one account.
 - **Safe changes.** Every change asks first and is written to an action log. Switch to **Read-only** with the mode button at the bottom of the sidebar for a view with no fix actions at all, or start it with `/readonly` to lock that in for helpdesk use.
 - **Modern UI.** WPF with Fluent icons, sharp on high-DPI screens, Light and Dark themes that can follow Windows.
 
 ## Download
 
-The current version is **2.7.1**. There are two ways to get it:
+The current version is **2.8.0**. There are two ways to get it:
 
 - **Microsoft Store** (Windows 10 and 11): install it from the [AD Doctor Store page](https://apps.microsoft.com/detail/9N4QHQ8LTT7W). This version is signed by Microsoft, and the Store keeps it up to date.
 - **Portable EXE** (also for Windows Server): download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it. The EXE isn't code-signed, so Windows may say it is from an unknown publisher. Choose *More info → Run anyway*.
@@ -40,6 +41,7 @@ The current version is **2.7.1**. There are two ways to get it:
 
 - Windows 10 or 11, or Windows Server 2016 or later, with .NET Framework 4.8 (already part of those systems).
 - A domain-joined PC, or a PC that can reach a domain controller, plus domain credentials.
+- For Microsoft 365: an app registration in the tenant ([set up once](#set-up-once-per-tenant)) and internet access. A domain is not needed for this page.
 - RSAT is not needed. Only the GPO *Settings report* uses it.
 
 ## Run
@@ -62,7 +64,7 @@ AD Doctor connects to the domain of the PC it runs on, as the signed-in user. Th
 - the **Full access / Read-only** mode switch. *Read-only* hides every change action, DNS and DHCP changes included, and your choice is remembered.
 - the **Light / Dark / System** theme switch. *System* follows Windows and switches live, and your choice is remembered.
 
-The sidebar holds **Dashboard, Health, Reports, Users, Computers, Groups, Group Policy, DHCP, DNS** and **Delegation**, followed by the quick lists. It can collapse to a narrow rail of icons.
+The sidebar holds **Dashboard, Health, Reports, Users, Computers, Groups, Group Policy, DHCP, DNS, Delegation** and **Microsoft 365**, followed by the quick lists. It can collapse to a narrow rail of icons.
 
 Just above the domain name, the mode button always shows whether AD Doctor is in **Read-only** (amber, with a lock) or **Full access**. Click it to switch. Started with `/readonly`, it stays on Read-only.
 
@@ -241,6 +243,42 @@ Only explicit entries are listed; an inherited entry is shown once, where it was
 | Options | Router, DNS servers, DNS domain and lease time per scope, marked when inherited from the server |
 | Not collected | What could not be read, with the reason |
 
+## Microsoft 365
+
+**Microsoft 365** reads a tenant through Microsoft Graph, points out problems and explains how to fix each one. It is always read-only, also in *Full access* mode: AD Doctor asks only for read permissions, so Microsoft refuses any change made with them. Choose **View sample data** to look around before you set anything up.
+
+| Section | What it checks and shows |
+|---|---|
+| Overview | Findings per service, Microsoft outages, Secure Score and what to fix first |
+| Findings | Every finding with why it matters, the steps to fix it, who or what is affected, and a button to the right admin center |
+| Find a user | Search any account and see its problems across all services: blocked sign-in, risk, MFA, licenses, sync errors, full mailbox or OneDrive, non-compliant devices |
+| Entra ID | MFA and legacy authentication policies, admins without MFA, number of Global Administrators, synced or unused admins, inactive users and guests, risky users, consent and guest settings, directory sync, expiring app secrets, app permissions |
+| Exchange | Full mailboxes; SPF, DKIM and DMARC of every mail domain |
+| SharePoint | Anyone links, resharing, legacy authentication, idle sessions, full and unused sites |
+| OneDrive | Full OneDrives, files of disabled or deleted users, retention time |
+| Teams | Teams without an active owner, with one owner, public or unused |
+| Intune | Non-compliant, unencrypted, jailbroken, outdated and silent devices, compliance policies, Apple push certificate and app tokens |
+| Licenses | Expired and used-up subscriptions, assignment errors, licenses on disabled users |
+| Service health | Current incidents and advisories from Microsoft |
+| Secure Score | Microsoft's own recommendations with their steps, including Exchange and Teams policies that no read-only permission covers |
+| Not collected | What could not be read, with the reason |
+
+### Set up once per tenant
+
+1. In the [Entra admin center](https://entra.microsoft.com), open *App registrations > New registration*. Name it AD Doctor and keep *Single tenant*.
+2. Under *Redirect URI*, choose *Public client/native (mobile & desktop)* and enter `http://localhost`. No client secret is needed.
+3. Copy the *Application (client) ID* into AD Doctor and enter the tenant's domain name.
+4. Sign in the first time as a Global Administrator and tick *Consent on behalf of your organization*. After that, use an account with only the **Global Reader** and **Reports Reader** roles.
+
+Permissions asked for (delegated): `Directory.Read.All`, `Policy.Read.All`, `AuditLog.Read.All`, `IdentityRiskyUser.Read.All`, `Reports.Read.All`, `SecurityEvents.Read.All`, `ServiceHealth.Read.All`, `SharePointTenantSettings.Read.All`, `DeviceManagementManagedDevices.Read.All`, `DeviceManagementConfiguration.Read.All`, `DeviceManagementServiceConfig.Read.All`.
+
+### Good to know
+
+- Last sign-in dates and MFA registration need Entra ID P1, and risky users need P2. Without the license they are listed under *Not collected*.
+- Mailbox, OneDrive, SharePoint and Teams usage comes from Microsoft's reports, which are about two days behind.
+- Admin roles that are only *eligible* in Privileged Identity Management are not counted.
+- The national clouds (US Government, China) are not supported.
+
 ## Fix actions
 
 Available in *Full access* mode:
@@ -271,9 +309,10 @@ Available in *Full access* mode:
 | GPO settings report | RSAT Group Policy Management |
 | DNS page and checks | DnsAdmins or administrator on the DNS servers. Changes need the same |
 | DHCP page and checks | DHCP Users on each server to read, DHCP Administrators to change. DHCP is always read as the Windows account AD Doctor runs as, even when you connect with other credentials; use `runas /netonly` to use another account |
+| Microsoft 365 | Global Reader and Reports Reader in the tenant, and the app registration above |
 | Health | Read access for most checks. Administrator rights on the DCs for the service, LDAP signing, SMBv1 and backup checks. On a DC itself, start AD Doctor with *Run as administrator* |
 
-Network ports: LDAP 389 and SMB 445 (SYSVOL) to the DCs, plus RPC for event logs, DNS (WMI) and DHCP.
+Network ports: LDAP 389 and SMB 445 (SYSVOL) to the DCs, plus RPC for event logs, DNS (WMI) and DHCP. Microsoft 365 uses HTTPS to `login.microsoftonline.com`, `graph.microsoft.com` and `*.office.com` (report downloads).
 
 ## Build from source
 
@@ -297,6 +336,7 @@ Open an issue with what you clicked, what you expected and what happened. For He
 - Dashboard data comes from `DashboardService` and is drawn by `DashboardView`. The charts in `Charts.cs` take any list of `DashItem`.
 - Reports are defined in `src\ReportService.cs`: a title, the columns, an LDAP filter and a rule. `tests\run-report-tests.bat` checks them without a domain.
 - Health checks are collected in `src\Audit` and `src\Network\NetChecks.cs`. Each finding has a stable ID that `src\Compliance\Frameworks.cs` maps to framework controls.
+- Microsoft 365 checks are in `src\Cloud\CloudChecks.cs`. Add the data to `CloudCollector.cs`, an example to `SampleTenant.cs`, and the finding's ID to `tests\CloudTests.cs`; `tests\run-tests.bat` runs the tests.
 - Colours are named theme brushes in `Theme.cs`.
 
 ## Project layout
@@ -333,6 +373,14 @@ src/
   Compliance/
     ComplianceEngine.cs pass / fail / not assessed per control, thresholds
     Frameworks.cs       frameworks, controls and the checks mapped to each
+  Cloud/
+    CloudSession.cs     Microsoft 365 sign-in in the browser, the list of read permissions
+    GraphClient.cs      Microsoft Graph, GET requests only
+    CloudCollector.cs   reads the tenant part by part
+    CloudChecks.cs      Microsoft 365 findings, and the checks for one user
+    CloudModel.cs       data model
+    PublicDns.cs        SPF, DKIM and DMARC lookups
+    SampleTenant.cs     invented tenant for the sample view and the tests
   Ui/
     MainWindow.cs       shell: sidebar, results, object view, actions
     DashboardView.cs    dashboard
@@ -340,7 +388,9 @@ src/
     ComplianceView.cs   Health > Compliance
     DnsView.cs          DNS page
     DhcpView.cs         DHCP page
-    SectionPage.cs      page with a section menu, shared by DNS and DHCP
+    CloudPage.cs        Microsoft 365 setup, sign-in and progress
+    CloudView.cs        Microsoft 365 results
+    SectionPage.cs      page with a section menu, shared by DNS, DHCP, Reports and Microsoft 365
     ReportsView.cs      Reports page
     CsvFile.cs          Export CSV for any table
     NetDialogs.cs       zone/scope picker, new record, new reservation
@@ -352,5 +402,5 @@ src/
     Dialogs.cs          themed dialogs: confirm, connect, password, pickers
     Theme.cs, Styles.cs themes, control templates, settings
     HtmlReport.cs       object HTML export
-tests/                  tests of the reports and the CSV export
+tests/                  tests of the reports, the CSV export and the Microsoft 365 checks
 ```
