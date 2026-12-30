@@ -63,8 +63,8 @@ namespace ADDoctor
             double x = Margin;
             foreach (KeyValuePair<string, string> f in t.Facts())
             {
-                string label = f.Key + ":  ";
-                double lw = p.Measure(label, false, 9), w = lw + p.Measure(f.Value, true, 9);
+                string label = f.Key + ":";
+                double lw = p.Measure(label, false, 9) + 4, w = lw + p.Measure(f.Value, true, 9);
                 if (x > Margin && x + w > p.Width - Margin) { x = Margin; y += 14; }
                 p.Text(label, false, 9, x, y, Dim);
                 p.Draw(p.Layout(f.Value, true, 9, p.Width - Margin - x - lw, 1), x + lw, y, Ink);

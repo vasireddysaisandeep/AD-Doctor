@@ -40,7 +40,7 @@ jobs:
       - name: TEMP print files
         shell: powershell
         run: |
-          foreach ($f in 'reports-users.pdf','reports-users.html','reports-users.png') { Write-Host "@@$f"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("bin\$f"), 'InsertLineBreaks'); Write-Host '@@end' }
+          foreach ($f in 'reports-users.pdf','reports-users.html','reports-cloud.pdf','reports-cloud.html','reports-compliance.pdf','reports-menu.png') { Write-Host "@@$f"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("bin\$f"), 'InsertLineBreaks'); Write-Host '@@end' }
 
       - name: Test the Microsoft 365 checks
         shell: cmd

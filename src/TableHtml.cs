@@ -10,6 +10,9 @@ namespace ADDoctor
     {
         static string E(string s) { return WebUtility.HtmlEncode(s ?? ""); }
 
+        /// <summary>"2026-05-01 08:15" stays on one line.</summary>
+        static bool IsDate(string s) { return s.Length >= 10 && s.Length <= 19 && char.IsDigit(s[0]) && s[4] == '-' && s[7] == '-'; }
+
         const string Logo = "<svg viewBox='0 0 64 64' width='52' height='52' aria-hidden='true'><rect width='64' height='64' rx='14' fill='#6673F2'/>" +
             "<path fill='#fff' opacity='.18' d='M29.18,6.15 L34.82,6.15 L35.67,11.31 L39.67,12.38 L42.98,8.33 L47.87,11.16 L46.02,16.05 L48.95,18.98 L53.84,17.13 L56.67,22.02 L52.62,25.33 L53.69,29.33 L58.85,30.18 L58.85,35.82 L53.69,36.67 L52.62,40.67 L56.67,43.98 L53.84,48.87 L48.95,47.02 L46.02,49.95 L47.87,54.84 L42.98,57.67 L39.67,53.62 L35.67,54.69 L34.82,59.85 L29.18,59.85 L28.33,54.69 L24.33,53.62 L21.02,57.67 L16.13,54.84 L17.98,49.95 L15.05,47.02 L10.16,48.87 L7.33,43.98 L11.38,40.67 L10.31,36.67 L5.15,35.82 L5.15,30.18 L10.31,29.33 L11.38,25.33 L7.33,22.02 L10.16,17.13 L15.05,18.98 L17.98,16.05 L16.13,11.16 L21.02,8.33 L24.33,12.38 L28.33,11.31 Z'/>" +
             "<path fill='#E5404B' d='M32,50.6 C32,50.6 13,39.2 13,28.75 C13,22.1 17.75,17.35 23.45,17.35 C27.25,17.35 30.48,19.82 32,23.05 C33.52,19.82 36.75,17.35 40.55,17.35 C46.25,17.35 51,22.1 51,28.75 C51,39.2 32,50.6 32,50.6 Z'/>" +
@@ -30,7 +33,8 @@ namespace ADDoctor
             "tbody tr:last-child td{border-bottom:0}tbody tr:hover td{background:#F3F6FB}tr.critical td{background:#FDECEC}tr.warning td{background:#FFF4D9}tr.critical td:first-child{box-shadow:inset 3px 0 #C8312B}tr.warning td:first-child{box-shadow:inset 3px 0 #D98A00}" +
             "table:not(.all) .x{display:none}footer{padding:0 36px 32px;color:#566074;font-size:12.5px}" +
             "@media(max-width:640px){header,main{padding-left:16px;padding-right:16px}footer{padding:0 16px 24px}}" +
-            "@media print{@page{size:landscape;margin:12mm}body{background:#fff;font-size:11px}header{padding:14px 18px;border-radius:8px}main{padding:14px 0}footer{padding:0}.bar{display:none}.wrap{border:0;overflow:visible;max-height:none}table{font-size:9.5px}th{position:static;white-space:normal}th button{padding:5px 6px}td{padding:4px 6px}thead{display:table-header-group}tr{break-inside:avoid}th,tr.critical td,tr.warning td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}";
+            "td.d{white-space:nowrap}" +
+            "@media print{@page{size:landscape;margin:12mm}body{background:#fff;font-size:11px}header{padding:14px 18px;border-radius:8px}main{padding:14px 0}footer{padding:0}.bar{display:none}.wrap{border:0;overflow:visible;max-height:none}table{font-size:9.5px}th{position:static;white-space:normal}th button{padding:5px 6px}td{padding:4px 6px}thead{display:table-header-group}tr{break-inside:avoid}th,.note,tr.critical td,tr.warning td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}";
 
         const string Script = "(function(){var t=document.querySelector('table'),b=t.tBodies[0],rows=[].slice.call(b.rows),q=document.getElementById('q'),n=document.getElementById('n'),a=document.getElementById('all');" +
             "q.oninput=function(){var f=q.value.trim().toLowerCase(),c=0;rows.forEach(function(r){var s=!f||r.textContent.toLowerCase().indexOf(f)>=0;r.hidden=!s;if(s)c++});n.textContent=f?c.toLocaleString()+' of '+rows.length.toLocaleString()+' rows':''};" +
@@ -68,7 +72,12 @@ namespace ADDoctor
             {
                 Severity? m = t.Mark(r);
                 h.Append(m == Severity.Critical ? "<tr class='critical'>" : m == Severity.Warning ? "<tr class='warning'>" : "<tr>");
-                for (int i = 0; i < order.Count; i++) h.Append(i < shown ? "<td>" : "<td class='x'>").Append(E(t.Cell(r, order[i])).Replace("\n", "<br>")).Append("</td>");
+                for (int i = 0; i < order.Count; i++) 
+                {
+                    string cell = t.Cell(r, order[i]);
+                    string css = (i < shown ? "" : "x ") + (IsDate(cell) ? "d" : "");
+                    h.Append(css.Length == 0 ? "<td>" : "<td class='" + css.Trim() + "'>").Append(E(cell).Replace("\n", "<br>")).Append("</td>");
+                }
                 h.Append("</tr>");
             }
             h.Append("</tbody></table></div></main><footer>Created with AD Doctor ").Append(E(Brand.Version)).Append("</footer><script>").Append(Script).Append("</script></body></html>");

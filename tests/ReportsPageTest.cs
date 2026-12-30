@@ -100,6 +100,13 @@ static class ReportsPageTest
         return t;
     }
 
+    static void SaveBoth(string name, ExportTable t)
+    {
+        Check(t.Rows.Count > 0, name + ": nothing to export");
+        File.WriteAllBytes("bin\\reports-" + name + ".pdf", ExportFile.Build(t, ExportFile.Format.Pdf));
+        File.WriteAllBytes("bin\\reports-" + name + ".html", ExportFile.Build(t, ExportFile.Format.Html));
+    }
+
     static void Check(bool ok, string what) { if (!ok) throw new Exception(what); }
 
     [STAThread]
@@ -150,6 +157,30 @@ static class ReportsPageTest
                 File.WriteAllBytes("bin\\reports-users.pdf", pdf);
                 File.WriteAllBytes("bin\\reports-users.html", html);
             }
+
+            // the pages with an export of their own
+            ADDoctor.Cloud.SampleTenant tenant = new ADDoctor.Cloud.SampleTenant();
+            ADDoctor.Cloud.CloudData cloud = ADDoctor.Cloud.CloudCollector.Collect(tenant, tenant, null, System.Threading.CancellationToken.None);
+            cloud.Sample = true;
+            SaveBoth("cloud", (ExportTable)typeof(CloudView).GetMethod("Export", Hidden).Invoke(new CloudView(cloud, win, delegate { }, delegate { }, null), null));
+            ADDoctor.DomainAudit.AuditResult audit = new ADDoctor.DomainAudit.AuditResult { Domain = "corp.local", Finished = DateTime.Now };
+            ComplianceView compliance = new ComplianceView(audit, delegate { });
+            SaveBoth("compliance", (ExportTable)typeof(ComplianceView).GetMethod("Export", Hidden).Invoke(compliance, new object[] { audit.Compliance[0] }));
+
+            // the Export button offers the three formats
+            Button export = Find<Button>(frame, x => (x.ToolTip as string ?? "").StartsWith("Save this list as a PDF"));
+            Check(export != null, "no export button");
+            export.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Draw();
+            ContextMenu menu = null;
+            foreach (PresentationSource s in PresentationSource.CurrentSources) if (s.RootVisual != null && menu == null) menu = Find<ContextMenu>(s.RootVisual, x => x.IsOpen);
+            Check(menu != null && menu.Items.Count == 3, "export menu");
+            RenderTargetBitmap mb = new RenderTargetBitmap(320, 160, 96, 96, PixelFormats.Pbgra32);
+            mb.Render(menu);
+            PngBitmapEncoder me = new PngBitmapEncoder();
+            me.Frames.Add(BitmapFrame.Create(mb));
+            using (FileStream f = File.Create("bin\\reports-menu.png")) me.Save(f);
+            menu.IsOpen = false;
 
             // the filter narrows what is exported
             TextBox filter = Find<TextBox>(frame, x => (x.Tag as string) == "Filter this list...");
