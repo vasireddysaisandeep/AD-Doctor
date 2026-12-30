@@ -35,10 +35,11 @@ namespace ADDoctor
         readonly ContentControl host = new ContentControl();
         public FrameworkElement Root { get; private set; }
         public string Current { get; private set; }
+        readonly Action<string> shown;   // told about every section that opens, also through a link on the page
 
-        public SectionPage(string title, string subtitle, UIElement headerRight, List<SectionDef> sections, string groupName, Func<string, StackPanel, FrameworkElement> build)
+        public SectionPage(string title, string subtitle, UIElement headerRight, List<SectionDef> sections, string groupName, Func<string, StackPanel, FrameworkElement> build, bool ownMenu = true, Action<string> shown = null)
         {
-            this.build = build;
+            this.build = build; this.shown = shown;
             DockPanel root = new DockPanel();
 
             Border head = U.PageHeader(title, subtitle, PageGlyph(title), headerRight, null);
@@ -77,9 +78,12 @@ namespace ADDoctor
                 menu[sec.Name] = rb;
                 nav.Children.Add(rb);
             }
-            Border navHost = MenuPane(nav);
-            DockPanel.SetDock(navHost, Dock.Left);
-            root.Children.Add(navHost);
+            if (ownMenu)   // else the sections are in the sidebar
+            {
+                Border navHost = MenuPane(nav);
+                DockPanel.SetDock(navHost, Dock.Left);
+                root.Children.Add(navHost);
+            }
 
             body.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             root.Children.Add(host);
@@ -116,6 +120,7 @@ namespace ADDoctor
         public void Show(string section)
         {
             Current = section;
+            if (shown != null) shown(section);
             RadioButton rb;
             if (menu.TryGetValue(section, out rb)) rb.IsChecked = true;
             StackPanel sp = new StackPanel();
