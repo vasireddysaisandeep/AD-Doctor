@@ -694,8 +694,9 @@ namespace ADDoctor.Cloud
                 "/mail-apps:People using mail>mail-old:!Old protocols",
             "Teams=Teams" +
                 "/teams:Teams>teams-public:Public>teams-private:Private>teams-guests:With guests>teams-new:New in 30 days>teams-noowner:!No active owner>teams-oneowner:One owner>teams-inactive:!Unused 90 days",
-            "SharePoint, OneDrive=SharePoint,OneDrive" +
-                "/sites:SharePoint sites>sites-unused:Unused 90 days>sites-full:!Nearly full" +
+            "SharePoint=SharePoint" +
+                "/sites:SharePoint sites>sites-unused:Unused 90 days>sites-full:!Nearly full",
+            "OneDrive=OneDrive" +
                 "/drives:OneDrives>drives-unused:Unused 90 days>drives-full:!Nearly full" +
                 "/files-use:People using files>files-outside:Share outside",
             "Devices=Intune" +

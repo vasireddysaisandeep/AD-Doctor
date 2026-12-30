@@ -22,7 +22,8 @@ namespace ADDoctor
                 case "Security": return Glyph.Shield;
                 case "Exchange": return Glyph.Mail;
                 case "Teams": return Glyph.Group;
-                case "SharePoint, OneDrive": return Glyph.Cloud;
+                case "SharePoint": return Glyph.Globe;
+                case "OneDrive": return Glyph.Cloud;
                 case "Devices": return Glyph.Computer;
                 case "Apps": return Glyph.Link;
                 default: return Glyph.Key;
@@ -36,7 +37,7 @@ namespace ADDoctor
                 case "Security": return "Secure";
                 case "Exchange": case "Apps": return "Policy";
                 case "Teams": return "Group";
-                case "SharePoint, OneDrive": return "Net";
+                case "SharePoint": case "OneDrive": return "Net";
                 case "Devices": return "Computer";
                 default: return "User";
             }
