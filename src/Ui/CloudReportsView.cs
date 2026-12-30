@@ -21,12 +21,11 @@ namespace ADDoctor
     }
 
     /// <summary>"Detailed reports" of the Microsoft 365 page: the list of reports, and one open report with breakdown, filter, columns and export.</summary>
-    class CloudReportsView
+    public class CloudReportsView
     {
         public const string Section = "Detailed reports";
 
         readonly CloudData d;
-        readonly Window win;
         readonly Action<string> openUser;
         readonly Action show;           // shows this section again
         bool keep;                      // set while the section is shown to open a report; a click on the menu goes back to the list
@@ -39,7 +38,7 @@ namespace ADDoctor
         bool down;
         readonly Dictionary<string, HashSet<string>> chosen = new Dictionary<string, HashSet<string>>();   // columns the user picked, per report
 
-        public CloudReportsView(CloudData data, Window owner, Action<string> openUser, Action show) { d = data; win = owner; this.openUser = openUser; this.show = show; }
+        public CloudReportsView(CloudData data, Action<string> openUser, Action show) { d = data; this.openUser = openUser; this.show = show; }
 
         public string OpenTitle { get { return open == null ? null : open.Title; } }
 
@@ -150,6 +149,17 @@ namespace ADDoctor
 
         // ============================================================ one report
 
+        /// <summary>The rows as filtered and sorted. The CSV file gets every column, the PDF and the web page start with the ones on the screen.</summary>
+        ExportTable Export(CloudReport r, DataGrid grid, HashSet<string> cols)
+        {
+            ExportTable t = new ExportTable { Title = "Microsoft 365 " + r.Title, Subtitle = r.Description, SourceLabel = "Tenant", Source = d.TenantName ?? "Tenant", Read = d.Collected.ToLocalTime(),
+                Headers = r.Columns.Select(c => c.Name).ToArray(), DocColumns = Enumerable.Range(0, r.Columns.Length).Where(i => cols.Contains(r.Columns[i].Name)).ToArray(),
+                Filter = string.Join(", ", new[] { filter, value == null ? "" : by + ": " + (value == "-" ? "empty" : value) }.Where(s => s.Length > 0).ToArray()) };
+            if (d.Sample) t.Notes.Add("This is invented sample data, not a real tenant.");
+            foreach (GridRow x in grid.ItemsSource.Cast<GridRow>()) t.Add(x.Cells(r.Columns.Length), x.Mark);
+            return t;
+        }
+
         FrameworkElement OneReport(StackPanel sp)
         {
             CloudReport r = open;
@@ -213,11 +223,10 @@ namespace ADDoctor
             }
             columns.Click += delegate { pick.IsOpen = true; };
             columns.ToolTip = "Choose which columns to show";
-            Button export = U.Btn("Export CSV", Glyph.Save, delegate
-            {
-                CsvFile.Save(win, "Microsoft 365 " + r.Title, r.Columns.Select(c => c.Name).ToArray(), grid.ItemsSource.Cast<GridRow>().Select(x => x.Cells(r.Columns.Length)).ToList());
-            }, "AccentBtn");
-            export.ToolTip = "Save the rows below as a CSV file, with every column, also the hidden ones";
+            Func<ExportTable> table = delegate { return Export(r, grid, cols); };
+            Button export = ExportFile.Button(table, "AccentBtn");
+            export.ToolTip = "Save the rows below: PDF and web page with the columns you see, CSV with every column";
+            ExportFile.Attach(grid, table);
             Border chip = new Border { VerticalAlignment = VerticalAlignment.Center };
             sp.Children.Add(SectionPage.Toolbar(box, columns, export, chip));
             TextBlock info = U.Dim("", 12);
@@ -276,8 +285,8 @@ namespace ADDoctor
             box.TextChanged += delegate { apply(); };
             apply();
 
-            Border table = U.Card(grid, 4);
-            if (ways.Count == 0) return table;
+            Border card = U.Card(grid, 4);
+            if (ways.Count == 0) return card;
             ContextMenu menu = new ContextMenu { PlacementTarget = way, Placement = PlacementMode.Bottom, MaxHeight = 460 };
             foreach (int i in ways)
             {
@@ -301,7 +310,7 @@ namespace ADDoctor
             DockPanel both = new DockPanel();
             DockPanel.SetDock(right, Dock.Right);
             both.Children.Add(right);
-            both.Children.Add(table);
+            both.Children.Add(card);
             both.SizeChanged += delegate { right.Visibility = both.ActualWidth >= 760 ? Visibility.Visible : Visibility.Collapsed; };   // on a small window the table needs the room
             return both;
         }

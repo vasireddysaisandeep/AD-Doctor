@@ -33,7 +33,7 @@ jobs:
           path: bin/preview
           if-no-files-found: ignore
 
-      - name: Test the reports and the CSV export
+      - name: Test the reports and their export
         shell: cmd
         run: call tests\run-report-tests.bat
 

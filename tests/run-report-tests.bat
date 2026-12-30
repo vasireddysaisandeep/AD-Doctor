@@ -1,5 +1,5 @@
 @echo off
-REM Checks the Reports page and the CSV export with made-up data. Run build.bat first; needs no domain.
+REM Checks the Reports page and the PDF, HTML and CSV export with made-up data. Run build.bat first; needs no domain.
 setlocal
 cd /d "%~dp0.."
 set "FW=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319"
