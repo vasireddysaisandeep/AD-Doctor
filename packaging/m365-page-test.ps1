@@ -38,14 +38,34 @@ function Find-Text([string]$text, [int]$seconds = 20) {
     }
     return $null
 }
-# a menu item can be scrolled out of view on a small screen; giving it the focus scrolls to it
-function Show-MenuItem([string]$text) {
+function Find-MenuItem([string]$text) {
+    $found = $null
     $where = New-Object System.Windows.Automation.AndCondition(
         (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)),
         (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::RadioButton)))
     $name = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $text)
     foreach ($item in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Descendants', $where)) {
-        if ($item.FindFirst('Children', $name)) { try { $item.SetFocus(); Start-Sleep -Milliseconds 200 } catch { }; return }
+        if ($item.Current.BoundingRectangle.Width -gt 0 -and $item.FindFirst('Children', $name)) { $found = $item }
+    }
+    return $found   # the last one: the hidden sidebar of the cloud menu can still be listed before the page
+}
+# a menu item can be scrolled out of view on a small screen, and Windows still reports it as visible: scroll its menu until it shows
+function Show-MenuItem([string]$text) {
+    $item = Find-MenuItem $text
+    if (-not $item) { return }
+    $box = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($item)
+    $scroll = $null
+    while ($box -and -not $box.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$scroll)) {
+        $box = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($box)
+    }
+    if (-not $box -or -not $scroll.Current.VerticallyScrollable) { return }
+    $view = $box.Current.BoundingRectangle
+    for ($i = 0; $i -lt 60; $i++) {
+        $r = $item.Current.BoundingRectangle
+        if ($r.Top -ge $view.Top -and $r.Bottom -le $view.Bottom) { return }
+        $step = if ($r.Top -lt $view.Top) { 'SmallDecrement' } else { 'SmallIncrement' }
+        $scroll.ScrollVertical($step)
+        Start-Sleep -Milliseconds 60
     }
 }
 function Click-Text([string]$text, [switch]$Twice) {
@@ -69,20 +89,22 @@ function Test-Sections([string]$mode) {
     Click-Text 'View sample data'
     if (-not (Find-Text 'Fix first')) { throw 'The sample did not open' }
     Save-Picture "$mode-overview"
-    $sections = 'Findings', 'Find a user', 'Entra ID', 'Exchange', 'SharePoint', 'OneDrive', 'Teams', 'Intune', 'Licenses', 'Service health', 'Secure Score', 'Not collected'
+    Click-Text 'Find a user'
+    Click-Text 'Megan Bowen' -Twice
+    if (-not (Find-Text 'The mailbox is full')) { Save-Picture 'user'; throw 'The user did not open' }
+    Save-Picture "$mode-user"
+    Write-Host "OK  $mode  one user"
+    $sections = 'Findings', 'Find a user', 'Entra ID', 'Exchange', 'SharePoint', 'OneDrive', 'Teams', 'Intune', 'Licenses', 'Sign-ins', 'Audit log', 'Usage', 'Email traffic', 'External sharing', 'Security alerts', 'Service health', 'Secure Score', 'Not collected'
     foreach ($s in $sections) {
         Click-Text $s
+        $item = Find-MenuItem $s
+        if (-not $item -or -not $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) { throw "$s did not open" }
         Save-Picture ("$mode-" + ($s.ToLower() -replace ' ', '-'))
         $all = [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Descendants',
             (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)))
         foreach ($e in $all) { if ($e.Current.Name -match 'failed to render|Unexpected error') { throw "$s : $($e.Current.Name)" } }
         Write-Host "OK  $mode  $s"
     }
-    Click-Text 'Find a user'
-    Click-Text 'Megan Bowen' -Twice
-    if (-not (Find-Text 'The mailbox is full')) { Save-Picture 'user'; throw 'The user did not open' }
-    Save-Picture "$mode-user"
-    Write-Host "OK  $mode  one user"
 }
 
 try {

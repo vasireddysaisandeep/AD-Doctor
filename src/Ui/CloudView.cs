@@ -16,12 +16,14 @@ namespace ADDoctor
     {
         const string Users = "Find a user", Health = "Service health", Score = "Secure Score", Missing = "Not collected";
         internal static readonly string[] Sections = { "Overview", "Findings", Users, CloudChecks.Entra, CloudChecks.Exchange, CloudChecks.SharePoint, CloudChecks.OneDrive,
-            CloudChecks.Teams, CloudChecks.Intune, CloudChecks.Licenses, Health, Score, Missing };
+            CloudChecks.Teams, CloudChecks.Intune, CloudChecks.Licenses,
+            CloudInsights.SignIns, CloudInsights.Audit, CloudInsights.Usage, CloudInsights.Mail, CloudInsights.Sharing, CloudInsights.Alerts, Health, Score, Missing };
 
         readonly CloudData d;
         readonly Window win;
         readonly SectionPage page;
         bool focusFilter;              // put the cursor in the filter of "Find a user" when it opens
+        readonly CloudInsights insights;
         string userId, userFilter;     // the user that is open in "Find a user", and the filter of the list behind it
 
         public FrameworkElement Root { get { return page.Root; } }
@@ -31,10 +33,11 @@ namespace ADDoctor
         public CloudView(CloudData data, Window owner, Action reload, Action signOut, CloudView before, string start, bool ownMenu, Action<string> shown)
         {
             d = data; win = owner;
+            insights = new CloudInsights(d, Open, delegate (string s) { page.Show(s); });
             List<SectionDef> defs = new List<SectionDef>();
             foreach (string s in Sections)
             {
-                List<DomainAudit.Finding> f = s == "Findings" ? d.Findings : Of(s);
+                List<DomainAudit.Finding> f = s == "Findings" ? d.Findings : CloudInsights.Sections.Contains(s) ? CloudInsights.Of(d, s) : Of(s);
                 int n = f.Count; string worst = SectionPage.Worst(f);
                 if (s == Missing) { n = d.Errors.Count; worst = "warn"; }
                 else if (s == Health) { n = d.Issues == null ? 0 : d.Issues.Count; worst = "warn"; }
@@ -91,7 +94,8 @@ namespace ADDoctor
                 case CloudChecks.Licenses: return Glyph.Key;
                 case Health: return Glyph.Server;
                 case Score: return Glyph.Check;
-                default: return Glyph.Info;
+                case Missing: return Glyph.Info;
+                default: return CloudInsights.GlyphOf(s);
             }
         }
 
@@ -115,10 +119,13 @@ namespace ADDoctor
                 case Users: return FindUser(sp);
                 case Health: ServiceHealth(sp); return null;
                 case Score: SecureScore(sp); return null;
+                case CloudInsights.SignIns: case CloudInsights.Audit: case CloudInsights.Usage: case CloudInsights.Mail: case CloudInsights.Sharing: case CloudInsights.Alerts:
+                    insights.Build(section, sp); return null;
                 case Missing:
                     SectionPage.NotCollected(sp, d.Errors, "Most gaps come from a missing role (Global Reader and Reports Reader cover everything here) or a missing license.");
                     return null;
             }
+            if (section == CloudChecks.Exchange || section == CloudChecks.SharePoint || section == CloudChecks.OneDrive) CloudInsights.HiddenNames(sp, d);
             List<DomainAudit.Finding> f = Of(section);
             if (f.Count > 0) SectionPage.Findings(sp, f, Open, null);
             else if (!Tables(null, section)) sp.Children.Add(U.Dim("Nothing could be read here. See Not collected.", 12.5));
@@ -165,6 +172,8 @@ namespace ADDoctor
             find.HorizontalAlignment = HorizontalAlignment.Left;
             find.Margin = new Thickness(0, 10, 0, 0);
             if (d.Users != null) sp.Children.Add(find);
+
+            insights.Overview(sp);
 
             List<DomainAudit.Finding> top = d.Findings.Where(f => f.Severity == "Critical" || f.Severity == "High").Take(6).ToList();
             sp.Children.Add(U.M(U.Text(top.Count > 0 ? "Fix first" : "No critical or high findings", 16, FontWeights.SemiBold, "Text"), 0, 18, 0, 10));
@@ -231,6 +240,8 @@ namespace ADDoctor
             return g;
         }
 
+        string NoUse { get { return d.NamesHidden ? "Can't be shown while the tenant hides names in usage reports. See Not collected." : "Not in the usage report"; } }
+
         void OneUser(StackPanel sp, CloudUser u)
         {
             sp.Children.Add(SectionPage.Toolbar(U.Btn("All users", Glyph.Back, delegate { userId = null; page.Show(Users); }, "Btn")));
@@ -251,9 +262,10 @@ namespace ADDoctor
                 "Usage location", u.UsageLocation,
                 "Licenses", u.SkuIds.Count == 0 ? "None" : string.Join(", ", CloudChecks.SkuList(d, u).ToArray()))));
             sp.Children.Add(SectionPage.Block("Storage", Glyph.Cloud, SectionPage.Kv(
-                "Mailbox", u.Mailbox == null ? "Not in the usage report" : CloudText.Size(u.Mailbox.Used) + " of " + CloudText.Size(u.Mailbox.StopAllAt) + (u.Mailbox.Archive ? ", archive on" : ", no archive"),
-                "OneDrive", u.Drive == null ? "Not in the usage report" : CloudText.Size(u.Drive.Used) + " of " + CloudText.Size(u.Drive.Quota) + ", " + u.Drive.Files.ToString("N0", CultureInfo.CurrentCulture) + " files")));
+                "Mailbox", u.Mailbox == null ? NoUse : CloudText.Size(u.Mailbox.Used) + " of " + CloudText.Size(u.Mailbox.StopAllAt) + (u.Mailbox.Archive ? ", archive on" : ", no archive"),
+                "OneDrive", u.Drive == null ? NoUse : CloudText.Size(u.Drive.Used) + " of " + CloudText.Size(u.Drive.Quota) + ", " + u.Drive.Files.ToString("N0", CultureInfo.CurrentCulture) + " files")));
             sp.Children.Add(SectionPage.Block("Devices", Glyph.Computer, DeviceTable(u.Devices, false)));
+            insights.OneUser(sp, u);
         }
 
         // ------------------------------------------------------------ data of each service

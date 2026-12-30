@@ -26,7 +26,7 @@ Built by **Parityfox Services LLP**.
 - **Object view.** Full detail for any user, computer, group or GPO: issue cards with one-click fixes, logon data from every DC, nested membership, applied GPOs, lockout sources, change history, BitLocker keys and every attribute decoded.
 - **Delegation.** Who can do what in the domain, decoded into readable permissions, with sensitive rights highlighted and groups expandable to the people in them.
 - **DNS and DHCP.** Servers, zones, records, scavenging and forwarders; DHCP servers, scopes, leases, reservations, failover and options. Read and manage them without RSAT.
-- **Microsoft 365.** A read-only check of Entra ID, Exchange, SharePoint, OneDrive, Teams and Intune. Every finding has the steps to fix it, and *Find a user* shows everything that is wrong with one account.
+- **Microsoft 365.** A read-only check of Entra ID, Exchange, SharePoint, OneDrive, Teams and Intune. Every finding has the steps to fix it, and *Find a user* shows everything that is wrong with one account. It also shows what happens in the tenant: sign-ins, admin changes, usage, mail flow, external sharing and Defender alerts.
 - **Safe changes.** Every change asks first and is written to an action log. Switch to **Read-only** with the mode button at the bottom of the sidebar for a view with no fix actions at all, or start it with `/readonly` to lock that in for helpdesk use.
 - **Modern UI.** WPF with Fluent icons, sharp on high-DPI screens, Light and Dark themes that can follow Windows.
 
@@ -264,7 +264,7 @@ Only explicit entries are listed; an inherited entry is shown once, where it was
 |---|---|
 | Overview | Findings per service, Microsoft outages, Secure Score and what to fix first |
 | Findings | Every finding with why it matters, the steps to fix it, who or what is affected, and a button to the right admin center |
-| Find a user | Search any account and see its problems across all services: blocked sign-in, risk, MFA, licenses, sync errors, full mailbox or OneDrive, non-compliant devices |
+| Find a user | Search any account and see its problems across all services: blocked or failing sign-in, risk, MFA, licenses, sync errors, full mailbox or OneDrive, non-compliant devices. Also the person's sign-ins, activity, changes and undelivered mail |
 | Entra ID | MFA and legacy authentication policies, admins without MFA, number of Global Administrators, synced or unused admins, inactive users and guests, risky users, consent and guest settings, directory sync, expiring app secrets, app permissions |
 | Exchange | Full mailboxes; SPF, DKIM and DMARC of every mail domain |
 | SharePoint | Anyone links, resharing, legacy authentication, idle sessions, full and unused sites |
@@ -272,6 +272,12 @@ Only explicit entries are listed; an inherited entry is shown once, where it was
 | Teams | Teams without an active owner, with one owner, public or unused |
 | Intune | Non-compliant, unencrypted, jailbroken, outdated and silent devices, compliance policies, Apple push certificate and app tokens |
 | Licenses | Expired and used-up subscriptions, assignment errors, licenses on disabled users |
+| Sign-ins | The last 7 days: per day, by country and app, why sign-ins fail and what to do, people with the most failures, password spraying, risky and legacy sign-ins |
+| Audit log | Who changed what in Entra ID over 30 days: admin roles, security settings, app consent, passwords and MFA, users, groups, devices |
+| Usage | Active people per service and day, activity per person (mail, Teams, files), licensed people who use nothing |
+| Email traffic | Mail per day, top senders and receivers, failed, quarantined and junk mail, who gets the most spam and where it comes from |
+| External sharing | Who shares files outside, guests with their last sign-in, teams with guests |
+| Security alerts | Alerts from Microsoft Defender and Entra ID Protection with the recommended actions |
 | Service health | Current incidents and advisories from Microsoft |
 | Secure Score | Microsoft's own recommendations with their steps, including Exchange and Teams policies that no read-only permission covers |
 | Not collected | What could not be read, with the reason |
@@ -283,12 +289,24 @@ Only explicit entries are listed; an inherited entry is shown once, where it was
 3. Copy the *Application (client) ID* into AD Doctor and enter the tenant's domain name.
 4. Sign in the first time as a Global Administrator and tick *Consent on behalf of your organization*. After that, use an account with only the **Global Reader** and **Reports Reader** roles.
 
-Permissions asked for (delegated): `Directory.Read.All`, `Policy.Read.All`, `AuditLog.Read.All`, `IdentityRiskyUser.Read.All`, `Reports.Read.All`, `SecurityEvents.Read.All`, `ServiceHealth.Read.All`, `SharePointTenantSettings.Read.All`, `DeviceManagementManagedDevices.Read.All`, `DeviceManagementConfiguration.Read.All`, `DeviceManagementServiceConfig.Read.All`.
+Permissions asked for (delegated): `Directory.Read.All`, `Policy.Read.All`, `AuditLog.Read.All`, `IdentityRiskyUser.Read.All`, `Reports.Read.All`, `SecurityEvents.Read.All`, `ServiceHealth.Read.All`, `SharePointTenantSettings.Read.All`, `DeviceManagementManagedDevices.Read.All`, `DeviceManagementConfiguration.Read.All`, `DeviceManagementServiceConfig.Read.All`, `SecurityAlert.Read.All`, `ExchangeMessageTrace.Read.All`.
+
+If you set the app up with an older version, sign in once more as a Global Administrator to approve the last two.
+
+Optional, for failed and quarantined mail under *Email traffic*: Microsoft's message trace has to be switched on once per tenant. An administrator runs this in PowerShell, and it can take a few hours to work:
+
+```powershell
+Connect-MgGraph -Scopes "Application.ReadWrite.All"
+New-MgServicePrincipal -AppId 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373
+```
 
 ### Good to know
 
-- Last sign-in dates and MFA registration need Entra ID P1, and risky users need P2. Without the license they are listed under *Not collected*.
+- Sign-ins, last sign-in dates and MFA registration need Entra ID P1, and risky users need P2. Without the license they are listed under *Not collected*.
 - Mailbox, OneDrive, SharePoint and Teams usage comes from Microsoft's reports, which are about two days behind.
+- Large tenants: the newest 20,000 sign-ins, 20,000 audit events and 50,000 messages are read. *Not collected* says when there were more.
+- Mailbox forwarding rules of other people can't be read with a read-only sign-in. New ones show up under *Security alerts* if Defender reports them.
+- Microsoft hides the names of people and sites in usage reports by default. AD Doctor then says so instead of listing codes. To show them: Microsoft 365 admin center > Settings > Org settings > Services > Reports, and clear the box that conceals names.
 - Admin roles that are only *eligible* in Privileged Identity Management are not counted.
 - The national clouds (US Government, China) are not supported.
 
@@ -391,6 +409,7 @@ src/
     GraphClient.cs      Microsoft Graph, GET requests only
     CloudCollector.cs   reads the tenant part by part
     CloudChecks.cs      Microsoft 365 findings, and the checks for one user
+    CloudActivity.cs    sign-ins, audit log, usage, mail flow and alerts: data, reading and checks
     CloudModel.cs       data model
     PublicDns.cs        SPF, DKIM and DMARC lookups
     SampleTenant.cs     invented tenant for the sample view and the tests
@@ -404,6 +423,8 @@ src/
     DhcpView.cs         DHCP page
     CloudPage.cs        Microsoft 365 setup, sign-in and progress
     CloudView.cs        Microsoft 365 results
+    CloudInsights.cs    Microsoft 365 activity sections
+    TrendChart.cs       line chart over days
     SectionPage.cs      page with a section menu, shared by DNS, DHCP, Reports and Microsoft 365
     ReportsView.cs      Reports page
     CsvFile.cs          Export CSV for any table

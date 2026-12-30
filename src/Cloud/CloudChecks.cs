@@ -12,7 +12,7 @@ namespace ADDoctor.Cloud
     /// The Microsoft 365 checks. Each one only runs on data that was read: a part that failed is listed under "Not collected",
     /// never reported as a pass or a problem. Every finding says what is wrong, why it matters and the steps to fix it.
     /// </summary>
-    public static class CloudChecks
+    public static partial class CloudChecks
     {
         public const string Entra = "Entra ID", Exchange = "Exchange", SharePoint = "SharePoint", OneDrive = "OneDrive", Teams = "Teams", Intune = "Intune", Licenses = "Licenses", Other = "Other";
         public const int StaleDays = 90, InactiveSiteDays = 180, DeviceSyncDays = 30, ExpiryWarnDays = 30;
@@ -42,6 +42,7 @@ namespace ADDoctor.Cloud
                 case SharePoint: case OneDrive: return "https://admin.microsoft.com/sharepoint";
                 case Teams: return "https://admin.teams.microsoft.com";
                 case Intune: return "https://intune.microsoft.com";
+                case Other: return "https://security.microsoft.com";
                 default: return "https://admin.microsoft.com";
             }
         }
@@ -55,6 +56,7 @@ namespace ADDoctor.Cloud
                 case SharePoint: case OneDrive: return "SharePoint admin center";
                 case Teams: return "Teams admin center";
                 case Intune: return "Intune admin center";
+                case Other: return "Defender portal";
                 default: return "Microsoft 365 admin center";
             }
         }
@@ -94,6 +96,7 @@ namespace ADDoctor.Cloud
             OneDriveChecks(d, s);
             TeamChecks(d, s);
             IntuneChecks(d, s);
+            ActivityChecks(d, s);
             return s.List.OrderBy(f => Array.IndexOf(Order, f.Severity)).ToList();   // stable: areas stay in order
         }
 
@@ -338,10 +341,10 @@ namespace ADDoctor.Cloud
                 List<Mailbox> full = d.Mailboxes.Where(MailboxFull).OrderByDescending(m => m.Used).ToList();
                 if (full.Count > 0)
                     s.Add("MAILBOX-FULL", "High", Exchange, Count(full.Count, "mailbox is", "mailboxes are") + " full", "These mailboxes have passed the size where sending stops, or where new mail is refused as well.",
-                        MailboxFix, full.Select(BoxText));
+                        ToFix(d, MailboxFix), Who(d, full.Select(BoxText)));
                 List<Mailbox> near = d.Mailboxes.Where(m => !MailboxFull(m) && MailboxNear(m)).OrderByDescending(m => CloudText.Percent(m.Used, m.StopSendAt)).ToList();
                 if (near.Count > 0)
-                    s.Add("MAILBOX-NEAR", "Medium", Exchange, Count(near.Count, "mailbox is", "mailboxes are") + " almost full", "They have passed the warning size and will soon stop sending mail.", MailboxFix, near.Select(BoxText));
+                    s.Add("MAILBOX-NEAR", "Medium", Exchange, Count(near.Count, "mailbox is", "mailboxes are") + " almost full", "They have passed the warning size and will soon stop sending mail.", ToFix(d, MailboxFix), Who(d, near.Select(BoxText)));
             }
             if (d.Domains == null) return;
             List<MailDomain> read = d.Domains.Where(m => m.Checked).ToList();
@@ -369,6 +372,10 @@ namespace ADDoctor.Cloud
 
         static bool MailboxFull(Mailbox m) { return m.StopSendAt > 0 && m.Used >= m.StopSendAt || m.StopAllAt > 0 && m.Used >= m.StopAllAt; }
         static bool MailboxNear(Mailbox m) { return m.WarnAt > 0 && m.Used >= m.WarnAt; }
+        /// <summary>Nothing is listed while the usage reports hide the names: codes don't help anybody.</summary>
+        static IEnumerable<string> Who(CloudData d, IEnumerable<string> names) { return d.NamesHidden ? null : names; }
+        static string ToFix(CloudData d, string fix) { return d.NamesHidden ? "The usage reports of this tenant hide names. To see which ones: " + CloudText.ShowNames + "\n" + fix : fix; }
+
         static string BoxText(Mailbox m) { return m.Owner + " (" + CloudText.Size(m.Used) + " of " + CloudText.Size(m.StopAllAt > 0 ? m.StopAllAt : m.StopSendAt) + ")"; }
 
         // ------------------------------------------------------------ SharePoint and OneDrive
@@ -396,11 +403,11 @@ namespace ADDoctor.Cloud
             List<CloudSite> full = d.Sites.Where(x => CloudText.Percent(x.Used, x.Quota) >= 90).OrderByDescending(x => CloudText.Percent(x.Used, x.Quota)).ToList();
             if (full.Count > 0)
                 s.Add("SITE-FULL", "Medium", SharePoint, Count(full.Count, "site uses", "sites use") + " over 90% of its storage", "At 100% the site becomes read-only.",
-                    "SharePoint admin center > Active sites > the site > Storage: raise the limit, or shorten version history and remove old files.", full.Select(x => x.Url + " (" + CloudText.Percent(x.Used, x.Quota) + "%)"));
+                    ToFix(d, "SharePoint admin center > Active sites > the site > Storage: raise the limit, or shorten version history and remove old files."), Who(d, full.Select(x => x.Url + " (" + CloudText.Percent(x.Used, x.Quota) + "%)")));
             List<CloudSite> idle = d.Sites.Where(x => x.Files > 0 && Inactive(d, x.LastActivity, InactiveSiteDays)).ToList();
             if (idle.Count > 0)
                 s.Add("SITE-INACTIVE", "Low", SharePoint, Count(idle.Count, "site hasn't", "sites haven't") + " been used for " + InactiveSiteDays + " days", "Forgotten sites keep their content and sharing links open, and use storage.",
-                    "Ask the owner whether the site is needed. Archive it with Microsoft 365 Archive, or delete it (it can be restored for 93 days).", idle.OrderByDescending(x => x.Used).Select(x => x.Url + " (" + CloudText.Size(x.Used) + ")"));
+                    ToFix(d, "Ask the owner whether the site is needed. Archive it with Microsoft 365 Archive, or delete it (it can be restored for 93 days)."), Who(d, idle.OrderByDescending(x => x.Used).Select(x => x.Url + " (" + CloudText.Size(x.Used) + ")")));
         }
 
         /// <summary>The reports look back 180 days, so a missing date means no activity in that time.</summary>
@@ -418,8 +425,8 @@ namespace ADDoctor.Cloud
             if (d.Drives == null) return;
             List<CloudDrive> full = d.Drives.Where(x => CloudText.Percent(x.Used, x.Quota) >= 90).OrderByDescending(x => CloudText.Percent(x.Used, x.Quota)).ToList();
             if (full.Count > 0)
-                s.Add("ODB-FULL", full.Any(x => x.Used >= x.Quota) ? "High" : "Medium", OneDrive, Count(full.Count, "OneDrive is", "OneDrives are") + " over 90% full", "At 100% files stop syncing, and changes stay on the user's PC only.", DriveFix,
-                    full.Select(x => x.Owner + " (" + CloudText.Percent(x.Used, x.Quota) + "%)"));
+                s.Add("ODB-FULL", full.Any(x => x.Used >= x.Quota) ? "High" : "Medium", OneDrive, Count(full.Count, "OneDrive is", "OneDrives are") + " over 90% full", "At 100% files stop syncing, and changes stay on the user's PC only.", ToFix(d, DriveFix),
+                    Who(d, full.Select(x => x.Owner + " (" + CloudText.Percent(x.Used, x.Quota) + "%)")));
             if (d.Users == null || !d.UsersComplete || d.NamesHidden) return;
             HashSet<string> active = new HashSet<string>(d.Users.Where(u => u.Enabled).Select(u => u.Upn), StringComparer.OrdinalIgnoreCase);
             List<CloudDrive> orphan = d.Drives.Where(x => x.Files > 0 && x.Owner.IndexOf('@') > 0 && !active.Contains(x.Owner)).ToList();
@@ -520,6 +527,7 @@ namespace ADDoctor.Cloud
             if (!u.Enabled)
                 s.Add("U-DISABLED", "Critical", Entra, "Sign-in is blocked", "The account is disabled, so the user can't open anything in Microsoft 365.",
                     u.Synced ? "The account is synced: enable it in Active Directory, then run a directory sync." : "Microsoft 365 admin center > Users > Active users > the user > Unblock sign-in.", null);
+            UserSignIns(d, u, s);
             if (Risky(u))
                 s.Add("U-RISK", u.RiskLevel == "high" ? "Critical" : "High", Entra, "The account is marked as at risk", "Microsoft found signs that it is compromised" + (u.RiskLevel == null || u.RiskLevel == "hidden" ? "" : " (risk: " + u.RiskLevel + ")") + ". Risk policies can block the sign-in.",
                     "Entra admin center > ID Protection > Risky users: check the detections. If it wasn't the user, reset the password and revoke sessions. If it was, dismiss the risk.", null);

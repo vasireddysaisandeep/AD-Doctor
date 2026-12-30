@@ -11,7 +11,7 @@ namespace ADDoctor.Cloud
     /// Reads a tenant through Microsoft Graph. Every part is read on its own: one that fails (a missing license, role or service)
     /// is listed under "Not collected" and the rest still runs.
     /// </summary>
-    public class CloudCollector
+    public partial class CloudCollector
     {
         const int MaxItems = 100000;
         const string Roles = "Sign in with an account that has the Global Reader and Reports Reader roles";
@@ -52,6 +52,7 @@ namespace ADDoctor.Cloud
                 Part("Apple push certificate", ReadApns), Part("Apple app tokens", ReadVpp),
                 Part("Service health", ReadHealth), Part("Microsoft Secure Score", ReadScore)
             };
+            parts = parts.Concat(ActivityParts()).ToArray();
             int done = 0;
             // Graph throttles per app and tenant: a few reads at a time is faster than many
             Parallel.ForEach(parts, new ParallelOptions { MaxDegreeOfParallelism = 4 }, delegate (KeyValuePair<string, Action> p)
@@ -266,9 +267,11 @@ namespace ADDoctor.Cloud
         void ReadDomains()
         {
             List<MailDomain> l = new List<MailDomain>();
+            HashSet<string> own = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (JNode n in All("/domains", "Mail domains"))
             {
                 string name = n["id"].Str ?? "";
+                if (n["isVerified"].Bool == true) own.Add(name);
                 // Microsoft manages the records of onmicrosoft.com itself
                 if (n["isVerified"].Bool != true || !n["supportedServices"].Strings.Contains("Email") ||
                     name.EndsWith(".onmicrosoft.com", StringComparison.OrdinalIgnoreCase)) continue;
@@ -297,6 +300,7 @@ namespace ADDoctor.Cloud
                 catch (System.ComponentModel.Win32Exception ex) { d.Error("Mail records of " + name, "DNS lookup failed: " + ex.Message); }
             }
             d.Domains = l;
+            d.OwnDomains = own;
         }
 
         List<Dictionary<string, string>> Report(string name)
@@ -316,7 +320,7 @@ namespace ADDoctor.Cloud
         {
             d.Mailboxes = Report("getMailboxUsageDetail").Select(r => new Mailbox
             {
-                Owner = Col(r, "User Principal Name"), Name = Col(r, "Display Name"), Used = Num(r, "Storage Used (Byte)"), WarnAt = Num(r, "Issue Warning Quota (Byte)"),
+                Owner = CloudText.Shown(Col(r, "User Principal Name")), Name = CloudText.Shown(Col(r, "Display Name")), Used = Num(r, "Storage Used (Byte)"), WarnAt = Num(r, "Issue Warning Quota (Byte)"),
                 StopSendAt = Num(r, "Prohibit Send Quota (Byte)"), StopAllAt = Num(r, "Prohibit Send/Receive Quota (Byte)"),
                 LastActivity = JNode.ParseDate(Col(r, "Last Activity Date")), Archive = Col(r, "Has Archive").Equals("True", StringComparison.OrdinalIgnoreCase)
             }).ToList();
@@ -326,16 +330,24 @@ namespace ADDoctor.Cloud
         {
             d.Drives = Report("getOneDriveUsageAccountDetail").Select(r => new CloudDrive
             {
-                Owner = Col(r, "Owner Principal Name"), Name = Col(r, "Owner Display Name"), Url = Col(r, "Site URL"), Used = Num(r, "Storage Used (Byte)"),
+                Owner = CloudText.Shown(Col(r, "Owner Principal Name")), Name = CloudText.Shown(Col(r, "Owner Display Name")), Url = Col(r, "Site URL"), Used = Num(r, "Storage Used (Byte)"),
                 Quota = Num(r, "Storage Allocated (Byte)"), Files = Num(r, "File Count"), LastActivity = JNode.ParseDate(Col(r, "Last Activity Date"))
             }).ToList();
+        }
+
+        /// <summary>The address. Microsoft leaves it out for some sites; the owner and the ID then tell which site it is.</summary>
+        static string SiteName(Dictionary<string, string> r)
+        {
+            string url = Col(r, "Site URL"), id = Col(r, "Site Id"), owner = Col(r, "Owner Display Name");
+            if (url.Length > 0 || CloudText.IsConcealed(id)) return CloudText.Shown(url.Length > 0 ? url : id);
+            return (owner.Length > 0 ? "Site of " + owner : "Site without an address") + ", ID " + id;
         }
 
         void ReadSites()
         {
             d.Sites = Report("getSharePointSiteUsageDetail").Select(r => new CloudSite
             {
-                Url = Col(r, "Site URL").Length > 0 ? Col(r, "Site URL") : Col(r, "Site Id"), Owner = Col(r, "Owner Display Name"), Template = Col(r, "Root Web Template"),
+                Id = Col(r, "Site Id"), Url = SiteName(r), Owner = CloudText.Shown(Col(r, "Owner Display Name")), Template = Col(r, "Root Web Template"),
                 Used = Num(r, "Storage Used (Byte)"), Quota = Num(r, "Storage Allocated (Byte)"), Files = Num(r, "File Count"), LastActivity = JNode.ParseDate(Col(r, "Last Activity Date"))
             }).ToList();
         }
@@ -456,17 +468,17 @@ namespace ADDoctor.Cloud
         void Join()
         {
             // when the tenant hides names in reports, the name columns hold hashes, which can't be matched to users
-            d.NamesHidden = d.Mailboxes != null && d.Mailboxes.Count > 0 && d.Mailboxes.All(m => m.Owner.IndexOf('@') < 0)
+            d.NamesHidden = d.Sites != null && d.Sites.Any(x => CloudText.IsConcealed(x.Id)) || d.Mailboxes != null && d.Mailboxes.Count > 0 && d.Mailboxes.All(m => m.Owner.IndexOf('@') < 0)
                 || d.Drives != null && d.Drives.Count > 0 && d.Drives.All(x => x.Owner.IndexOf('@') < 0);
             if (d.NamesHidden)
-                d.Error("Names in usage reports", "The tenant hides user, group and site names in reports, so mailbox and OneDrive problems can't be tied to a person. " +
-                    "To show them: Microsoft 365 admin center > Settings > Org settings > Reports, and clear \"Display concealed user, group, and site names in all reports\".");
+                d.Error("Names in usage reports", "The tenant hides user, group and site names in reports, so mailbox, OneDrive and site problems can't be tied to a name. To show them: " + CloudText.ShowNames);
             if (d.Teams != null) foreach (CloudTeam t in d.Teams) t.ActiveOwners = t.OwnerIds.Count;
-            if (d.Users == null) return;
+            if (d.Users == null) { JoinActivity(null); return; }
 
             Dictionary<string, CloudUser> byId = new Dictionary<string, CloudUser>(StringComparer.OrdinalIgnoreCase), byUpn = new Dictionary<string, CloudUser>(StringComparer.OrdinalIgnoreCase);
             foreach (CloudUser u in d.Users) { byId[u.Id ?? ""] = u; byUpn[u.Upn] = u; }
             CloudUser x1;
+            JoinActivity(byUpn);
             if (registration != null)
                 foreach (JNode n in registration)
                     if (byId.TryGetValue(n["id"].Str ?? "", out x1)) { x1.MfaCapable = n["isMfaCapable"].Bool; x1.Methods = n["methodsRegistered"].Strings; }

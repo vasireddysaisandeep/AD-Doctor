@@ -143,12 +143,106 @@ namespace ADDoctor.Cloud
             Answers["/admin/serviceAnnouncement/healthOverviews"] = List(J("{'service':'Exchange Online','status':'serviceDegradation'}"), J("{'service':'Microsoft Entra','status':'serviceOperational'}"),
                 J("{'service':'Microsoft Intune','status':'serviceOperational'}"), J("{'service':'Microsoft Teams','status':'serviceOperational'}"), J("{'service':'SharePoint Online','status':'serviceOperational'}"));
             Answers["/admin/serviceAnnouncement/issues"] = List(J("{'id':'EX000001','service':'Exchange Online','title':'Some users may see delays when sending mail (sample)','impactDescription':'Mail to outside recipients may arrive up to 30 minutes late.','status':'serviceDegradation','classification':'incident','startDateTime':'" + Ago(0.2) + "','lastModifiedDateTime':'" + Ago(0.05) + "'}"));
+            FillActivity(people.Where(p => p.Sku != null).ToList());
             Answers["/security/secureScores"] = List(J("{'currentScore':118.5,'maxScore':243,'controlScores':[{'controlName':'mdo_safeattachments','score':0},{'controlName':'exo_mailboxaudit','score':3},{'controlName':'meeting_restrictanonymousjoin','score':0},{'controlName':'spo_idle','score':0}]}"));
             Answers["/security/secureScoreControlProfiles"] = List(
                 J("{'id':'mdo_safeattachments','title':'Ensure Safe Attachments policy is enabled','service':'MDO','maxScore':8,'remediation':'<p>In the Microsoft Defender portal:</p><ol><li>Open <b>Safe Attachments</b> under Threat policies.</li><li>Create a policy for all domains and choose Block.</li></ol>','remediationImpact':'Mail with attachments can arrive a few minutes later.','actionUrl':'https://security.microsoft.com/safeattachmentv2'}"),
                 J("{'id':'exo_mailboxaudit','title':'Ensure mailbox auditing is on','service':'EXO','maxScore':3,'remediation':'Turn on auditing.'}"),
                 J("{'id':'meeting_restrictanonymousjoin','title':'Restrict anonymous users from joining meetings','service':'MS Teams','maxScore':1,'remediation':'<p>Teams admin center &gt; Meetings &gt; Meeting policies: turn off anonymous join.</p>'}"),
                 J("{'id':'spo_idle','title':'Sign out inactive users in SharePoint','service':'SPO','maxScore':1,'remediation':'Turn it on.','controlStateUpdates':[{'state':'Ignored','updatedDateTime':'" + Ago(30) + "'}]}"));
+        }
+
+        static string Report(string name, int days) { return "/reports/" + name + "(period='D" + days + "')"; }
+
+        /// <summary>Sign-ins, audit events, usage, mail flow and alerts. The numbers come from fixed formulas, so every run looks the same.</summary>
+        void FillActivity(List<P> staff)
+        {
+            List<string> signIns = new List<string>(), mail = new List<string>();
+            List<P> active = staff.Where(p => p.On && p.Seen >= 0 && p.Seen < 30).ToList();
+            string[] apps = { "Office 365 Exchange Online", "Microsoft Teams", "SharePoint Online", "Microsoft 365 web" };
+            Func<P, double, string, int, string, string, string, string, string, string> signIn = delegate (P p, double days, string app, int code, string ip, string country, string city, string client, string risk)
+            {
+                return J("{'createdDateTime':'" + Ago(days) + "','userId':'" + p.Id + "','userPrincipalName':'" + p.Upn + "','appDisplayName':'" + app + "','ipAddress':'" + ip + "','clientAppUsed':'" + client + "','riskLevelDuringSignIn':'" + (risk ?? "none") +
+                    "','riskState':'" + (risk == null ? "none" : "atRisk") + "','status':{'errorCode':" + code + ",'failureReason':'" + (code == 0 ? "" : "Sample error") + "'},'location':{'city':'" + city + "','countryOrRegion':'" + country + "'}}");
+            };
+            const string app0 = "Microsoft 365 web", modern = "Mobile Apps and Desktop clients";
+            for (int day = 0; day < 7; day++)
+                for (int i = 0; i < active.Count; i++)
+                {
+                    if (active[i].Id == "u04" && day < 3) continue;   // Grady can't get in any more, see below
+                    for (int k = 0; k < 2 + (i + day) % 3; k++)
+                        signIns.Add(signIn(active[i], day + 0.05 + 0.07 * k, apps[(i + k) % 4], 0, "198.51.100." + (10 + i), i % 4 == 3 ? "GB" : "US", i % 4 == 3 ? "London" : "Seattle", k % 2 == 0 ? "Browser" : modern, null));
+                    if ((i + day) % 4 == 0) signIns.Add(signIn(active[i], day + 0.31, app0, 50074, "198.51.100." + (10 + i), "US", "Seattle", "Browser", null));
+                    if ((i + 2 * day) % 5 == 0) signIns.Add(signIn(active[i], day + 0.32, app0, 50126, "198.51.100." + (10 + i), "US", "Seattle", "Browser", null));
+                }
+            P grady = staff.First(p => p.Id == "u04");
+            for (int k = 0; k < 4; k++) signIns.Add(signIn(grady, 0.1 + 0.5 * k, "Microsoft Teams", 50072, "198.51.100.13", "US", "Seattle", "Browser", null));
+            foreach (P p in staff) signIns.Add(signIn(p, 2.6, app0, 50126, "203.0.113.77", "NL", "Amsterdam", "Browser", null));   // one address tries everybody
+            signIns.Add(signIn(staff.First(p => p.Id == "u01"), 1.2, "Office 365 Exchange Online", 0, "198.51.100.10", "US", "Seattle", "IMAP4", null));
+            signIns.Add(signIn(staff.First(p => p.Id == "u07"), 1.4, app0, 0, "203.0.113.9", "BR", "Sao Paulo", "Browser", "high"));
+            signIns.Add(signIn(staff.First(p => p.Id == "u12"), 1.9, "Payroll connector", 53003, "198.51.100.18", "US", "Seattle", "Browser", null));
+            Answers["/auditLogs/signIns"] = List(signIns);
+
+            Func<double, string, string, string, string, string, string, string> audit = delegate (double days, string category, string activity, string who, string target, string prop, string value)
+            {
+                return J("{'activityDateTime':'" + Ago(days) + "','category':'" + category + "','activityDisplayName':'" + activity + "','result':'success','initiatedBy':{'user':{'userPrincipalName':'" + who + "'}},'targetResources':[{'" +
+                    (target.IndexOf('@') > 0 ? "userPrincipalName" : "displayName") + "':'" + target + "','modifiedProperties':[" + (prop == null ? "" : "{'displayName':'" + prop + "','oldValue':null,'newValue':'\\'" + value + "\\''}") + "]}]}");
+            };
+            const string megan = "adm-megan@contoso.onmicrosoft.com", msp = "adm-msp@contoso.onmicrosoft.com";
+            Answers["/auditLogs/directoryAudits"] = List(audit(0.4, "UserManagement", "Reset user password", megan, "nestor.wilke@contoso.com", null, null), audit(1.1, "RoleManagement", "Add member to role", megan, "pradeep.gupta@contoso.com", "Role.DisplayName", "Exchange Administrator"),
+                audit(2.2, "GroupManagement", "Add member to group", megan, "patti.fernandez@contoso.com", "Group.DisplayName", "Finance"), audit(3.5, "Policy", "Update conditional access policy", msp, "Block legacy authentication", "State", "Report-only"),
+                audit(5.3, "ApplicationManagement", "Consent to application", "alex.wilber@contoso.com", "MailMerge Pro", "ConsentAction.Permissions", "Mail.ReadWrite Mail.Send"), audit(6.0, "UserManagement", "User registered security info", "adele.vance@contoso.com", "adele.vance@contoso.com", null, null),
+                audit(8.7, "UserManagement", "Update user", megan, "lee.gu@contoso.com", "Department", "Sales"), audit(9.4, "UserManagement", "Disable account", megan, "isaiah.langer@contoso.com", "AccountEnabled", "false"),
+                audit(12.1, "GroupManagement", "Add owner to group", "megan.bowen@contoso.com", "alex.wilber@contoso.com", "Group.DisplayName", "Sales"), audit(15.8, "UserManagement", "Invite external user", "johanna.lorenz@contoso.com", "sam.rivera@fabrikam.com", null, null),
+                audit(21.3, "Device", "Delete device", megan, "LT-OLD-07", null, null), audit(26.9, "UserManagement", "Add user", megan, "miriam.graham@contoso.com", null, null));
+
+            const string products = "MICROSOFT 365 E3";
+            StringBuilder use = new StringBuilder("\uFEFFReport Refresh Date,User Principal Name,Display Name,Is Deleted,Deleted Date,Has Exchange License,Has OneDrive License,Has SharePoint License,Has Teams License,Exchange Last Activity Date,OneDrive Last Activity Date,SharePoint Last Activity Date,Teams Last Activity Date,Assigned Products\r\n"),
+                box = new StringBuilder("Report Refresh Date,User Principal Name,Display Name,Is Deleted,Deleted Date,Last Activity Date,Send Count,Receive Count,Read Count,Meeting Created Count,Meeting Interacted Count,Assigned Products,Report Period\r\n"),
+                teams = new StringBuilder("Report Refresh Date,User Id,User Principal Name,Last Activity Date,Is Deleted,Deleted Date,Assigned Products,Team Chat Message Count,Private Chat Message Count,Call Count,Meeting Count,Report Period\r\n"),
+                files = new StringBuilder("Report Refresh Date,User Principal Name,Is Deleted,Deleted Date,Last Activity Date,Viewed Or Edited File Count,Synced File Count,Shared Internally File Count,Shared Externally File Count,Assigned Products,Report Period\r\n");
+            string sites = files.ToString();
+            for (int i = 0; i < staff.Count; i++)
+            {
+                P p = staff[i];
+                bool on = active.Contains(p);
+                string last = on ? Day(2 + i % 3) : "", drive = on && i % 3 != 1 ? last : "", start = Day(2) + "," + p.Upn + ",";
+                use.Append(start + p.Name + ",False,,True,True,True,True," + last + "," + drive + "," + drive + "," + (on && i % 5 != 2 ? last : "") + "," + products + "\r\n");
+                box.Append(start + p.Name + ",False,," + last + "," + (on ? 40 + 37 * i : 0) + "," + (on ? 310 + 83 * i : 12) + "," + (on ? 260 + 61 * i : 0) + ",4,9," + products + ",30\r\n");
+                teams.Append(Day(2) + "," + p.Id + "," + p.Upn + "," + last + ",False,," + products + "," + (on ? 3 * i : 0) + "," + (on ? 90 + 23 * i : 0) + "," + (on ? 2 + i : 0) + "," + (on ? 11 + 2 * i : 0) + ",30\r\n");
+                files.Append(start + "False,," + drive + "," + (on ? 55 + 19 * i : 0) + ",20," + (on ? 4 + i : 0) + "," + (p.Id == "u06" ? 84 : on && i % 3 == 0 ? 2 + i : 0) + "," + products + ",30\r\n");
+            }
+            Answers[Report("getOffice365ActiveUserDetail", 90)] = use.ToString();
+            Answers[Report("getEmailActivityUserDetail", 30)] = box.ToString();
+            Answers[Report("getTeamsUserActivityUserDetail", 30)] = teams.ToString();
+            Answers[Report("getOneDriveActivityUserDetail", 30)] = files.ToString();
+            Answers[Report("getSharePointActivityUserDetail", 30)] = sites;
+            StringBuilder perDay = new StringBuilder("Report Refresh Date,Office 365,Exchange,OneDrive,SharePoint,Skype For Business,Yammer,Teams,Report Date,Report Period\r\n"), sent = new StringBuilder("Report Refresh Date,Send,Receive,Read,Meeting Created,Meeting Interacted,Report Date,Report Period\r\n");
+            for (int i = 31; i >= 2; i--)
+            {
+                DayOfWeek w = now.AddDays(-i).DayOfWeek;
+                bool free = w == DayOfWeek.Saturday || w == DayOfWeek.Sunday;
+                perDay.Append(Day(2) + ",9," + (free ? 3 : 8 + i % 2) + "," + (free ? 1 : 4 + i % 3) + "," + (free ? 0 : 3 + i % 2) + ",0,0," + (free ? 1 : 6 + i % 3) + "," + Day(i) + ",30\r\n");
+                sent.Append(Day(2) + "," + (free ? 14 : 92 + 7 * (i % 5)) + "," + (free ? 75 : 236 + 11 * (i % 7)) + ",200,5,9," + Day(i) + ",30\r\n");
+            }
+            Answers[Report("getOffice365ActiveUserCounts", 30)] = perDay.ToString();
+            Answers[Report("getEmailActivityCounts", 30)] = sent.ToString();
+
+            Func<double, string, string, string, string, string> trace = (days, from, to, subject, status) =>
+                J("{'receivedDateTime':'" + Ago(days) + "','senderAddress':'" + from + "','recipientAddress':'" + to + "','subject':'" + subject + "','status':'" + status + "'}");
+            for (int i = 0; i < 420; i++)
+            {
+                string me = staff[i % staff.Count].Upn;
+                bool outgoing = i % 3 == 0;
+                mail.Add(trace(0.05 + i * 6.9 / 420, outgoing ? me : "contact" + i % 17 + "@fabrikam.com", outgoing ? "contact" + i % 13 + "@northwind.example" : me, outgoing ? "Offer " + (1000 + i) : "Order " + (2000 + i), "delivered"));
+            }
+            for (int i = 0; i < 34; i++) mail.Add(trace(0.2 + i * 0.19, "billing@invoice-update.example", staff[i * i % 5].Upn, "Your invoice is overdue", i % 3 == 0 ? "filteredAsSpam" : "quarantined"));
+            for (int i = 0; i < 28; i++) mail.Add(trace(0.4 + i * 0.2, "alex.wilber@contoso.com", "customer" + i + "@old-list.example", "Spring newsletter", "failed"));
+            Answers["/admin/exchange/tracing/messageTraces"] = List(mail);
+
+            Answers["/security/alerts_v2"] = List(
+                J("{'title':'Suspicious inbox forwarding rule (sample)','severity':'high','status':'new','serviceSource':'microsoftDefenderForCloudApps','description':'A rule that forwards all mail to an outside address was created.','recommendedActions':'Remove the rule in Outlook or the Exchange admin center. Reset the password and revoke the sessions of the account.','createdDateTime':'" + Ago(1.3) + "','lastActivityDateTime':'" + Ago(1.3) + "','alertWebUrl':'https://security.microsoft.com/alerts/sample','evidence':[{'userAccount':{'userPrincipalName':'lee.gu@contoso.com'}}]}"),
+                J("{'title':'Email reported by user as phish (sample)','severity':'low','status':'resolved','serviceSource':'microsoftDefenderForOffice365','description':'A user reported a message.','createdDateTime':'" + Ago(6) + "','lastActivityDateTime':'" + Ago(6) + "','evidence':[{'primaryAddress':'adele.vance@contoso.com'}]}"));
         }
 
         string Device(string name, string user, string os, string version, string state, double seen, bool encrypted)
