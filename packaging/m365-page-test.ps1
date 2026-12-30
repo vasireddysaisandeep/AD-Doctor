@@ -1,4 +1,5 @@
 # Opens the Microsoft 365 page with its sample data and clicks through every section, to catch a page that fails to draw.
+# Also answers the first-start question: "Cloud" puts the sections in the sidebar and never looks for a domain; "Hybrid" has them on the page.
 # Needs no tenant and no domain. Pictures of the sections go to bin\m365-*.png.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -19,7 +20,12 @@ public static class Mouse
 }
 '@
 [void][Mouse]::SetProcessDPIAware()
-$process = Start-Process (Join-Path $root 'bin\ADDoctor.exe') '/noupdatecheck /light' -PassThru
+# start like a new user, and put the settings of whoever runs this back at the end
+$settings = Join-Path $env:LOCALAPPDATA 'ADDoctor\settings.ini'
+$kept = "$settings.before-test"
+if (Test-Path $settings) { Move-Item $settings $kept -Force }
+function Start-App { $script:process = Start-Process (Join-Path $root 'bin\ADDoctor.exe') '/noupdatecheck /light' -PassThru }
+Start-App
 
 function Find-Text([string]$text, [int]$seconds = 20) {
     $where = New-Object System.Windows.Automation.AndCondition(
@@ -32,7 +38,18 @@ function Find-Text([string]$text, [int]$seconds = 20) {
     }
     return $null
 }
+# a menu item can be scrolled out of view on a small screen; giving it the focus scrolls to it
+function Show-MenuItem([string]$text) {
+    $where = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)),
+        (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::RadioButton)))
+    $name = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $text)
+    foreach ($item in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Descendants', $where)) {
+        if ($item.FindFirst('Children', $name)) { try { $item.SetFocus(); Start-Sleep -Milliseconds 200 } catch { }; return }
+    }
+}
 function Click-Text([string]$text, [switch]$Twice) {
+    Show-MenuItem $text
     $e = Find-Text $text
     if (-not $e) { throw "'$text' is not on the screen" }
     $r = $e.Current.BoundingRectangle
@@ -48,29 +65,62 @@ function Save-Picture([string]$name) {
     $g.Dispose(); $bmp.Dispose()
 }
 
-try {
-    # without a domain, AD Doctor first asks for one
-    if (Find-Text 'Cancel' 60) { Click-Text 'Cancel' }
-    Click-Text 'Microsoft 365'
-    if (-not (Find-Text 'Set up once per tenant')) { throw 'The setup page did not open' }
-    Save-Picture 'setup'
+function Test-Sections([string]$mode) {
     Click-Text 'View sample data'
     if (-not (Find-Text 'Fix first')) { throw 'The sample did not open' }
-    Save-Picture 'overview'
+    Save-Picture "$mode-overview"
     $sections = 'Findings', 'Find a user', 'Entra ID', 'Exchange', 'SharePoint', 'OneDrive', 'Teams', 'Intune', 'Licenses', 'Service health', 'Secure Score', 'Not collected'
     foreach ($s in $sections) {
         Click-Text $s
-        Save-Picture ($s.ToLower() -replace ' ', '-')
+        Save-Picture ("$mode-" + ($s.ToLower() -replace ' ', '-'))
         $all = [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Descendants',
             (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)))
         foreach ($e in $all) { if ($e.Current.Name -match 'failed to render|Unexpected error') { throw "$s : $($e.Current.Name)" } }
-        Write-Host "OK  $s"
+        Write-Host "OK  $mode  $s"
     }
     Click-Text 'Find a user'
     Click-Text 'Megan Bowen' -Twice
     if (-not (Find-Text 'The mailbox is full')) { Save-Picture 'user'; throw 'The user did not open' }
-    Save-Picture 'user'
-    Write-Host 'OK  one user'
+    Save-Picture "$mode-user"
+    Write-Host "OK  $mode  one user"
+}
+
+try {
+    if (-not (Find-Text 'What do you manage?' 60)) { throw 'The first start did not ask for on-premises, cloud or hybrid' }
+    if (Find-Text 'Dashboard' 1) { throw 'The menu shows before the question is answered' }
+    Save-Picture 'question'
+    Click-Text 'Cloud'
+    if (-not (Find-Text 'Set up once per tenant')) { throw 'Cloud did not open Microsoft 365' }
+    if (Find-Text 'Connect...' 8) { throw 'Cloud asked for a domain' }
+    foreach ($t in 'Dashboard', 'Users', 'Group Policy', 'Quick lists', 'Full access') { if (Find-Text $t 1) { throw "Cloud still shows '$t'" } }
+    Test-Sections 'cloud'
+    $process | Stop-Process -Force
+
+    # the answer is remembered; the account menu changes it
+    Start-App
+    if (-not (Find-Text 'Set up once per tenant' 60)) { throw 'The second start did not open Microsoft 365' }
+    if (Find-Text 'What do you manage?' 1) { throw 'The question came back' }
+    Click-Text 'Not signed in'
+    Save-Picture 'account-menu'
+    Click-Text 'Hybrid'
+    # without a domain, AD Doctor first asks for one
+    if (Find-Text 'Cancel' 60) { Click-Text 'Cancel' }
+    foreach ($t in 'Dashboard', 'Group Policy', 'Quick lists') { if (-not (Find-Text $t 5)) { throw "Hybrid does not show '$t'" } }
+    Click-Text 'Microsoft 365'
+    if (-not (Find-Text 'Set up once per tenant')) { throw 'The setup page did not open' }
+    Test-Sections 'hybrid'
+
+    Click-Text 'Not connected'
+    Click-Text 'On-premises'
+    if (-not (Find-Text 'Dashboard' 5)) { throw 'On-premises does not show the dashboard' }
+    if (Find-Text 'Microsoft 365' 1) { throw 'On-premises still shows Microsoft 365' }
+    Save-Picture 'onprem'
+    Write-Host 'OK  on-premises'
 }
 catch { Save-Picture 'error'; throw }
-finally { $process | Stop-Process -Force -ErrorAction SilentlyContinue }
+finally {
+    $process | Stop-Process -Force -ErrorAction SilentlyContinue
+    $process.WaitForExit(5000) | Out-Null
+    Remove-Item $settings -ErrorAction SilentlyContinue
+    if (Test-Path $kept) { Move-Item $kept $settings }
+}

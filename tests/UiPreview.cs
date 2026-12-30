@@ -62,6 +62,8 @@ namespace ADDoctor
             Set("audit", audit);
             Set("dnsData", Dns());
 
+            SaveModelPages();
+
             foreach (bool dark in new bool[] { false, true })
             {
                 theme = dark ? "dark" : "light";
@@ -76,7 +78,7 @@ namespace ADDoctor
                 Call("ShowNet", "Reports", false); Save("reports", 1520, 940);
                 Call("ShowNet", "M365", false);
                 typeof(CloudPage).GetMethod("ShowSample", Any).Invoke(Get("cloud"), null);
-                for (int i = 0; i < 40; i++) { Thread.Sleep(50); host.Dispatcher.Invoke(new Action(delegate { }), DispatcherPriority.ApplicationIdle); }   // it is read in the background
+                WaitForSample();
                 Save("m365", 1520, 940);
                 ((RadioButton)Get("navUsers")).IsChecked = true;
                 Call("LeaveDashboard");
@@ -93,6 +95,41 @@ namespace ADDoctor
             }
             Console.WriteLine(failures == 0 ? "All pages were drawn." : failures + " page(s) failed.");
             return failures == 0 ? 0 : 1;
+        }
+
+        /// <summary>The first-start question, and Microsoft 365 with its sections in the sidebar. Restores the hybrid menu.</summary>
+        static void SaveModelPages()
+        {
+            foreach (bool dark in new bool[] { false, true })
+            {
+                theme = dark ? "dark" : "light";
+                typeof(Theme).GetMethod("Switch", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { dark });
+                Call("AskModel"); Save("first-start", 1520, 940);
+                if (!dark) Save("first-start-laptop", 1024, 640);
+                ((Panel)ui).Children.Remove((UIElement)Get("question"));
+                Set("question", null);
+                foreach (UIElement e in ((Panel)ui).Children) e.Visibility = Visibility.Visible;
+
+                Set("model", AppModel.Cloud); Call("ApplyModel");
+                Call("ShowNet", "M365", false); Save("cloud-setup", 1520, 940);
+                typeof(CloudPage).GetMethod("ShowSample", Any).Invoke(Get("cloud"), null);
+                WaitForSample();
+                Save("cloud-overview", 1520, 940);
+                if (!dark) Save("cloud-overview-laptop", 1024, 640);
+                foreach (string s in CloudView.Sections) { Call("OpenCloud", s); Save("cloud-" + s.ToLowerInvariant().Replace(' ', '-'), 1520, 940); }
+                typeof(CloudPage).GetMethod("SignOut", Any).Invoke(Get("cloud"), null);
+
+                Set("model", AppModel.OnPrem); Call("ApplyModel");
+                ((RadioButton)Get("navDashboard")).IsChecked = true;
+                Call("ShowDashboard", false); Save("onprem-dashboard", 1520, 940);
+                Set("model", AppModel.Hybrid); Call("ApplyModel");
+            }
+        }
+
+        /// <summary>The sample tenant is read in the background.</summary>
+        static void WaitForSample()
+        {
+            for (int i = 0; i < 40; i++) { Thread.Sleep(50); host.Dispatcher.Invoke(new Action(delegate { }), DispatcherPriority.ApplicationIdle); }
         }
 
         // ------------------------------------------------------------ helpers

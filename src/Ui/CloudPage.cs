@@ -28,9 +28,40 @@ namespace ADDoctor
 
         public FrameworkElement Root { get { return root; } }
 
+        /// <summary>False when the app's sidebar has the sections (cloud only), so the page leaves out its own menu.</summary>
+        public bool OwnMenu = true;
+        /// <summary>The open section, the numbers in the menu or the sign-in changed.</summary>
+        public event Action Changed;
+        /// <summary>The section that is open, or that opens once the tenant is read.</summary>
+        public string Section { get; private set; }
+        /// <summary>The sections with their number of findings, null before the tenant is read.</summary>
+        public List<SectionDef> Sections { get { return view == null ? null : view.Defs; } }
+        public string Tenant { get { return data == null ? null : data.TenantName ?? "Tenant"; } }
+        public string Account { get { return data != null && data.Sample ? "Sample data" : session == null ? null : session.User; } }
+        public bool SignedIn { get { return session != null; } }
+
+        /// <summary>Opens a section. Before the tenant is read, it opens as soon as the data is there.</summary>
+        public void Open(string section)
+        {
+            if (view != null && running == null) view.Show(section);
+            else Shown(section);
+        }
+
+        /// <summary>Ctrl+K: look up a user.</summary>
+        public void Search() { if (view != null && running == null) view.Search(); }
+
+        void Shown(string section)
+        {
+            Section = section;
+            RaiseChanged();
+        }
+
+        void RaiseChanged() { if (Changed != null) Changed(); }
+
         public CloudPage(Window owner, Action<string> setStatus)
         {
             win = owner; status = setStatus;
+            Section = "Overview";
             step.HorizontalAlignment = HorizontalAlignment.Center;
             Render();
         }
@@ -38,10 +69,14 @@ namespace ADDoctor
         /// <summary>Draws the current state again (also after a theme change).</summary>
         public void Render()
         {
-            if (running != null) { root.Content = Progress(); return; }
-            if (data == null) { root.Content = Setup(); return; }
-            view = new CloudView(data, win, ReadAgain, SignOut, view);
-            root.Content = view.Root;
+            if (running != null) root.Content = Progress();
+            else if (data == null) root.Content = Setup();
+            else
+            {
+                view = new CloudView(data, win, ReadAgain, SignOut, view, Section, OwnMenu, Shown);
+                root.Content = view.Root;
+            }
+            RaiseChanged();
         }
 
         /// <summary>F5: read the tenant again. Without a sign-in there is nothing to read.</summary>
@@ -169,7 +204,7 @@ namespace ADDoctor
 
         void SignOut()
         {
-            session = null; data = null; view = null; error = null;
+            session = null; data = null; view = null; error = null; Section = "Overview";
             Render();
             status("Signed out of Microsoft 365. Nothing that was read is kept.");
         }

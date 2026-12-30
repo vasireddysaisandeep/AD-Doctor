@@ -15,17 +15,20 @@ namespace ADDoctor
     public class CloudView
     {
         const string Users = "Find a user", Health = "Service health", Score = "Secure Score", Missing = "Not collected";
-        static readonly string[] Sections = { "Overview", "Findings", Users, CloudChecks.Entra, CloudChecks.Exchange, CloudChecks.SharePoint, CloudChecks.OneDrive,
+        internal static readonly string[] Sections = { "Overview", "Findings", Users, CloudChecks.Entra, CloudChecks.Exchange, CloudChecks.SharePoint, CloudChecks.OneDrive,
             CloudChecks.Teams, CloudChecks.Intune, CloudChecks.Licenses, Health, Score, Missing };
 
         readonly CloudData d;
         readonly Window win;
         readonly SectionPage page;
+        bool focusFilter;              // put the cursor in the filter of "Find a user" when it opens
         string userId, userFilter;     // the user that is open in "Find a user", and the filter of the list behind it
 
         public FrameworkElement Root { get { return page.Root; } }
 
-        public CloudView(CloudData data, Window owner, Action reload, Action signOut, CloudView before)
+        /// <param name="ownMenu">false when the sections are in the app's sidebar (cloud only)</param>
+        /// <param name="shown">told which section is open</param>
+        public CloudView(CloudData data, Window owner, Action reload, Action signOut, CloudView before, string start, bool ownMenu, Action<string> shown)
         {
             d = data; win = owner;
             List<SectionDef> defs = new List<SectionDef>();
@@ -37,16 +40,42 @@ namespace ADDoctor
                 else if (s == Health) { n = d.Issues == null ? 0 : d.Issues.Count; worst = "warn"; }
                 defs.Add(new SectionDef(s, GlyphOf(s), n, worst));
             }
+            Defs = defs;
             StackPanel btns = U.Row(U.Btn("Export CSV", Glyph.Save, ExportCsv, "Btn"), U.Btn(d.Sample ? "Close sample" : "Sign out", Glyph.Power, signOut, "Btn"));
             if (!d.Sample) btns.Children.Insert(1, U.Btn("Refresh", Glyph.Refresh, reload, "Btn"));
             foreach (FrameworkElement b in btns.Children) b.Margin = new Thickness(8, 0, 0, 0);
             page = new SectionPage("Microsoft 365", (d.TenantName ?? "Tenant") + "   ·   read-only   ·   read " + SectionPage.Ago(d.Collected.ToLocalTime()) +
-                (d.SignedInAs == null ? "" : "   ·   " + d.SignedInAs), btns, defs, "m365-sections", Build);
+                (d.SignedInAs == null ? "" : "   ·   " + d.SignedInAs), btns, defs, "m365-sections", Build, ownMenu, shown);
             if (before != null) { userId = before.userId; userFilter = before.userFilter; }
-            page.Show(before != null && before.page.Current != null ? before.page.Current : "Overview");
+            page.Show(start);
         }
 
-        static string GlyphOf(string s)
+        /// <summary>The sections with the number of findings in each, for the menu.</summary>
+        public List<SectionDef> Defs { get; private set; }
+
+        public void Show(string section) { page.Show(section); }
+
+        /// <summary>Opens the list of users with the cursor in its filter.</summary>
+        public void Search()
+        {
+            userId = null; focusFilter = true;
+            page.Show(Users);
+        }
+
+        /// <summary>The heading a section has in the sidebar (cloud only), null for the ones at the top.</summary>
+        internal static string GroupOf(string s)
+        {
+            switch (s)
+            {
+                case "Overview": case "Findings": case Users: return null;
+                case CloudChecks.Entra: case CloudChecks.Exchange: case CloudChecks.SharePoint: case CloudChecks.OneDrive:
+                case CloudChecks.Teams: case CloudChecks.Intune: case CloudChecks.Licenses: return "Services";
+                case Health: case Score: case Missing: return "Status";
+                default: return "Activity";
+            }
+        }
+
+        internal static string GlyphOf(string s)
         {
             switch (s)
             {
@@ -197,6 +226,8 @@ namespace ADDoctor
             Action apply = delegate { userFilter = filter.Text.Trim(); g.ItemsSource = rows.Where(r => r.Matches(userFilter)).ToList(); };
             filter.TextChanged += delegate { apply(); };
             if (!string.IsNullOrEmpty(userFilter)) filter.Text = userFilter;
+            if (focusFilter) filter.Loaded += delegate { filter.Focus(); filter.SelectAll(); };
+            focusFilter = false;
             return g;
         }
 

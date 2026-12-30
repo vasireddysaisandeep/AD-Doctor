@@ -44,6 +44,18 @@ The current version is **2.8.0**. There are two ways to get it:
 - For Microsoft 365: an app registration in the tenant ([set up once](#set-up-once-per-tenant)) and internet access. A domain is not needed for this page.
 - RSAT is not needed. Only the GPO *Settings report* uses it.
 
+## First start
+
+AD Doctor asks once what you manage, and shows the menu that fits:
+
+| Choice | Menu |
+|---|---|
+| **On-premises** | Everything for Active Directory, DNS and DHCP. Microsoft 365 is hidden |
+| **Cloud** | Only Microsoft 365, with each of its sections in the sidebar. AD Doctor doesn't look for a domain, and everything is read-only |
+| **Hybrid** | The full on-premises menu plus a Microsoft 365 page |
+
+The choice is remembered. Change it under *Menu* in the account menu at the bottom of the sidebar.
+
 ## Run
 
 | Command | Effect |
@@ -55,22 +67,23 @@ The current version is **2.8.0**. There are two ways to get it:
 
 The title bar shows the version you are running and, after a quick check of the latest GitHub release at start-up, **Up to date** or **Update available: vX.Y.Z**. When an update is out, a *Download* link appears at the bottom right and opens the release page.
 
-AD Doctor connects to the domain of the PC it runs on, as the signed-in user. The menu under the domain name at the bottom of the sidebar has:
+With *On-premises* or *Hybrid*, AD Doctor connects to the domain of the PC it runs on, as the signed-in user. The menu under the domain name at the bottom of the sidebar has:
 
 - *Connect to another domain...*: a specific domain or DC, optionally with other credentials
 - *Domain information*
 - *Refresh dashboard*
 - *Open action log*
 - the **Full access / Read-only** mode switch. *Read-only* hides every change action, DNS and DHCP changes included, and your choice is remembered.
+- the **On-premises / Cloud / Hybrid** menu switch
 - the **Light / Dark / System** theme switch. *System* follows Windows and switches live, and your choice is remembered.
 
-The sidebar holds **Dashboard, Health, Reports, Users, Computers, Groups, Group Policy, DHCP, DNS, Delegation** and **Microsoft 365**, followed by the quick lists. It can collapse to a narrow rail of icons.
+The sidebar holds **Dashboard, Health, Reports, Users, Computers, Groups, Group Policy, DHCP, DNS, Delegation** and **Microsoft 365**, followed by the quick lists. *On-premises* leaves out Microsoft 365, and *Cloud* shows only the [Microsoft 365 sections](#microsoft-365). It can collapse to a narrow rail of icons.
 
 Just above the domain name, the mode button always shows whether AD Doctor is in **Read-only** (amber, with a lock) or **Full access**. Click it to switch. Started with `/readonly`, it stays on Read-only.
 
 | Key | Action |
 |---|---|
-| Ctrl+K or Ctrl+F | Search |
+| Ctrl+K or Ctrl+F | Search (with *Cloud*: find a user) |
 | Esc | Clear the search |
 | F5 | Refresh |
 | Alt+Left | Back |
@@ -383,6 +396,7 @@ src/
     SampleTenant.cs     invented tenant for the sample view and the tests
   Ui/
     MainWindow.cs       shell: sidebar, results, object view, actions
+    ModelPage.cs        first-start question: on-premises, cloud or hybrid
     DashboardView.cs    dashboard
     AuditView.cs        Health page
     ComplianceView.cs   Health > Compliance
