@@ -268,7 +268,7 @@ namespace ADDoctor
                 add = U.Btn("Add record", ADDoctor.Glyph.Add, delegate { AddRecord(zone); }, "AccentBtn");
                 del = U.Btn("Delete", ADDoctor.Glyph.Delete, delegate { DeleteRecord(grid, zone); }, "Btn");
             }
-            sp.Children.Add(SectionPage.Toolbar(pick, filter, reloadBtn, add, del, CsvFile.Button(grid, "DNS records " + recZone)));
+            sp.Children.Add(SectionPage.Toolbar(pick, filter, reloadBtn, add, del, ExportFile.Button(grid, "DNS records " + recZone)));
             TextBlock info = U.Dim("", 12);
             info.Margin = new Thickness(0, 0, 0, 8);
             sp.Children.Add(info);

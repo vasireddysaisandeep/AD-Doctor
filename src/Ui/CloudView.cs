@@ -2,9 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
 using System.Linq;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using ADDoctor.Cloud;
@@ -36,7 +34,7 @@ namespace ADDoctor
         {
             d = data; win = owner;
             insights = new CloudInsights(d, Open, delegate (string s) { page.Show(s); });
-            reports = new CloudReportsView(d, win, delegate (string upn) { fromReport = true; OpenUser(upn); }, delegate { page.Show(CloudReportsView.Section); });
+            reports = new CloudReportsView(d, delegate (string upn) { fromReport = true; OpenUser(upn); }, delegate { page.Show(CloudReportsView.Section); });
             List<SectionDef> defs = new List<SectionDef>();
             foreach (string s in Sections)
             {
@@ -47,11 +45,12 @@ namespace ADDoctor
                 defs.Add(new SectionDef(s, GlyphOf(s), n, worst));
             }
             Defs = defs;
-            StackPanel btns = U.Row(U.Btn("Export CSV", Glyph.Save, ExportCsv, "Btn"), U.Btn(d.Sample ? "Close sample" : "Sign out", Glyph.Power, signOut, "Btn"));
+            StackPanel btns = U.Row(ExportFile.Button(Export, "Btn"), U.Btn(d.Sample ? "Close sample" : "Sign out", Glyph.Power, signOut, "Btn"));
             if (!d.Sample) btns.Children.Insert(1, U.Btn("Refresh", Glyph.Refresh, reload, "Btn"));
             foreach (FrameworkElement b in btns.Children) b.Margin = new Thickness(8, 0, 0, 0);
             page = new SectionPage("Microsoft 365", (d.TenantName ?? "Tenant") + "   ·   read-only   ·   read " + SectionPage.Ago(d.Collected.ToLocalTime()) +
                 (d.SignedInAs == null ? "" : "   ·   " + d.SignedInAs), btns, defs, "m365-sections", Build, ownMenu, shown);
+            ExportFile.SetTenant(page.Root, d.TenantName ?? "Tenant");
             if (before != null) { userId = before.userId; userFilter = before.userFilter; reports.CopyFrom(before.reports); }
             page.Show(start);
         }
@@ -443,26 +442,19 @@ namespace ADDoctor
         // ------------------------------------------------------------ export
 
         /// <summary>Quoted, and with a leading ' where Excel would run the text as a formula (names come from the tenant).</summary>
-        static string Csv(string s)
+        ExportTable Export()
         {
-            s = s ?? "";
-            if (s.Length > 0 && "=+-@\t".IndexOf(s[0]) >= 0) s = "'" + s;
-            return "\"" + s.Replace("\"", "\"\"") + "\"";
-        }
-
-        void ExportCsv()
-        {
-            Microsoft.Win32.SaveFileDialog dlg = new Microsoft.Win32.SaveFileDialog();
-            dlg.Filter = "CSV file (*.csv)|*.csv";
-            dlg.FileName = "Microsoft365_" + (d.Sample ? "sample_" : "") + DateTime.Now.ToString("yyyyMMdd_HHmm", CultureInfo.InvariantCulture) + ".csv";
-            if (dlg.ShowDialog(win) != true) return;
-            StringBuilder sb = new StringBuilder("\"Impact\",\"Area\",\"Finding\",\"Detail\",\"Recommended fix\",\"Affected\"\r\n");
+            ExportTable t = new ExportTable { Title = d.Sample ? "Microsoft 365 findings (sample)" : "Microsoft 365 findings", Subtitle = "What to fix in the tenant, and how.",
+                SourceLabel = "Tenant", Source = d.TenantName ?? "Tenant", Read = d.Collected.ToLocalTime(), Headers = new[] { "Impact", "Area", "Finding", "Detail", "Recommended fix", "Affected" },
+                TotalLabel = "Findings", Total = d.Findings.Count, Counts = new List<KeyValuePair<string, int>>() };
+            foreach (string s in new[] { "Critical", "High", "Medium", "Low" })
+                t.Counts.Add(new KeyValuePair<string, int>(s, d.Findings.FindAll(f => f.Severity == s).Count));
+            if (d.Sample) t.Notes.Add("This is invented sample data, not a real tenant.");
+            if (d.Errors.Count > 0) t.Notes.Add("Some parts could not be read. They are at the end of the list as \u201CNot collected\u201D.");
             foreach (DomainAudit.Finding f in d.Findings)
-                sb.Append(string.Join(",", new string[] { Csv(f.Severity), Csv(f.Category), Csv(f.Title), Csv(f.Detail), Csv(f.Recommendation), Csv(string.Join("; ", f.Affected.ToArray())) })).Append("\r\n");
-            foreach (DomainAudit.CollectError e in d.Errors)
-                sb.Append(string.Join(",", new string[] { Csv("Not collected"), Csv(""), Csv(e.Check), Csv(e.Error), Csv(""), Csv("") })).Append("\r\n");
-            try { File.WriteAllText(dlg.FileName, sb.ToString(), new UTF8Encoding(true)); }
-            catch (Exception ex) { ModernDialog.Alert(win, "Export failed", ex.Message, true); }
+                t.Add(new[] { f.Severity, f.Category, f.Title, f.Detail, f.Recommendation, string.Join("; ", f.Affected.ToArray()) }, null);
+            foreach (DomainAudit.CollectError e in d.Errors) t.Add(new[] { "Not collected", "", e.Check, e.Error, "", "" }, null);
+            return t;
         }
     }
 }

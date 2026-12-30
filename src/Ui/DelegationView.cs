@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
@@ -69,7 +68,7 @@ namespace ADDoctor
                 AddCheck(bar, deep, "Deep scan", "Also read the permissions set directly on every user, group and computer object. Slower in large domains.", delegate { Load(false); });
             bar.Children.Add(U.Btn(mode == Principal ? "Open trustee" : "Open user / trustee", Glyph.User, OpenTrustee, "Btn"));
             bar.Children.Add(U.Btn("Open location", Glyph.Folder, OpenTarget, "Btn"));
-            bar.Children.Add(U.Btn("Export CSV", Glyph.Save, ExportCsv, "Btn"));
+            bar.Children.Add(ExportFile.Button(Export, "Btn"));
             bar.Children.Add(U.Btn("Rescan", Glyph.Refresh, delegate { Load(true); }, "Btn"));
             DockPanel.SetDock(bar, Dock.Top);
             Root.Children.Add(bar);
@@ -305,32 +304,14 @@ namespace ADDoctor
             ModernDialog.ShowText(host.Win, "Delegated permission", sb.ToString());
         }
 
-        static string Csv(string s)
+        ExportTable Export()
         {
-            return "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
-        }
-
-        void ExportCsv()
-        {
-            List<string[]> data = export;
-            if (data.Count == 0) { host.SetStatus("Nothing to export."); return; }
-            Microsoft.Win32.SaveFileDialog dlg = new Microsoft.Win32.SaveFileDialog();
-            dlg.Filter = "CSV file (*.csv)|*.csv";
-            dlg.FileName = "Delegation_" + DateTime.Now.ToString("yyyyMMdd_HHmm", CultureInfo.InvariantCulture) + ".csv";
-            if (dlg.ShowDialog(host.Win) != true) return;
-            try
-            {
-                StringBuilder sb = new StringBuilder();
-                sb.AppendLine(exportHeader);
-                foreach (string[] row in data)
-                {
-                    for (int i = 0; i < row.Length; i++) sb.Append(i > 0 ? "," : "").Append(Csv(row[i]));
-                    sb.AppendLine();
-                }
-                File.WriteAllText(dlg.FileName, sb.ToString(), new UTF8Encoding(true));
-                host.SetStatus(data.Count + " row(s) exported to " + dlg.FileName);
-            }
-            catch (Exception ex) { ModernDialog.Alert(host.Win, "Export failed", ex.Message, true); }
+            bool users = exportHeader.StartsWith("User,", StringComparison.Ordinal);
+            ExportTable t = new ExportTable { Title = mode == Principal ? "Delegated rights of " + d.Name : mode == Target ? "Delegation on " + d.Name : "Delegation",
+                Subtitle = "Who may change what in Active Directory, and where the permission was granted.", Filter = filter.Text,
+                Headers = exportHeader.Split(','), DocColumns = users ? new[] { 0, 1, 3, 4, 5, 6, 7, 10 } : new[] { 0, 1, 3, 4, 5, 6, 9 } };
+            foreach (string[] row in export) t.Add(row, null);
+            return t;
         }
     }
 }

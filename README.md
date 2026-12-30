@@ -21,8 +21,8 @@ Built by **Parityfox Services LLP**.
 
 - **Dashboard.** Counts, donut and bar charts and live lists for the whole domain. Every tile, slice, bar and row opens the objects behind it.
 - **Health.** A read-only security and configuration check of the domain, its DCs, replication, privileged access, accounts, Group Policy, security settings, sites and trusts, DNS and DHCP. You get a 0-100 score with a grade, a trend over the last 10 runs, and a card for every finding with the fix and the affected objects.
-- **Compliance.** The Health results mapped to ISO 27001, NIST SP 800-53, NIST CSF 2.0, SOC 2, PCI DSS v4, HIPAA, CERT-In, GDPR and DPDP, control by control, with a CSV export.
-- **Reports.** 50 ready-made lists over the whole domain: users, passwords, admin accounts, groups, computers, OUs, contacts, printers and security. Filter them and export them to CSV.
+- **Compliance.** The Health results mapped to ISO 27001, NIST SP 800-53, NIST CSF 2.0, SOC 2, PCI DSS v4, HIPAA, CERT-In, GDPR and DPDP, control by control, with a PDF, HTML or CSV export.
+- **Reports.** 50 ready-made lists over the whole domain: users, passwords, admin accounts, groups, computers, OUs, contacts, printers and security. Filter them and export them as a PDF report, a web page or a CSV file.
 - **Object view.** Full detail for any user, computer, group or GPO: issue cards with one-click fixes, logon data from every DC, nested membership, applied GPOs, lockout sources, change history, BitLocker keys and every attribute decoded.
 - **Delegation.** Who can do what in the domain, decoded into readable permissions, with sensitive rights highlighted and groups expandable to the people in them.
 - **DNS and DHCP.** Servers, zones, records, scavenging and forwarders; DHCP servers, scopes, leases, reservations, failover and options. Read and manage them without RSAT.
@@ -88,7 +88,11 @@ Just above the domain name, the mode button always shows whether AD Doctor is in
 | F5 | Refresh |
 | Alt+Left | Back |
 
-Double-click a row in any table to open that object. **Export CSV** saves a list for Excel the way you see it, filtered and sorted. It is above or beside the bigger lists, and in the right-click menu of every table.
+Double-click a row in any table to open that object. **Export** saves a list the way you see it, filtered and sorted. It is above or beside the bigger lists, and in the right-click menu of every table. Pick a format:
+
+- **PDF report:** ready to print or send, with a title, totals, page numbers and the table header on every page. Names in any script are kept.
+- **Web page (HTML):** one file that opens in any browser, where the list can be searched and sorted.
+- **CSV for Excel:** the plain data.
 
 ## Dashboard
 
@@ -144,7 +148,7 @@ Each area has its own section with its findings and the data behind them:
 
 ### Compliance
 
-**Health > Compliance** shows the same results through the controls of a framework. Pick a framework at the top. Each control shows **Pass**, **Fail** or **Not assessed**, the checks that give evidence for it and the findings behind a failure. **Export CSV** writes the result control by control for an auditor or a GRC tool.
+**Health > Compliance** shows the same results through the controls of a framework. Pick a framework at the top. Each control shows **Pass**, **Fail** or **Not assessed**, the checks that give evidence for it and the findings behind a failure. **Export** writes the result control by control: PDF or HTML for an auditor, CSV for a GRC tool.
 
 | Framework | Edition mapped |
 |---|---|
@@ -164,7 +168,7 @@ Each area has its own section with its findings and the data behind them:
 
 ## Reports
 
-**Reports** lists objects from the whole domain, without the 1,000-row limit of the search. Pick a report, filter it, double-click a row to open the object, or choose **Export CSV**. The file also has columns that don't fit on the screen, such as e-mail, location and distinguished name. Reports are read-only.
+**Reports** lists objects from the whole domain, without the 1,000-row limit of the search. Pick a report, filter it, double-click a row to open the object, or choose **Export** for a PDF, HTML or CSV file. The CSV file, and *Show all columns* in the HTML file, also have what doesn't fit on the screen, such as e-mail, location and distinguished name. Reports are read-only.
 
 | Category | Reports |
 |---|---|
@@ -182,6 +186,7 @@ Good to know:
 
 - *Last sign-in* comes from an attribute that domain controllers share only every 9 to 14 days, so it can be two weeks behind. The object view asks every DC for the exact time.
 - Text that Excel would run as a formula gets an apostrophe in front in the CSV file.
+- In a PDF, a text longer than 12 lines is shortened. The report says so when it happens.
 
 ## Object view
 
@@ -221,7 +226,7 @@ Open any user, computer, group or GPO from search, a list, a chart or a finding.
 - **Orphaned SIDs** are labelled so they can be cleaned up.
 - **Filters** for trustee, permission and location. Built-in principals and read-only rights stay hidden until you tick the boxes.
 - **Deep scan** also reads permissions set directly on every user, group and computer. It is slower in large domains.
-- **Export CSV** follows the current view.
+- **Export** follows the current view.
 
 Only explicit entries are listed; an inherited entry is shown once, where it was granted. The same data appears on the *Delegated rights* and *Delegation* tabs of the object view.
 
@@ -265,7 +270,7 @@ Only explicit entries are listed; an inherited entry is shown once, where it was
 | Overview | The whole tenant at a glance: a card per service with its numbers, findings and what needs attention. Every number opens the list behind it. Also Microsoft outages, Secure Score and what to fix first |
 | Findings | Every finding with why it matters, the steps to fix it, who or what is affected, and a button to the right admin center |
 | Find a user | Search any account and see its problems across all services: blocked or failing sign-in, risk, MFA, licenses, sync errors, full mailbox or OneDrive, non-compliant devices. Also the profile, manager, groups, licenses, sign-ins, activity, changes and undelivered mail of the person |
-| Detailed reports | About 160 lists: users, passwords, MFA, admins, guests, licenses and renewals, groups and members, Teams, mailboxes, sites, devices, apps and their permissions, sign-ins and changes. Each list can be filtered, counted by department, license, country and more, shown with other columns and exported as CSV |
+| Detailed reports | About 160 lists: users, passwords, MFA, admins, guests, licenses and renewals, groups and members, Teams, mailboxes, sites, devices, apps and their permissions, sign-ins and changes. Each list can be filtered, counted by department, license, country and more, shown with other columns and exported as PDF, HTML or CSV |
 | Entra ID | MFA and legacy authentication policies, admins without MFA, number of Global Administrators, synced or unused admins, inactive users and guests, risky users, consent and guest settings, directory sync, expiring app secrets, app permissions |
 | Exchange | Full mailboxes; SPF, DKIM and DMARC of every mail domain |
 | SharePoint | Anyone links, resharing, legacy authentication, idle sessions, full and unused sites |
@@ -391,7 +396,10 @@ src/
   AppPackage.cs         Microsoft Store install or portable EXE, and where settings and logs go
   DashboardService.cs   domain-wide statistics
   ReportService.cs      the reports: filters, rules and rows
-  CsvText.cs            CSV text for every export
+  ExportTable.cs        a list on its way to a file
+  TablePdf.cs           PDF report, written with PdfWriter.cs
+  TableHtml.cs          HTML report
+  CsvText.cs            CSV text
   AdActions.cs          fix actions and the action log
   AdDecode.cs, ObjectDetails.cs, Models.cs
   Network/
@@ -429,7 +437,7 @@ src/
     TrendChart.cs       line chart over days
     SectionPage.cs      page with a section menu, shared by DNS, DHCP, Reports and Microsoft 365
     ReportsView.cs      Reports page
-    CsvFile.cs          Export CSV for any table
+    ExportFile.cs       Export button and menu for any table
     NetDialogs.cs       zone/scope picker, new record, new reservation
     Pages.cs            object view tabs (IDetailPage)
     ObjectKpis.cs       number tiles in the object view
@@ -439,5 +447,5 @@ src/
     Dialogs.cs          themed dialogs: confirm, connect, password, pickers
     Theme.cs, Styles.cs themes, control templates, settings
     HtmlReport.cs       object HTML export
-tests/                  tests of the reports, the CSV export and the Microsoft 365 checks
+tests/                  tests of the reports, their export and the Microsoft 365 checks
 ```

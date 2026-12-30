@@ -37,13 +37,14 @@ namespace ADDoctor
             Weight = FontWeights.Normal;
         }
 
-        public GridRow Sev(Severity s) { RowBrush = Theme.B(Theme.SevBg(s)); return this; }
+        public Severity? Mark { get; private set; }   // the row colour, for exports
+        public GridRow Sev(Severity s) { Mark = s; RowBrush = Theme.B(Theme.SevBg(s)); return this; }
         public GridRow Dim() { FgBrush = Theme.B("TextDim"); return this; }
         public GridRow Fg(string key) { FgBrush = Theme.B(key); return this; }
         public GridRow Bold() { Weight = FontWeights.SemiBold; return this; }
         public GridRow WithTag(object t) { Tag = t; return this; }
 
-        /// <summary>The first n cells, as shown (used by the CSV export).</summary>
+        /// <summary>The first n cells, as shown (used by the exports).</summary>
         public virtual string[] Cells(int n)
         {
             string[] all = { C0, C1, C2, C3, C4, C5, C6, C7, C8, C9 };
@@ -223,7 +224,7 @@ namespace ADDoctor
             DockPanel head = new DockPanel();
             DataGrid table = TableIn(content);
             if (headerRight == null && table != null)
-                headerRight = IconBtn(Glyph.Save, "Export this list to CSV", delegate { CsvFile.Save(table, title); });
+                headerRight = ExportFile.IconButton(table, title);
             if (headerRight != null)
             {
                 Button hb = headerRight as Button;
@@ -510,14 +511,19 @@ namespace ADDoctor
             MenuItem copy = new MenuItem { Header = "Copy selected rows" };
             copy.Command = ApplicationCommands.Copy;
             copy.CommandTarget = g;
-            MenuItem export = new MenuItem { Header = "Export list to CSV..." };
-            export.Click += delegate { CsvFile.Save(g, "AD Doctor list"); };
+            ContextMenu m = Menu();
+            m.Items.Add(copy);
+            ExportFile.AddItems(m, g);
+            return m;
+        }
+
+        /// <summary>Empty pop-up menu in the colours of the theme.</summary>
+        public static ContextMenu Menu()
+        {
             ContextMenu m = new ContextMenu();
             m.SetResourceReference(Control.BackgroundProperty, "Surface");
             m.SetResourceReference(Control.ForegroundProperty, "Text");
             m.SetResourceReference(Control.BorderBrushProperty, "Border");
-            m.Items.Add(copy);
-            m.Items.Add(export);
             return m;
         }
 
@@ -555,7 +561,7 @@ namespace ADDoctor
             f.MaxWidth = 360;
             f.HorizontalAlignment = HorizontalAlignment.Left;
             f.Width = 360;
-            Button export = CsvFile.Button(g, placeholder.StartsWith("Filter ", StringComparison.Ordinal) ? placeholder.Substring(7) : "AD Doctor list");
+            Button export = ExportFile.Button(g, placeholder.StartsWith("Filter ", StringComparison.Ordinal) ? char.ToUpper(placeholder[7], CultureInfo.CurrentCulture) + placeholder.Substring(8).TrimEnd('.') : "AD Doctor list");
             export.Margin = new Thickness(8, 0, 0, 10);
             WrapPanel bar = new WrapPanel();
             bar.Children.Add(f);
