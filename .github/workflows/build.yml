@@ -33,6 +33,18 @@ jobs:
           path: bin/preview
           if-no-files-found: ignore
 
+      - name: Test the reports and the CSV export
+        shell: cmd
+        run: call tests\run-report-tests.bat
+
+      - name: Test the Microsoft 365 checks
+        shell: cmd
+        run: call tests\run-tests.bat
+
+      - name: Click through the Microsoft 365 page
+        shell: powershell
+        run: ./packaging/m365-page-test.ps1
+
       - name: Check the window fits a small screen
         shell: powershell
         run: ./packaging/window-size-test.ps1

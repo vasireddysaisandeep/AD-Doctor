@@ -1,0 +1,397 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using ADDoctor.Cloud;
+
+namespace ADDoctor
+{
+    /// <summary>The results of a Microsoft 365 read: findings with their fix, a per-user view, and the data of each service.</summary>
+    public class CloudView
+    {
+        const string Users = "Find a user", Health = "Service health", Score = "Secure Score", Missing = "Not collected";
+        static readonly string[] Sections = { "Overview", "Findings", Users, CloudChecks.Entra, CloudChecks.Exchange, CloudChecks.SharePoint, CloudChecks.OneDrive,
+            CloudChecks.Teams, CloudChecks.Intune, CloudChecks.Licenses, Health, Score, Missing };
+
+        readonly CloudData d;
+        readonly Window win;
+        readonly SectionPage page;
+        string userId, userFilter;     // the user that is open in "Find a user", and the filter of the list behind it
+
+        public FrameworkElement Root { get { return page.Root; } }
+
+        public CloudView(CloudData data, Window owner, Action reload, Action signOut, CloudView before)
+        {
+            d = data; win = owner;
+            List<SectionDef> defs = new List<SectionDef>();
+            foreach (string s in Sections)
+            {
+                List<DomainAudit.Finding> f = s == "Findings" ? d.Findings : Of(s);
+                int n = f.Count; string worst = SectionPage.Worst(f);
+                if (s == Missing) { n = d.Errors.Count; worst = "warn"; }
+                else if (s == Health) { n = d.Issues == null ? 0 : d.Issues.Count; worst = "warn"; }
+                defs.Add(new SectionDef(s, GlyphOf(s), n, worst));
+            }
+            StackPanel btns = U.Row(U.Btn("Export CSV", Glyph.Save, ExportCsv, "Btn"), U.Btn(d.Sample ? "Close sample" : "Sign out", Glyph.Power, signOut, "Btn"));
+            if (!d.Sample) btns.Children.Insert(1, U.Btn("Refresh", Glyph.Refresh, reload, "Btn"));
+            foreach (FrameworkElement b in btns.Children) b.Margin = new Thickness(8, 0, 0, 0);
+            page = new SectionPage("Microsoft 365", (d.TenantName ?? "Tenant") + "   ·   read-only   ·   read " + SectionPage.Ago(d.Collected.ToLocalTime()) +
+                (d.SignedInAs == null ? "" : "   ·   " + d.SignedInAs), btns, defs, "m365-sections", Build);
+            if (before != null) { userId = before.userId; userFilter = before.userFilter; }
+            page.Show(before != null && before.page.Current != null ? before.page.Current : "Overview");
+        }
+
+        static string GlyphOf(string s)
+        {
+            switch (s)
+            {
+                case "Overview": return Glyph.Dashboard;
+                case "Findings": return Glyph.Warning;
+                case Users: return Glyph.Search;
+                case CloudChecks.Entra: return Glyph.Shield;
+                case CloudChecks.Exchange: return Glyph.Mail;
+                case CloudChecks.SharePoint: return Glyph.Globe;
+                case CloudChecks.OneDrive: return Glyph.Cloud;
+                case CloudChecks.Teams: return Glyph.Group;
+                case CloudChecks.Intune: return Glyph.Computer;
+                case CloudChecks.Licenses: return Glyph.Key;
+                case Health: return Glyph.Server;
+                case Score: return Glyph.Check;
+                default: return Glyph.Info;
+            }
+        }
+
+        List<DomainAudit.Finding> Of(string area) { return d.Findings.Where(f => f.Category == area).ToList(); }
+        static string N(int n) { return n.ToString("N0", CultureInfo.CurrentCulture); }
+        static string YesNo(bool? b) { return !b.HasValue ? "-" : b.Value ? "Yes" : "No"; }
+
+        internal static void Browse(string url, Action<string> onError)
+        {
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+            catch (Exception ex) { if (onError != null) onError("Could not open " + url + ": " + ex.Message); }
+        }
+
+        FrameworkElement Build(string section, StackPanel sp)
+        {
+            if (d.Sample) sp.Children.Add(U.Banner("Sample data from an invented tenant. Close the sample to sign in to your own.", Glyph.Info, "InfoBg", "InfoFg"));
+            switch (section)
+            {
+                case "Overview": Overview(sp); return null;
+                case "Findings": SectionPage.Findings(sp, d.Findings, Open, "No findings. Every check that could run passed."); return null;
+                case Users: return FindUser(sp);
+                case Health: ServiceHealth(sp); return null;
+                case Score: SecureScore(sp); return null;
+                case Missing:
+                    SectionPage.NotCollected(sp, d.Errors, "Most gaps come from a missing role (Global Reader and Reports Reader cover everything here) or a missing license.");
+                    return null;
+            }
+            List<DomainAudit.Finding> f = Of(section);
+            if (f.Count > 0) SectionPage.Findings(sp, f, Open, null);
+            else if (!Tables(null, section)) sp.Children.Add(U.Dim("Nothing could be read here. See Not collected.", 12.5));
+            else sp.Children.Add(U.Banner("No findings for " + section + ". Parts that could not be read are under Not collected.", Glyph.Check, "OkBg", "OkFg"));
+            Tables(sp, section);
+            List<ScoreControl> more = d.Controls == null ? new List<ScoreControl>() : d.Controls.Where(c => c.Area == section && c.Gap > 0).ToList();
+            if (more.Count > 0)
+            {
+                sp.Children.Add(U.M(U.Text("More from Microsoft Secure Score", 16, FontWeights.SemiBold, "Text"), 0, 8, 0, 10));
+                foreach (ScoreControl c in more) sp.Children.Add(AuditView.FindingCard(CloudChecks.FromScore(c), Open));
+            }
+            return null;
+        }
+
+        // ------------------------------------------------------------ overview
+
+        void Overview(StackPanel sp)
+        {
+            if (d.ExtraPermissions.Count > 0)
+                sp.Children.Add(U.Banner("The app registration also has permissions that can change the tenant: " + string.Join(", ", d.ExtraPermissions.ToArray()) +
+                    ". AD Doctor doesn't use them. Remove them in the Entra admin center to keep it read-only.", Glyph.Warning, "WarnBg", "WarnFg"));
+            List<ServiceState> down = d.Services == null ? new List<ServiceState>() : d.Services.Where(s => !s.Healthy).ToList();
+            if (down.Count > 0) sp.Children.Add(Link("Microsoft reports a problem with " + string.Join(", ", down.Select(s => s.Name).ToArray()) + ". Check this before you troubleshoot.", Health));
+            if (d.Errors.Count > 0) sp.Children.Add(Link(N(d.Errors.Count) + " part(s) could not be read. See Not collected.", Missing));
+
+            FillPanel tiles = new FillPanel { Margin = new Thickness(0, 0, -12, 0) };
+            string worst = SectionPage.Worst(d.Findings);
+            tiles.Add(Tile(Glyph.Warning, N(d.Findings.Count), "Findings", worst == null ? "nothing to fix" : "impact: " + worst.ToLowerInvariant(), SectionPage.TileSev(worst), "Findings"));
+            foreach (string area in Sections.Skip(3).Take(7))
+            {
+                List<DomainAudit.Finding> f = Of(area);
+                bool read = Tables(null, area);
+                worst = SectionPage.Worst(f);
+                tiles.Add(Tile(GlyphOf(area), read || f.Count > 0 ? N(f.Count) : "-", area, !read && f.Count == 0 ? "not collected" : worst == null ? "no findings" : "impact: " + worst.ToLowerInvariant(),
+                    !read && f.Count == 0 ? null : SectionPage.TileSev(worst), area));
+            }
+            if (d.Controls != null && d.MaxScore > 0)
+                tiles.Add(Tile(Glyph.Check, (int)Math.Round(100 * d.Score / d.MaxScore) + "%", "Microsoft Secure Score", d.Score.ToString("0.#", CultureInfo.CurrentCulture) + " of " + d.MaxScore.ToString("0.#", CultureInfo.CurrentCulture) + " points", null, Score));
+            if (d.Services != null)
+                tiles.Add(Tile(Glyph.Server, N(d.Services.Count - down.Count) + " / " + N(d.Services.Count), "Services healthy", down.Count == 0 ? "no outages" : N(down.Count) + " with a problem", down.Count == 0 ? Severity.OK : Severity.Warning, Health));
+            sp.Children.Add(tiles);
+
+            Button find = U.Btn("Find a user and see what is wrong", Glyph.Search, delegate { userId = null; page.Show(Users); }, "AccentBtn");
+            find.HorizontalAlignment = HorizontalAlignment.Left;
+            find.Margin = new Thickness(0, 10, 0, 0);
+            if (d.Users != null) sp.Children.Add(find);
+
+            List<DomainAudit.Finding> top = d.Findings.Where(f => f.Severity == "Critical" || f.Severity == "High").Take(6).ToList();
+            sp.Children.Add(U.M(U.Text(top.Count > 0 ? "Fix first" : "No critical or high findings", 16, FontWeights.SemiBold, "Text"), 0, 18, 0, 10));
+            foreach (DomainAudit.Finding f in top) sp.Children.Add(AuditView.FindingCard(f, Open));
+            if (d.Findings.Count > top.Count)
+            {
+                Button all = U.Btn("Show all " + N(d.Findings.Count) + " findings", Glyph.ChevronRight, delegate { page.Show("Findings"); }, "Btn");
+                all.HorizontalAlignment = HorizontalAlignment.Left;
+                sp.Children.Add(all);
+            }
+        }
+
+        Button Tile(string glyph, string value, string label, string sub, Severity? sev, string section)
+        {
+            return DashboardView.Tile(glyph, value, label, sub, sev, delegate { page.Show(section); });
+        }
+
+        Border Link(string text, string section)
+        {
+            Border b = U.Banner(text, Glyph.Warning, "WarnBg", "WarnFg");
+            SectionPage.Hand(b);
+            b.MouseLeftButtonUp += delegate { page.Show(section); };
+            return b;
+        }
+
+        // ------------------------------------------------------------ one user
+
+        /// <summary>A click on an affected user opens that user here.</summary>
+        void Open(string kind, string upn)
+        {
+            CloudUser u = d.Users == null ? null : d.Users.FirstOrDefault(x => x.Upn.Equals(upn, StringComparison.OrdinalIgnoreCase));
+            if (u == null) { ModernDialog.Alert(win, "User not found", upn + " is not an account in this tenant.", false); return; }
+            userId = u.Id;
+            page.Show(Users);
+        }
+
+        void OpenOwner(GridRow r) { if (r.Tag is string && ((string)r.Tag).IndexOf('@') > 0) Open(null, (string)r.Tag); }
+
+        FrameworkElement FindUser(StackPanel sp)
+        {
+            if (d.Users == null) { sp.Children.Add(U.Dim("The users could not be read. See Not collected.", 12.5)); return null; }
+            CloudUser u = userId == null ? null : d.Users.FirstOrDefault(x => x.Id == userId);
+            if (u != null) { OneUser(sp, u); return null; }
+
+            sp.Children.Add(U.M(U.Wrap(U.Dim("Type a name or address, then double-click the user to see what is wrong and how to fix it.", 12.5)), 0, 0, 0, 10));
+            TextBox filter = SectionPage.Filter("Name, address or problem...");
+            sp.Children.Add(SectionPage.Toolbar(filter));
+            List<GridRow> rows = new List<GridRow>();
+            foreach (CloudUser x in d.Users.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))
+            {
+                List<DomainAudit.Finding> f = CloudChecks.ForUser(d, x);
+                string worst = SectionPage.Worst(f);
+                GridRow r = new GridRow(x.Name + (x.Guest ? " (guest)" : ""), x.Upn, d.SignInsRead ? CloudText.Date(x.LastSignIn) : "-",
+                    f.Count == 0 ? "None found" : string.Join("; ", f.Select(y => y.Title).ToArray())).WithTag(x);
+                if (worst == "Critical" || worst == "High") r.Sev(Severity.Critical); else if (worst == "Medium") r.Sev(Severity.Warning);
+                rows.Add(r);
+            }
+            DataGrid g = SectionPage.Table(rows, delegate (GridRow r) { userId = ((CloudUser)r.Tag).Id; page.Show(Users); }, 0, "Name|*", "Sign-in name|1.2*", "Last sign-in|100", "Problems|1.8*");
+            Action apply = delegate { userFilter = filter.Text.Trim(); g.ItemsSource = rows.Where(r => r.Matches(userFilter)).ToList(); };
+            filter.TextChanged += delegate { apply(); };
+            if (!string.IsNullOrEmpty(userFilter)) filter.Text = userFilter;
+            return g;
+        }
+
+        void OneUser(StackPanel sp, CloudUser u)
+        {
+            sp.Children.Add(SectionPage.Toolbar(U.Btn("All users", Glyph.Back, delegate { userId = null; page.Show(Users); }, "Btn")));
+            sp.Children.Add(U.Text(u.Name, 22, FontWeights.SemiBold, "Text"));
+            sp.Children.Add(U.M(U.Value(u.Upn), 0, 2, 0, 14));
+            List<DomainAudit.Finding> f = CloudChecks.ForUser(d, u);
+            SectionPage.Findings(sp, f, null, "Nothing wrong was found with this account." + (d.Errors.Count > 0 ? " Some parts could not be read, see Not collected." : "") + " Check Service health next.");
+            List<ServiceState> down = d.Services == null ? new List<ServiceState>() : d.Services.Where(s => !s.Healthy).ToList();
+            if (down.Count > 0) sp.Children.Add(Link("Microsoft also reports a problem with " + string.Join(", ", down.Select(s => s.Name).ToArray()) + ", which can affect this user.", Health));
+
+            sp.Children.Add(SectionPage.Block("Account", Glyph.User, SectionPage.Kv(
+                "Sign-in", u.Enabled ? "Allowed" : "Blocked",
+                "Type", (u.Guest ? "Guest" : "Member") + (u.Synced ? ", synced from Active Directory" : ", cloud only"),
+                "Created", CloudText.Date(u.Created),
+                "Last sign-in", !d.SignInsRead ? "Could not be read" : u.LastSignIn.HasValue ? CloudText.Date(u.LastSignIn) : "Never",
+                "MFA methods", u.MfaCapable == null ? "Could not be read" : u.Methods.Count == 0 ? "None" : string.Join(", ", u.Methods.Select(CloudText.Words).ToArray()),
+                "Admin roles", d.Roles == null ? "Could not be read" : u.Roles.Count == 0 ? "None" : string.Join(", ", u.Roles.ToArray()),
+                "Usage location", u.UsageLocation,
+                "Licenses", u.SkuIds.Count == 0 ? "None" : string.Join(", ", CloudChecks.SkuList(d, u).ToArray()))));
+            sp.Children.Add(SectionPage.Block("Storage", Glyph.Cloud, SectionPage.Kv(
+                "Mailbox", u.Mailbox == null ? "Not in the usage report" : CloudText.Size(u.Mailbox.Used) + " of " + CloudText.Size(u.Mailbox.StopAllAt) + (u.Mailbox.Archive ? ", archive on" : ", no archive"),
+                "OneDrive", u.Drive == null ? "Not in the usage report" : CloudText.Size(u.Drive.Used) + " of " + CloudText.Size(u.Drive.Quota) + ", " + u.Drive.Files.ToString("N0", CultureInfo.CurrentCulture) + " files")));
+            sp.Children.Add(SectionPage.Block("Devices", Glyph.Computer, DeviceTable(u.Devices, false)));
+        }
+
+        // ------------------------------------------------------------ data of each service
+
+        /// <summary>Adds the tables of an area. With no panel it only answers whether anything of the area was read.</summary>
+        bool Tables(StackPanel sp, string area)
+        {
+            bool any = false;
+            Action<string, string, bool, Func<UIElement>> add = delegate (string title, string glyph, bool read, Func<UIElement> make)
+            {
+                if (!read) return;
+                any = true;
+                if (sp != null) sp.Children.Add(SectionPage.Block(title, glyph, make()));
+            };
+            switch (area)
+            {
+                case CloudChecks.Entra:
+                    add("Tenant", Glyph.Info, d.Users != null, () => SectionPage.Kv("Users", N(d.Users.Count(u => !u.Guest)) + " members, " + N(d.Users.Count(u => u.Guest)) + " guests",
+                        "Security defaults", d.SecurityDefaults == null ? "Could not be read" : d.SecurityDefaults.Value ? "On" : "Off",
+                        "Directory sync", !d.Synced ? "Not used" : "Last run " + (d.LastSync.HasValue ? SectionPage.Ago(d.LastSync.Value.ToLocalTime()) : "unknown")));
+                    add("Admin roles", Glyph.Shield, d.Roles != null, () => SectionPage.TableOrNone(d.Roles.OrderByDescending(r => r.Privileged).ThenBy(r => r.Name)
+                        .Select(r => new GridRow(r.Name, r.Privileged ? "High" : "", N(r.UserIds.Count), N(r.Apps), Names(r.UserIds))).ToList(), null, "No role has members.", "Role|1.2*", "Privilege|80", "People|70", "Apps|60", "Members|2*"));
+                    add("Conditional Access", Glyph.Lock, d.Policies != null, () => SectionPage.TableOrNone(d.Policies.Select(p => new GridRow(p.Name, p.StateText, p.AllUsers ? "All users" : "Selected users", p.AllApps ? "All apps" : "Selected apps",
+                        p.Blocks ? "Block" : p.RequiresMfa ? "Require MFA" : "Other", N(p.ExcludedUsers) + " users, " + N(p.ExcludedGroups) + " groups or roles")).ToList(), null, "No policies.", "Policy|1.6*", "State|100", "Users|120", "Apps|120", "Action|110", "Excluded|*"));
+                    add("App permissions approved by users or admins", Glyph.Link, d.Grants != null, () => SectionPage.TableOrNone(d.Grants.Select(g =>
+                    {
+                        GridRow r = new GridRow(g.App, g.Scope, g.Everyone ? "Everyone" : N(g.Users) + " user(s)");
+                        return CloudChecks.Powerful(g) ? r.Sev(Severity.Warning) : r;
+                    }).ToList(), null, "Only Microsoft's own apps have permissions.", "App|*", "Permission|*", "Approved for|120"));
+                    add("App registrations", Glyph.Key, d.Apps != null, () => SectionPage.TableOrNone(d.Apps.Where(a => a.Credentials > 0).OrderBy(a => a.LastExpiry)
+                        .Select(a => new GridRow(a.Name, N(a.Credentials), CloudText.Date(a.LastExpiry))).ToList(), null, "No app has a secret or certificate.", "App|*", "Secrets and certificates|170", "Last one expires|140"));
+                    break;
+                case CloudChecks.Exchange:
+                    add("Mail domains", Glyph.Dns, d.Domains != null, () => SectionPage.TableOrNone(d.Domains.Select(m => !m.Checked ? new GridRow(m.Name, "Not checked", "Not checked", "Not checked") :
+                        new GridRow(m.Name, m.SpfCount > 1 ? N(m.SpfCount) + " records" : m.Spf ?? "Missing", m.Dkim ? "Set up" : m.UsesMicrosoft ? "Missing" : "Sent by another service", m.Dmarc ?? "Missing")).ToList(), null, "No custom mail domains.", "Domain|*", "SPF|1.5*", "DKIM|150", "DMARC|1.5*"));
+                    add("Mailboxes, fullest first", Glyph.Mail, d.Mailboxes != null, () => Rows(d.Mailboxes.OrderByDescending(m => CloudText.Percent(m.Used, m.StopAllAt)).Select(m => Full(new GridRow(m.Name, m.Owner, CloudText.Size(m.Used),
+                        CloudText.Percent(m.Used, m.StopAllAt) + "%", m.Archive ? "On" : "Off", CloudText.Date(m.LastActivity)).WithTag(m.Owner), CloudText.Percent(m.Used, m.StopAllAt))), "No mailboxes.", "Name|*", "Address|1.2*", "Size|90", "Used|70", "Archive|80", "Last activity|110"));
+                    break;
+                case CloudChecks.SharePoint:
+                    add("Sharing and access", Glyph.Globe, d.SharePoint != null, () => SectionPage.Kv("External sharing", Sharing(d.SharePoint["sharingCapability"].Str), "Guests may reshare", YesNo(d.SharePoint["isResharingByExternalUsersEnabled"].Bool),
+                        "Legacy authentication", YesNo(d.SharePoint["isLegacyAuthProtocolsEnabled"].Bool), "Sign out idle sessions", YesNo(d.SharePoint["idleSessionSignOut"]["isEnabled"].Bool)));
+                    add("Sites, fullest first", Glyph.Folder, d.Sites != null, () => Rows(d.Sites.OrderByDescending(x => CloudText.Percent(x.Used, x.Quota)).ThenByDescending(x => x.Used).Select(x => Full(new GridRow(x.Url, x.Owner, CloudText.Size(x.Used),
+                        CloudText.Percent(x.Used, x.Quota) + "%", x.Files.ToString("N0", CultureInfo.CurrentCulture), x.LastActivity.HasValue ? CloudText.Date(x.LastActivity) : "Over 180 days ago"), CloudText.Percent(x.Used, x.Quota))), "No sites.", "Site|2*", "Owner|*", "Size|90", "Used|70", "Files|80", "Last activity|140"));
+                    break;
+                case CloudChecks.OneDrive:
+                    add("OneDrives, fullest first", Glyph.Cloud, d.Drives != null, () => Rows(d.Drives.OrderByDescending(x => CloudText.Percent(x.Used, x.Quota)).Select(x => Full(new GridRow(x.Name, x.Owner, CloudText.Size(x.Used),
+                        CloudText.Percent(x.Used, x.Quota) + "%", x.Files.ToString("N0", CultureInfo.CurrentCulture), x.LastActivity.HasValue ? CloudText.Date(x.LastActivity) : "Over 180 days ago").WithTag(x.Owner), CloudText.Percent(x.Used, x.Quota))), "No OneDrives.", "Name|*", "Owner|1.2*", "Size|90", "Used|70", "Files|80", "Last activity|140"));
+                    break;
+                case CloudChecks.Teams:
+                    add("Teams", Glyph.Group, d.Teams != null, () => Rows(d.Teams.Select(t =>
+                    {
+                        GridRow r = new GridRow(t.Name, t.Public ? "Public" : "Private", N(t.ActiveOwners), t.InReport ? N(t.Guests) : "-", !t.InReport ? "-" : t.LastActivity.HasValue ? CloudText.Date(t.LastActivity) : "Over 90 days ago", Names(t.OwnerIds));
+                        return t.ActiveOwners == 0 ? r.Sev(Severity.Warning) : r;
+                    }), "No teams.", "Team|1.4*", "Access|80", "Active owners|100", "Guests|70", "Last activity|130", "Owners|1.4*"));
+                    break;
+                case CloudChecks.Intune:
+                    add("Devices", Glyph.Computer, d.Devices != null, () => DeviceTable(d.Devices, true));
+                    add("Compliance policies", Glyph.List, d.CompliancePolicies != null, () => SectionPage.TableOrNone(d.CompliancePolicies.Select(p => new GridRow(p.Name, p.Platform, p.Assignments == 0 ? "Not assigned" : N(p.Assignments) + " assignment(s)")).ToList(), null, "No policies.", "Policy|*", "Platform|160", "Assigned|160"));
+                    add("Apple", Glyph.Key, d.ApnsRead, () => SectionPage.Kv("Push certificate", d.ApnsExpires.HasValue ? "Expires " + CloudText.Date(d.ApnsExpires) : "Not set up", "Apple Account", d.ApnsAppleId,
+                        "App tokens", d.VppTokens == null ? "Could not be read" : N(d.VppTokens.Count)));
+                    break;
+                case CloudChecks.Licenses:
+                    add("Subscriptions", Glyph.Key, d.Skus != null, () => SectionPage.TableOrNone(d.Skus.OrderByDescending(k => k.Used).Select(k => new GridRow(k.Name, N(k.Used), N(k.Enabled), k.Enabled > 0 ? N(Math.Max(0, k.Enabled - k.Used)) : "-", k.Status)).ToList(), null, "No subscriptions.", "License|*", "Assigned|90", "Bought|90", "Free|80", "Status|110"));
+                    break;
+            }
+            return any;
+        }
+
+        FrameworkElement Rows(IEnumerable<GridRow> rows, string none, params string[] cols)
+        {
+            List<GridRow> l = rows.ToList();
+            if (l.Count == 0) return U.Dim(none, 12.5);
+            DataGrid g = SectionPage.Table(l, OpenOwner, 420, cols);
+            return U.FilteredGrid(g, l, "Filter...");
+        }
+
+        FrameworkElement DeviceTable(List<CloudDevice> devices, bool owner)
+        {
+            return Rows(devices.OrderBy(v => v.Compliance == "noncompliant" ? 0 : 1).ThenBy(v => v.Name).Select(v =>
+            {
+                GridRow r = new GridRow(v.Name, owner ? v.Owner : "", (v.Os ?? "") + " " + v.Version, v.ComplianceText, v.IsWindows || v.IsMac ? YesNo(v.Encrypted) : "-", CloudText.Date(v.LastSync)).WithTag(owner ? v.Owner : null);
+                return v.Jailbroken || v.Compliance == "noncompliant" ? r.Sev(Severity.Warning) : r;
+            }), "No devices are managed by Intune.", "Device|*", owner ? "User|1.2*" : "|1", "System|1.2*", "Compliance|130", "Encrypted|90", "Last check-in|120");
+        }
+
+        static GridRow Full(GridRow r, int percent) { return percent >= 99 ? r.Sev(Severity.Critical) : percent >= 90 ? r.Sev(Severity.Warning) : r; }
+
+        Dictionary<string, string> upnById;
+        string Names(List<string> ids)
+        {
+            if (upnById == null)
+            {
+                upnById = new Dictionary<string, string>();
+                if (d.Users != null) foreach (CloudUser u in d.Users) upnById[u.Id] = u.Upn;
+            }
+            string n;
+            return string.Join(", ", ids.Select(i => upnById.TryGetValue(i, out n) ? n : i).ToArray());
+        }
+
+        static string Sharing(string s)
+        {
+            switch (s)
+            {
+                case "disabled": return "Off: only people in the organization";
+                case "existingExternalUserSharingOnly": return "Existing guests only";
+                case "externalUserSharingOnly": return "New and existing guests, who must sign in";
+                case "externalUserAndGuestSharing": return "Anyone with the link, without signing in";
+                default: return s;
+            }
+        }
+
+        // ------------------------------------------------------------ service health and Secure Score
+
+        void ServiceHealth(StackPanel sp)
+        {
+            if (d.Services == null) { sp.Children.Add(U.Dim("Service health could not be read. See Not collected.", 12.5)); return; }
+            sp.Children.Add(U.M(U.Wrap(U.Dim("Known problems on Microsoft's side. If one matches what users report, there is nothing to fix in the tenant.", 12.5)), 0, 0, 0, 12));
+            if (d.Issues != null)
+                foreach (ServiceIssue i in d.Issues)
+                {
+                    StackPanel c = new StackPanel();
+                    c.Children.Add(U.Wrap(U.Text(i.Impact, 13, FontWeights.Normal, "Text")));
+                    c.Children.Add(U.M(U.Wrap(U.Dim(i.Service + "   ·   " + CloudText.Words(i.Kind) + "   ·   " + CloudText.Words(i.Status) + "   ·   " + i.Id + "   ·   since " +
+                        (i.Started.HasValue ? SectionPage.Ago(i.Started.Value.ToLocalTime()) : "-") + ", updated " + (i.Updated.HasValue ? SectionPage.Ago(i.Updated.Value.ToLocalTime()) : "-"), 12)), 0, 8, 0, 0));
+                    sp.Children.Add(SectionPage.Block(i.Title, i.Kind == "incident" ? Glyph.Error : Glyph.Info, c));
+                }
+            sp.Children.Add(SectionPage.Block("All services", Glyph.Server, SectionPage.TableOrNone(d.Services.OrderBy(s => s.Healthy).Select(s =>
+            {
+                GridRow r = new GridRow(s.Name, s.Healthy ? "Healthy" : CloudText.Words(s.Status));
+                return s.Healthy ? r : r.Sev(Severity.Warning);
+            }).ToList(), null, "No services.", "Service|*", "State|220")));
+        }
+
+        void SecureScore(StackPanel sp)
+        {
+            if (d.Controls == null) { sp.Children.Add(U.Dim("Secure Score could not be read. See Not collected.", 12.5)); return; }
+            sp.Children.Add(U.M(U.Wrap(U.Dim("Microsoft checks these settings once a day, including Exchange and Teams policies that no read-only permission covers. Your score is " + d.Score.ToString("0.#", CultureInfo.CurrentCulture) + " of " +
+                d.MaxScore.ToString("0.#", CultureInfo.CurrentCulture) + ". The items below are not counted as findings, and can overlap with them.", 12.5)), 0, 0, 0, 12));
+            List<ScoreControl> open = d.Controls.Where(c => c.Gap > 0).ToList();
+            if (open.Count == 0) { sp.Children.Add(U.Banner("Every control has full points.", Glyph.Check, "OkBg", "OkFg")); return; }
+            const int cards = 40;
+            foreach (ScoreControl c in open.Take(cards)) sp.Children.Add(AuditView.FindingCard(CloudChecks.FromScore(c), Open));
+            if (open.Count > cards)
+                sp.Children.Add(SectionPage.Block("Smaller improvements", Glyph.List, SectionPage.Table(open.Skip(cards).Select(c => new GridRow(c.Title, c.Area, "+" + c.Gap.ToString("0.#", CultureInfo.CurrentCulture))).ToList(), null, 420, "Control|*", "Area|130", "Points|80")));
+        }
+
+        // ------------------------------------------------------------ export
+
+        /// <summary>Quoted, and with a leading ' where Excel would run the text as a formula (names come from the tenant).</summary>
+        static string Csv(string s)
+        {
+            s = s ?? "";
+            if (s.Length > 0 && "=+-@\t".IndexOf(s[0]) >= 0) s = "'" + s;
+            return "\"" + s.Replace("\"", "\"\"") + "\"";
+        }
+
+        void ExportCsv()
+        {
+            Microsoft.Win32.SaveFileDialog dlg = new Microsoft.Win32.SaveFileDialog();
+            dlg.Filter = "CSV file (*.csv)|*.csv";
+            dlg.FileName = "Microsoft365_" + (d.Sample ? "sample_" : "") + DateTime.Now.ToString("yyyyMMdd_HHmm", CultureInfo.InvariantCulture) + ".csv";
+            if (dlg.ShowDialog(win) != true) return;
+            StringBuilder sb = new StringBuilder("\"Impact\",\"Area\",\"Finding\",\"Detail\",\"Recommended fix\",\"Affected\"\r\n");
+            foreach (DomainAudit.Finding f in d.Findings)
+                sb.Append(string.Join(",", new string[] { Csv(f.Severity), Csv(f.Category), Csv(f.Title), Csv(f.Detail), Csv(f.Recommendation), Csv(string.Join("; ", f.Affected.ToArray())) })).Append("\r\n");
+            foreach (DomainAudit.CollectError e in d.Errors)
+                sb.Append(string.Join(",", new string[] { Csv("Not collected"), Csv(""), Csv(e.Check), Csv(e.Error), Csv(""), Csv("") })).Append("\r\n");
+            try { File.WriteAllText(dlg.FileName, sb.ToString(), new UTF8Encoding(true)); }
+            catch (Exception ex) { ModernDialog.Alert(win, "Export failed", ex.Message, true); }
+        }
+    }
+}

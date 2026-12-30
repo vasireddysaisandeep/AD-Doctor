@@ -1117,6 +1117,16 @@ namespace ADDoctor
                 sp.Children.Add(aff);
             }
 
+            if (!string.IsNullOrEmpty(f.Link))
+            {
+                string url = f.Link;
+                Button go = U.Btn(f.LinkText, Glyph.Globe, delegate { CloudView.Browse(url, null); }, "Btn");
+                go.HorizontalAlignment = HorizontalAlignment.Left;
+                go.Margin = new Thickness(0, 12, 0, 0);
+                go.ToolTip = url;
+                sp.Children.Add(go);
+            }
+
             outer.Child = g;
             return outer;
         }
@@ -1195,6 +1205,12 @@ namespace ADDoctor
                         return new string[] { "gponame", item };
                     }
                 default:
+                    if ((f.Id ?? "").StartsWith("M365-", StringComparison.Ordinal))
+                    {
+                        // "name@contoso.com (detail)" or "DEVICE (name@contoso.com)" opens the Microsoft 365 user
+                        Match m = f.Id.StartsWith("M365-APNS", StringComparison.Ordinal) || f.Id.StartsWith("M365-VPP", StringComparison.Ordinal) ? Match.Empty : Regex.Match(item, @"[^\s()]+@[^\s()]+");
+                        if (m.Success) return new string[] { "clouduser", m.Value };
+                    }
                     return null;
             }
         }

@@ -526,6 +526,9 @@ namespace ADDoctor
             allDcs.VerticalAlignment = VerticalAlignment.Center;
             allDcs.Margin = new Thickness(10, 0, 0, 8);
             bar.Children.Add(allDcs);
+            Button export = U.Btn("Export CSV", Glyph.Save, delegate { CsvFile.Save(grid, (d.Sam ?? "object") + " security events"); }, "Btn");
+            export.Margin = new Thickness(12, 0, 0, 8);
+            bar.Children.Add(export);
             DockPanel.SetDock(bar, Dock.Top);
             Root.Children.Add(bar);
 
@@ -832,7 +835,7 @@ namespace ADDoctor
             List<GridRow> rows = new List<GridRow>();
             foreach (AttributeRow a in d.Attributes) rows.Add(new GridRow(a.Name, a.Value).WithTag(a.Raw));
             U.OnOpen(g, delegate (GridRow r) { ModernDialog.ShowText(host.Win, r.C0, r.C1 + "\n\nRaw: " + (r.Tag as string)); });
-            return U.Card(U.FilteredGrid(g, rows, "Filter by attribute name or value"), 12);
+            return U.Card(U.FilteredGrid(g, rows, "Filter attributes"), 12);
         }
     }
 }

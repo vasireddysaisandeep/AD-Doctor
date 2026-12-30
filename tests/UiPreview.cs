@@ -73,6 +73,11 @@ namespace ADDoctor
                 audit.Section = "Findings"; Call("RenderAudit"); Save("findings", 1520, 940);
                 audit.Section = "Compliance"; Call("RenderAudit"); Save("compliance", 1520, 940);
                 Call("ShowNet", "DNS", false); Save("dns", 1520, 940);
+                Call("ShowNet", "Reports", false); Save("reports", 1520, 940);
+                Call("ShowNet", "M365", false);
+                typeof(CloudPage).GetMethod("ShowSample", Any).Invoke(Get("cloud"), null);
+                for (int i = 0; i < 40; i++) { Thread.Sleep(50); host.Dispatcher.Invoke(new Action(delegate { }), DispatcherPriority.ApplicationIdle); }   // it is read in the background
+                Save("m365", 1520, 940);
                 ((RadioButton)Get("navUsers")).IsChecked = true;
                 Call("LeaveDashboard");
                 ObjectDetails u = User();

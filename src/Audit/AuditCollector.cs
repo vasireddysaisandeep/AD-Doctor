@@ -66,7 +66,7 @@ namespace ADDoctor.DomainAudit
     {
         const int UF_ACCOUNTDISABLE = 0x2, UF_PASSWD_NOTREQD = 0x20, UF_ENCRYPTED_TEXT_PWD_ALLOWED = 0x80,
             UF_DONT_EXPIRE_PASSWD = 0x10000, UF_TRUSTED_FOR_DELEGATION = 0x80000, UF_DONT_REQ_PREAUTH = 0x400000;
-        static readonly Regex Unsupported = new Regex(@"Windows (XP|Vista|7|8|8\.1)( |$)|Windows 10( |$)(?!.*LTSC)|Windows Server (2000|2003|2008|2012)", RegexOptions.IgnoreCase);
+        public static readonly Regex Unsupported = new Regex(@"Windows (XP|Vista|7|8|8\.1)( |$)|Windows 10( |$)(?!.*LTSC)|Windows Server (2000|2003|2008|2012)", RegexOptions.IgnoreCase);
 
         readonly AuditOptions o;
         readonly Action<string, int> progress;   // message, percent

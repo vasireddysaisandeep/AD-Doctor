@@ -258,7 +258,7 @@ namespace ADDoctor
             Globe = "", History = "", Theme = "", Key = "", Shield = "", List = "",
             Filter = "", Folder = "", Link = "", Power = "", Home = "", Server = "",
             Report = "", Org = "", Clock = "", ChevronRight = "", Dashboard = "",
-            Dns = "\uE774", Dhcp = "\uE839", Delete = "\uE74D";
+            Dns = "\uE774", Dhcp = "\uE839", Delete = "\uE74D", Cloud = "\uE753", Mail = "\uE715";
 
         /// <summary>
         /// Icons that Segoe Fluent Icons / MDL2 do not have. They are drawn as vector paths by U.IconEl, in the

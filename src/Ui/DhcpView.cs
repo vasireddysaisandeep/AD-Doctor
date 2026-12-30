@@ -205,6 +205,7 @@ namespace ADDoctor
                 bar.Add(U.Btn("Activate", ADDoctor.Glyph.Power, delegate { SetScope(g, true); }, "Btn"));
                 bar.Add(U.Btn("Deactivate", ADDoctor.Glyph.Power, delegate { SetScope(g, false); }, "Btn"));
             }
+            bar.Add(CsvFile.Button(g, "DHCP scopes"));
             bar.Add(U.Dim("Double-click a scope to see its leases.", 12));
             sp.Children.Add(SectionPage.Toolbar(bar.ToArray()));
             sp.Children.Add(rows.Count == 0 ? (UIElement)U.Dim(d.Servers.Any(s => s.Reachable) ? "No scopes." : "No DHCP server could be read.", 12.5) : g);
@@ -264,6 +265,7 @@ namespace ADDoctor
                     bar.Add(U.Btn("Delete lease", ADDoctor.Glyph.Delete, delegate { DeleteLease(grid, section); }, "Btn"));
                 }
             }
+            bar.Add(CsvFile.Button(grid, "DHCP " + section.ToLowerInvariant() + " " + scope.Id));
             sp.Children.Add(SectionPage.Toolbar(bar.ToArray()));
             sp.Children.Add(U.M(U.Dim(scope.RangeText + "   ·   " + (scope.Active ? "active" : "inactive") +
                 (scope.HasStats ? "   ·   " + N(scope.InUse) + " in use, " + N(scope.Free) + " free (" + scope.Percent + "%)" : "") +
