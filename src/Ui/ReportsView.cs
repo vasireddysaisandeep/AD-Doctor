@@ -159,8 +159,8 @@ namespace ADDoctor
             U.OnOpen(grid, delegate (GridRow row) { string dn = ((ReportRow)row.Tag).Dn; if (!string.IsNullOrEmpty(dn)) openDn(dn); });
             TextBox filter = SectionPage.Filter("Filter this list...");
             filter.Text = state.Filter;
-            Button export = U.Btn("Export CSV", Glyph.Save, delegate { Export(r, grid); }, "AccentBtn");
-            export.ToolTip = "Save the rows below as a CSV file, with every column";
+            Button export = ExportFile.Button(delegate { return Export(r, grid); }, "AccentBtn");
+            ExportFile.Attach(grid, delegate { return Export(r, grid); });
             export.IsEnabled = false;
             Button refresh = U.Btn("Refresh", Glyph.Refresh, Reload, "Btn");
             sp.Children.Add(SectionPage.Toolbar(filter, export, refresh));
@@ -219,11 +219,15 @@ namespace ADDoctor
             return false;
         }
 
-        void Export(Report r, DataGrid grid)
+        ExportTable Export(Report r, DataGrid grid)
         {
-            List<string[]> rows = new List<string[]>();
-            foreach (object o in grid.Items) rows.Add(((ReportRow)((GridRow)o).Tag).Cells);   // sorted and filtered like the table
-            CsvFile.Save(host.Win, r.Title, r.Headers, rows);
+            int[] shown = new int[r.VisibleColumns.Length];
+            for (int i = 0; i < shown.Length; i++) shown[i] = i;
+            ExportTable t = new ExportTable { Title = r.Title, Subtitle = r.Description, Source = host.Conn.DomainDns, Filter = state.Filter, Headers = r.Headers, DocColumns = shown };
+            ReportResult res;
+            if (state.Results.TryGetValue(r.Id, out res)) { t.Read = res.Read; t.Notes.AddRange(res.Notes); }
+            foreach (object o in grid.Items) { ReportRow x = (ReportRow)((GridRow)o).Tag; t.Add(x.Cells, x.Mark); }   // sorted and filtered like the table
+            return t;
         }
     }
 }

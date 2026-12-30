@@ -29,7 +29,7 @@ namespace ADDoctor
         ListBox results;
         TextBlock resultTitle, resultInfo;
         Button resultExport;
-        List<SearchHit> shownHits = new List<SearchHit>();   // everything behind the results list, for the CSV export
+        List<SearchHit> shownHits = new List<SearchHit>();   // everything behind the results list, for the export
 
         // main area
         ContentControl main;
@@ -81,7 +81,9 @@ namespace ADDoctor
             SetResourceReference(BackgroundProperty, "Bg");
             SetResourceReference(ForegroundProperty, "Text");
             Content = BuildLayout();
-            CsvFile.Status = SetStatus;
+            ExportFile.Status = SetStatus;
+            ExportFile.Domain = delegate { return conn == null ? "" : conn.DomainDns; };
+            ExportFile.Subject = delegate (DataGrid g) { return current != null && tabs != null && tabs.IsAncestorOf(g) ? current.Kind + ": " + current.Name + "   \u00B7   " + current.Dn : ""; };
 
             SourceInitialized += delegate { Theme.ApplyTitleBar(this); WindowFit.Apply(this); };
             Loaded += delegate { CheckForUpdate(); };
@@ -732,7 +734,7 @@ namespace ADDoctor
             resultTitle = U.Text("", 16, FontWeights.SemiBold, "Text");
             resultTitle.Margin = new Thickness(4, 14, 0, 0);
             resultTitle.TextTrimming = TextTrimming.CharacterEllipsis;
-            resultExport = U.IconBtn(Glyph.Save, "Export this list to CSV", ExportResults);
+            resultExport = ExportFile.IconButton(ResultsTable);
             resultExport.Margin = new Thickness(6, 8, 0, -6);
             resultExport.Visibility = Visibility.Collapsed;
             DockPanel titleRow = new DockPanel();
@@ -935,13 +937,14 @@ namespace ADDoctor
             SetStatus(title + ": " + hits.Count + " result(s).");
         }
 
-        void ExportResults()
+        ExportTable ResultsTable()
         {
-            List<string[]> rows = new List<string[]>();
+            ExportTable t = new ExportTable { Title = resultTitle.Text, DocColumns = new[] { 0, 1, 2, 3, 4 },
+                Headers = new string[] { "Name", "Logon name or GPO ID", "Type", "Details", "Location", "Distinguished name" } };
             foreach (SearchHit h in shownHits)
-                rows.Add(new string[] { h.Name, h.SamAccountName, h.Kind == AdObjectKind.Gpo ? "GPO" : h.Kind.ToString(), h.Extra,
-                    AdDecode.ContainerPath(AdDecode.ParentDn(h.DistinguishedName ?? "")), h.DistinguishedName });
-            CsvFile.Save(this, resultTitle.Text, new string[] { "Name", "Logon name or GPO ID", "Type", "Details", "Location", "Distinguished name" }, rows);
+                t.Add(new string[] { h.Name, h.SamAccountName, h.Kind == AdObjectKind.Gpo ? "GPO" : h.Kind.ToString(), h.Extra,
+                    AdDecode.ContainerPath(AdDecode.ParentDn(h.DistinguishedName ?? "")), h.DistinguishedName }, null);
+            return t;
         }
 
         // ============================================================ connection

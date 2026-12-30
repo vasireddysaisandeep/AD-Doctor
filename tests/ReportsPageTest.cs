@@ -80,6 +80,26 @@ static class ReportsPageTest
         return res;
     }
 
+    static ExportTable LongList(Report r, int rows)
+    {
+        string[] names = { "Anna Weber", "Ben Carter", "Carla D\u00EDaz", "Dev Patel", "\u0906\u0930\u094D\u092F\u0928 \u0936\u0930\u094D\u092E\u093E", "\u0C38\u0C3E\u0C2F\u0C3F \u0C38\u0C02\u0C26\u0C40\u0C2A\u0C4D",
+            "\u0645\u062D\u0645\u062F \u0639\u0644\u064A", "\u738B\u5C0F\u660E", "\u0418\u0432\u0430\u043D \u041F\u0435\u0442\u0440\u043E\u0432", "Maximiliane Hohenstein-Schwarzenberg (external consultant)", "<b>Eve</b> & Co" };
+        string[] depts = { "Finance", "Human resources", "Information technology", "Sales" };
+        ExportTable t = new ExportTable { Title = r.Title, Subtitle = r.Description, Source = "corp.local", Read = DateTime.Now, Headers = r.Headers, DocColumns = new[] { 0, 1, 2, 3, 4, 5, 6, 7 } };
+        t.Notes.Add("Sample note: one domain controller did not answer, so sign-in times may be older than shown.");
+        for (int i = 0; i < rows; i++)
+        {
+            string name = names[i % names.Length];
+            bool locked = i % 17 == 3;
+            string[] c = new string[r.Headers.Length];
+            string[] v = { name, "user" + i.ToString("D4"), locked ? "Locked" : i % 9 == 5 ? "Disabled" : "Enabled", "2026-05-" + (i % 28 + 1).ToString("D2") + " 08:15", "2026-03-" + (i % 28 + 1).ToString("D2") + " 14:40",
+                i % 6 == 0 ? "2026-12-31 00:00" : "", depts[i % 4], names[(i + 3) % 4], "Engineer", "user" + i + "@corp.local", "2024-01-10 09:00", "corp.local/Staff/" + depts[i % 4], "CN=" + name + ",OU=" + depts[i % 4] + ",OU=Staff,DC=corp,DC=local" };
+            Array.Copy(v, c, Math.Min(v.Length, c.Length));
+            t.Add(c, locked ? Severity.Critical : (Severity?)null);
+        }
+        return t;
+    }
+
     static void Check(bool ok, string what) { if (!ok) throw new Exception(what); }
 
     [STAThread]
@@ -113,11 +133,29 @@ static class ReportsPageTest
                 Check(g.Columns.Count == r.VisibleColumns.Length, r.Id + ": columns");
             }
 
+            // PDF and HTML of every report, and a long list with names in many scripts
+            foreach (Report r in ReportService.All)
+            {
+                ExportTable t = new ExportTable { Title = r.Title, Headers = r.Headers };
+                foreach (ReportRow x in state.Results[r.Id].Rows) t.Add(x.Cells, x.Mark);
+                Check(ExportFile.Build(t, ExportFile.Format.Pdf).Length > 5000, r.Id + ": PDF");
+            }
+            Report users = ReportService.All.Find(x => x.Id == "users-all");
+            foreach (int n in new[] { 180, 20000 })
+            {
+                System.Diagnostics.Stopwatch time = System.Diagnostics.Stopwatch.StartNew();
+                byte[] pdf = ExportFile.Build(LongList(users, n), ExportFile.Format.Pdf), html = ExportFile.Build(LongList(users, n), ExportFile.Format.Html);
+                Console.WriteLine(n + " rows: PDF " + pdf.Length / 1024 + " KB, HTML " + html.Length / 1024 + " KB, " + time.ElapsedMilliseconds + " ms");
+                if (n > 1000) continue;
+                File.WriteAllBytes("bin\\reports-users.pdf", pdf);
+                File.WriteAllBytes("bin\\reports-users.html", html);
+            }
+
             // the filter narrows what is exported
             TextBox filter = Find<TextBox>(frame, x => (x.Tag as string) == "Filter this list...");
             Check(filter != null, "no filter box");
             filter.Text = "carla";
-            Check(CsvFile.Rows(Find<DataGrid>(frame, x => true)).Count == 1, "filter");
+            Check(ExportFile.FromGrid(Find<DataGrid>(frame, x => true), "x").Rows.Count == 1, "filter");
 
             // a list in the results column, with its export button
             Call("ShowResults", new List<SearchHit> { new SearchHit { Kind = AdObjectKind.User, Name = "Anna Weber", SamAccountName = "anna", DistinguishedName = "CN=Anna Weber,OU=Sales,DC=corp,DC=local" } }, "All users");

@@ -526,7 +526,7 @@ namespace ADDoctor
             allDcs.VerticalAlignment = VerticalAlignment.Center;
             allDcs.Margin = new Thickness(10, 0, 0, 8);
             bar.Children.Add(allDcs);
-            Button export = U.Btn("Export CSV", Glyph.Save, delegate { CsvFile.Save(grid, (d.Sam ?? "object") + " security events"); }, "Btn");
+            Button export = ExportFile.Button(grid, "Security events of " + (d.Name ?? d.Sam ?? "this object"));
             export.Margin = new Thickness(12, 0, 0, 8);
             bar.Children.Add(export);
             DockPanel.SetDock(bar, Dock.Top);

@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -69,7 +67,7 @@ namespace ADDoctor
             about.Children.Add(U.Wrap(U.Text(fw.Edition, 13, FontWeights.SemiBold, "Text")));
             about.Children.Add(U.M(U.Wrap(U.Dim(fw.Basis, 12.5)), 0, 6, 0, 0));
             about.Children.Add(U.M(U.Wrap(U.Dim(fw.Caveat, 12.5)), 0, 6, 0, 0));
-            Button export = U.Btn("Export CSV", Glyph.Save, delegate { ExportCsv(cur); }, "Btn");
+            Button export = ExportFile.Button(delegate { return Export(cur); }, "Btn");
             Border head = U.TitledCard(fw.Name, Glyph.Report, about, export);
             head.Margin = new Thickness(0, 0, 0, 12);
             root.Children.Add(head);
@@ -218,41 +216,29 @@ namespace ADDoctor
 
         // ============================================================ export
 
-        static string Csv(string s) { return "\"" + (s ?? "").Replace("\"", "\"\"") + "\""; }
-
-        void ExportCsv(FrameworkResult fr)
+        ExportTable Export(FrameworkResult fr)
         {
-            Microsoft.Win32.SaveFileDialog dlg = new Microsoft.Win32.SaveFileDialog();
-            dlg.Filter = "CSV file (*.csv)|*.csv";
-            dlg.FileName = "Compliance_" + fr.Framework.Key + "_" + (r.Domain ?? "domain") + "_" + r.Finished.ToString("yyyyMMdd_HHmm", CultureInfo.InvariantCulture) + ".csv";
-            Window owner = Window.GetWindow(root);
-            if (dlg.ShowDialog(owner) != true) return;
-            try
+            ExportTable t = new ExportTable { Title = "Compliance: " + fr.Framework.Name, Subtitle = fr.Framework.Edition, Source = r.Domain, Read = r.Finished,
+                Headers = new[] { "Framework", "Edition", "Domain", "Run", "Control", "Title", "Control status", "Check", "Check status", "Findings", "Not assessed because" },
+                DocColumns = new[] { 4, 5, 6, 7, 8, 9, 10 }, TotalLabel = "Controls", Total = fr.Controls.Count, Counts = new List<KeyValuePair<string, int>>() };
+            foreach (ControlStatus s in new[] { ControlStatus.Fail, ControlStatus.Pass, ControlStatus.NotAssessed })
+                t.Counts.Add(new KeyValuePair<string, int>(Label(s), fr.Count(s)));
+            if (!string.IsNullOrEmpty(fr.Framework.Caveat)) t.Notes.Add(fr.Framework.Caveat);
+            string run = r.Finished.ToString(ExportTable.DateFormat, CultureInfo.InvariantCulture);
+            foreach (ControlResult c in fr.Controls)
             {
-                StringBuilder sb = new StringBuilder();
-                sb.AppendLine(string.Join(",", new string[] { Csv("Framework"), Csv("Edition"), Csv("Domain"), Csv("Run"), Csv("Control"), Csv("Title"),
-                    Csv("Control status"), Csv("Check"), Csv("Check status"), Csv("Findings"), Csv("Not assessed because") }));
-                string run = r.Finished.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-                foreach (ControlResult c in fr.Controls)
+                string cs = Label(c.Status) + (c.Partial ? " (partly assessed)" : "");
+                if (c.Checks.Count == 0)
+                    t.Add(new[] { fr.Framework.Name, fr.Framework.Edition, r.Domain, run, c.Control.Id, c.Control.Title, cs, "", "", "", c.Control.Note }, null);
+                foreach (CheckOutcome o in c.Checks)
                 {
-                    string cs = Label(c.Status) + (c.Partial ? " (partly assessed)" : "");
-                    if (c.Checks.Count == 0)
-                    {
-                        sb.AppendLine(string.Join(",", new string[] { Csv(fr.Framework.Name), Csv(fr.Framework.Edition), Csv(r.Domain), Csv(run), Csv(c.Control.Id),
-                            Csv(c.Control.Title), Csv(cs), Csv(""), Csv(""), Csv(""), Csv(c.Control.Note) }));
-                        continue;
-                    }
-                    foreach (CheckOutcome o in c.Checks)
-                    {
-                        List<string> titles = new List<string>();
-                        foreach (DomainAudit.Finding f in o.Findings) titles.Add(f.Severity + ": " + f.Title);
-                        sb.AppendLine(string.Join(",", new string[] { Csv(fr.Framework.Name), Csv(fr.Framework.Edition), Csv(r.Domain), Csv(run), Csv(c.Control.Id),
-                            Csv(c.Control.Title), Csv(cs), Csv(o.Check.Name), Csv(Label(o.Status)), Csv(string.Join("; ", titles.ToArray())), Csv(o.Reason) }));
-                    }
+                    List<string> titles = new List<string>();
+                    foreach (DomainAudit.Finding f in o.Findings) titles.Add(f.Severity + ": " + f.Title);
+                    t.Add(new[] { fr.Framework.Name, fr.Framework.Edition, r.Domain, run, c.Control.Id, c.Control.Title, cs, o.Check.Name, Label(o.Status), string.Join("; ", titles.ToArray()), o.Reason },
+                        o.Status == ControlStatus.Fail ? Severity.Critical : (Severity?)null);
                 }
-                File.WriteAllText(dlg.FileName, sb.ToString(), new UTF8Encoding(true));
             }
-            catch (Exception ex) { ModernDialog.Alert(owner, "Export failed", ex.Message, true); }
+            return t;
         }
     }
 }
