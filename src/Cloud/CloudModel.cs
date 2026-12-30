@@ -118,7 +118,12 @@ namespace ADDoctor.Cloud
 
     public class Mailbox { public string Owner, Name; public long Used, WarnAt, StopSendAt, StopAllAt; public DateTime? LastActivity; public bool Archive; }
     public class CloudDrive { public string Owner, Name, Url; public long Used, Quota, Files; public DateTime? LastActivity; }
-    public class CloudSite { public string Id, Url, Owner, Template; public long Used, Quota, Files; public DateTime? LastActivity; }
+    public class CloudSite
+    {
+        public string Id, Name, Url, Owner, OwnerMail, Template; public long Used, Quota, Files; public DateTime? LastActivity;
+        /// <summary>The name or address. Microsoft leaves the address out of its report for many sites; the type and the ID then tell which site it is.</summary>
+        public string Label { get { return CloudText.IsConcealed(Id) && string.IsNullOrEmpty(Url) ? CloudText.Shown(Id) : Name ?? (string.IsNullOrEmpty(Url) ? (string.IsNullOrEmpty(Template) ? "Site" : Template) + ", ID " + Id : Url); } }
+    }
     public class CloudTeam
     {
         public string Id, Name; public bool Public; public DateTime? Created, LastActivity;
@@ -187,6 +192,9 @@ namespace ADDoctor.Cloud
 
         /// <summary>How to turn off the privacy setting that replaces names with codes in Microsoft's usage reports. It is on by default.</summary>
         public const string ShowNames = "Microsoft 365 admin center > Settings > Org settings > Services > Reports: clear the box that conceals user, group and site names, and save. This needs a Global Administrator. Then refresh here.";
+
+        /// <summary>Shown when there is no date of last use. The usage reports also give dates from years ago, so an empty one doesn't say how long ago it was.</summary>
+        public const string NoActivity = "None recorded";
 
         /// <summary>True for what a usage report has in place of a name while names are concealed: 32 hexadecimal digits, or an ID of zeros.</summary>
         public static bool IsConcealed(string s)

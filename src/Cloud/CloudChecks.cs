@@ -403,14 +403,14 @@ namespace ADDoctor.Cloud
             List<CloudSite> full = d.Sites.Where(x => CloudText.Percent(x.Used, x.Quota) >= 90).OrderByDescending(x => CloudText.Percent(x.Used, x.Quota)).ToList();
             if (full.Count > 0)
                 s.Add("SITE-FULL", "Medium", SharePoint, Count(full.Count, "site uses", "sites use") + " over 90% of its storage", "At 100% the site becomes read-only.",
-                    ToFix(d, "SharePoint admin center > Active sites > the site > Storage: raise the limit, or shorten version history and remove old files."), Who(d, full.Select(x => x.Url + " (" + CloudText.Percent(x.Used, x.Quota) + "%)")));
+                    ToFix(d, "SharePoint admin center > Active sites > the site > Storage: raise the limit, or shorten version history and remove old files."), Who(d, full.Select(x => x.Label + " (" + CloudText.Percent(x.Used, x.Quota) + "%)")));
             List<CloudSite> idle = d.Sites.Where(x => x.Files > 0 && Inactive(d, x.LastActivity, InactiveSiteDays)).ToList();
             if (idle.Count > 0)
                 s.Add("SITE-INACTIVE", "Low", SharePoint, Count(idle.Count, "site hasn't", "sites haven't") + " been used for " + InactiveSiteDays + " days", "Forgotten sites keep their content and sharing links open, and use storage.",
-                    ToFix(d, "Ask the owner whether the site is needed. Archive it with Microsoft 365 Archive, or delete it (it can be restored for 93 days)."), Who(d, idle.OrderByDescending(x => x.Used).Select(x => x.Url + " (" + CloudText.Size(x.Used) + ")")));
+                    ToFix(d, "Ask the owner whether the site is needed. Archive it with Microsoft 365 Archive, or delete it (it can be restored for 93 days)."), Who(d, idle.OrderByDescending(x => x.Used).Select(x => x.Label + " (" + CloudText.Size(x.Used) + ")")));
         }
 
-        /// <summary>The reports look back 180 days, so a missing date means no activity in that time.</summary>
+        /// <summary>No date means that Microsoft has no activity on record.</summary>
         static bool Inactive(CloudData d, DateTime? last, int days) { return !last.HasValue || (d.Collected - last.Value).TotalDays > days; }
 
         static void OneDriveChecks(CloudData d, Sink s)

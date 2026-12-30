@@ -145,7 +145,7 @@ static class CloudTests
         codes.Answers[siteReport] = System.Text.RegularExpressions.Regex.Replace(codes.Answers[siteReport], @",s\d,https://[^,]+", "," + Guid.Empty + ",");
         CloudData c = Read(codes);
         Check(c.NamesHidden, "codes in the reports are recognized");
-        Check(c.Mailboxes.All(m => m.Owner.StartsWith("Name hidden (")) && c.Sites.All(x => x.Url == "Name hidden"), "codes and zeros aren't shown as names");
+        Check(c.Mailboxes.All(m => m.Owner.StartsWith("Name hidden (")) && c.Sites.All(x => x.Label == "Name hidden"), "codes and zeros aren't shown as names");
         Check(c.Mailboxes.Select(m => m.Owner).Intersect(c.Drives.Select(x => x.Owner)).Any(), "the same person can be recognized in two reports");
         Finding quiet = Find(c, "SITE-INACTIVE");
         Check(quiet != null && (quiet.Affected == null || quiet.Affected.Count == 0) && quiet.Recommendation.Contains("Org settings"), "a finding explains the setting instead of listing codes");
@@ -153,7 +153,10 @@ static class CloudTests
         SampleTenant noUrl = new SampleTenant();
         noUrl.Answers[siteReport] = noUrl.Answers[siteReport].Replace("https://contoso.sharepoint.com/sites/Merger2023", "");
         CloudData n = Read(noUrl);
-        Check(!n.NamesHidden && n.Sites.Any(x => x.Url == "Site of Lee Gu, ID s2"), "a site without an address shows its owner and ID");
+        Check(!n.NamesHidden && n.Sites.Any(x => x.Label == "Team Site, ID s2"), "a site without an address shows its type and ID");
+        noUrl.Answers[siteReport] = System.Text.RegularExpressions.Regex.Replace(noUrl.Answers[siteReport], "https://contoso[^,]+", "").Replace("patti.fernandez@contoso.com", "@FIN@").Replace("\"Fernandez, Patti\"", "Finance reports Owners");
+        n = Read(noUrl);
+        Check(n.Sites[0].Label == "Finance reports", "the site of a group has the name of the group: " + n.Sites[0].Label);
 
         SampleTenant split = new SampleTenant();
         split.Dns.Clear();

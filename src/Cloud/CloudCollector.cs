@@ -322,19 +322,11 @@ namespace ADDoctor.Cloud
             }).ToList();
         }
 
-        /// <summary>The address. Microsoft leaves it out for some sites; the owner and the ID then tell which site it is.</summary>
-        static string SiteName(Dictionary<string, string> r)
-        {
-            string url = Col(r, "Site URL"), id = Col(r, "Site Id"), owner = Col(r, "Owner Display Name");
-            if (url.Length > 0 || CloudText.IsConcealed(id)) return CloudText.Shown(url.Length > 0 ? url : id);
-            return (owner.Length > 0 ? "Site of " + owner : "Site without an address") + ", ID " + id;
-        }
-
         void ReadSites()
         {
             d.Sites = Report("getSharePointSiteUsageDetail").Select(r => new CloudSite
             {
-                Id = Col(r, "Site Id"), Url = SiteName(r), Owner = CloudText.Shown(Col(r, "Owner Display Name")), Template = Col(r, "Root Web Template"),
+                Id = Col(r, "Site Id"), Url = CloudText.Shown(Col(r, "Site URL")), Owner = CloudText.Shown(Col(r, "Owner Display Name")), OwnerMail = Col(r, "Owner Principal Name"), Template = Col(r, "Root Web Template"),
                 Used = Num(r, "Storage Used (Byte)"), Quota = Num(r, "Storage Allocated (Byte)"), Files = Num(r, "File Count"), LastActivity = JNode.ParseDate(Col(r, "Last Activity Date"))
             }).ToList();
         }
@@ -448,8 +440,21 @@ namespace ADDoctor.Cloud
 
         // ------------------------------------------------------------ join
 
+        /// <summary>The site of a team or Microsoft 365 group belongs to the group, so the group's name is the name of the site.</summary>
+        void NameGroupSites()
+        {
+            if (d.Sites == null || d.Groups == null) return;
+            foreach (CloudSite s in d.Sites.Where(x => x.Name == null && string.IsNullOrEmpty(x.Url) && x.Template == "Group"))
+            {
+                List<CloudGroup> l = d.Groups.Where(x => x.Unified && !string.IsNullOrEmpty(s.OwnerMail) && s.OwnerMail.Equals(x.Mail, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (l.Count == 0) l = d.Groups.Where(x => x.Unified && s.Owner == x.Name + " Owners").ToList();
+                if (l.Count == 1) s.Name = l[0].Name;
+            }
+        }
+
         void Join()
         {
+            NameGroupSites();
             // when the tenant hides names in reports, the name columns hold hashes, which can't be matched to users
             d.NamesHidden = d.Sites != null && d.Sites.Any(x => CloudText.IsConcealed(x.Id)) || d.Mailboxes != null && d.Mailboxes.Count > 0 && d.Mailboxes.All(m => m.Owner.IndexOf('@') < 0)
                 || d.Drives != null && d.Drives.Count > 0 && d.Drives.All(x => x.Owner.IndexOf('@') < 0);
