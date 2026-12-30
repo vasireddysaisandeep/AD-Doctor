@@ -33,6 +33,11 @@ static class CloudTests
     }
 
     static CloudData Read(SampleTenant t) { return CloudCollector.Collect(t, t, null, CancellationToken.None); }
+    static string Code(string name)
+    {
+        using (System.Security.Cryptography.MD5 md5 = System.Security.Cryptography.MD5.Create())
+            return BitConverter.ToString(md5.ComputeHash(Encoding.UTF8.GetBytes(name))).Replace("-", "");
+    }
     static Finding Find(CloudData d, string id) { return d.Findings.FirstOrDefault(f => f.Id == "M365-" + id); }
     static CloudUser User(CloudData d, string start) { return d.Users.First(u => u.Upn.StartsWith(start)); }
 
@@ -131,6 +136,24 @@ static class CloudTests
             hidden.Answers[key] = hidden.Answers[key].Replace("@", "");
         CloudData h = Read(hidden);
         Check(h.NamesHidden && Find(h, "ODB-ORPHAN") == null, "hidden report names aren't mistaken for deleted users");
+
+        // what a tenant with the privacy setting on really sends: 32 hexadecimal digits for people, an ID of zeros and no address for sites
+        SampleTenant codes = new SampleTenant();
+        foreach (string key in codes.Answers.Keys.Where(k => k.StartsWith("/reports/get")).ToArray())
+            codes.Answers[key] = System.Text.RegularExpressions.Regex.Replace(codes.Answers[key], @"[a-z.\-]+@contoso\.com", m => Code(m.Value));
+        const string siteReport = "/reports/getSharePointSiteUsageDetail(period='D180')";
+        codes.Answers[siteReport] = System.Text.RegularExpressions.Regex.Replace(codes.Answers[siteReport], @",s\d,https://[^,]+", "," + Guid.Empty + ",");
+        CloudData c = Read(codes);
+        Check(c.NamesHidden, "codes in the reports are recognized");
+        Check(c.Mailboxes.All(m => m.Owner.StartsWith("Name hidden (")) && c.Sites.All(x => x.Url == "Name hidden"), "codes and zeros aren't shown as names");
+        Check(c.Mailboxes.Select(m => m.Owner).Intersect(c.Drives.Select(x => x.Owner)).Any(), "the same person can be recognized in two reports");
+        Finding quiet = Find(c, "SITE-INACTIVE");
+        Check(quiet != null && (quiet.Affected == null || quiet.Affected.Count == 0) && quiet.Recommendation.Contains("Org settings"), "a finding explains the setting instead of listing codes");
+        Check(!c.Findings.Any(f => (f.Affected ?? new List<string>()).Any(t => t.Contains("Name hidden") || t.Contains("00000000-"))), "no finding lists hidden names");
+        SampleTenant noUrl = new SampleTenant();
+        noUrl.Answers[siteReport] = noUrl.Answers[siteReport].Replace("https://contoso.sharepoint.com/sites/Merger2023", "");
+        CloudData n = Read(noUrl);
+        Check(!n.NamesHidden && n.Sites.Any(x => x.Url == "Site of Lee Gu, ID s2"), "a site without an address shows its owner and ID");
 
         SampleTenant split = new SampleTenant();
         split.Dns.Clear();

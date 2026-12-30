@@ -129,7 +129,13 @@ namespace ADDoctor
 
         void HiddenNames(StackPanel sp)
         {
-            if (d.NamesHidden) sp.Children.Add(U.Banner("This tenant hides the names of people in usage reports, so they show as codes. Not collected explains how to show them.", Glyph.Info, "InfoBg", "InfoFg"));
+            HiddenNames(sp, d);
+        }
+
+        /// <summary>Says why names are missing and how to get them, on every page that has usage reports.</summary>
+        internal static void HiddenNames(StackPanel sp, CloudData d)
+        {
+            if (d.NamesHidden) sp.Children.Add(U.Banner("Your tenant hides the names of people and sites in Microsoft's usage reports. This is Microsoft's default. To show them: " + CloudText.ShowNames, Glyph.Warning, "WarnBg", "WarnFg"));
         }
 
         static string Newest(int shown, int all, string text) { return all > shown ? text + " (newest " + N(shown) + " of " + N(all) + ")" : text; }
@@ -333,7 +339,8 @@ namespace ADDoctor
             HiddenNames(sp);
             List<CloudUser> guests = d.Users == null ? null : d.Users.Where(u => u.Guest).ToList();
             List<UserActivity> sharers = d.Activity == null ? null : d.Activity.Where(a => a.SharedOutside > 0).OrderByDescending(a => a.SharedOutside).ToList();
-            List<CloudTeam> teams = d.Teams == null ? null : d.Teams.Where(t => t.Guests > 0).OrderByDescending(t => t.Guests).ToList();
+            List<CloudTeam> teams = d.Teams == null || d.Teams.Count > 0 && !d.Teams.Any(t => t.InReport) ? null :   // guests come from a usage report
+                 d.Teams.Where(t => t.Guests > 0).OrderByDescending(t => t.Guests).ToList();
             Tiles(sp, sharers == null ? null : Tile(Glyph.Link, N(sharers.Sum(a => a.SharedOutside)), "Files shared outside", "last " + CloudData.UsageDays + " days", null, null),
                 sharers == null ? null : Tile(Glyph.User, N(sharers.Count), "People sharing outside", "of " + N(d.Activity.Count), null, null),
                 guests == null ? null : Tile(Glyph.Globe, N(guests.Count), "Guests", N(guests.Count(g => !g.Enabled)) + " blocked", null, null),

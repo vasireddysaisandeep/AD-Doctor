@@ -306,6 +306,7 @@ New-MgServicePrincipal -AppId 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373
 - Mailbox, OneDrive, SharePoint and Teams usage comes from Microsoft's reports, which are about two days behind.
 - Large tenants: the newest 20,000 sign-ins, 20,000 audit events and 50,000 messages are read. *Not collected* says when there were more.
 - Mailbox forwarding rules of other people can't be read with a read-only sign-in. New ones show up under *Security alerts* if Defender reports them.
+- Microsoft hides the names of people and sites in usage reports by default. AD Doctor then says so instead of listing codes. To show them: Microsoft 365 admin center > Settings > Org settings > Services > Reports, and clear the box that conceals names.
 - Admin roles that are only *eligible* in Privileged Identity Management are not counted.
 - The national clouds (US Government, China) are not supported.
 

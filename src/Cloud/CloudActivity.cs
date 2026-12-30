@@ -181,7 +181,7 @@ namespace ADDoctor.Cloud
         /// <summary>Adds what one report says about a person. The reports are read at the same time, so the shared list is locked.</summary>
         void Person(Dictionary<string, string> r, Action<UserActivity> fill)
         {
-            string upn = Col(r, "User Principal Name");
+            string upn = CloudText.Shown(Col(r, "User Principal Name"));
             if (upn.Length == 0) return;
             lock (activity)
             {
@@ -437,8 +437,8 @@ namespace ADDoctor.Cloud
             List<UserActivity> sharers = d.Activity.Where(a => a.SharedOutside >= HeavySharing).OrderByDescending(a => a.SharedOutside).ToList();
             if (sharers.Count > 0)
                 s.Add("EXTERNAL-SHARING", "Low", SharePoint, Count(sharers.Count, "person", "people") + " shared " + HeavySharing + " or more files outside the organization", "That was within the last " + CloudData.UsageDays + " days. It can be normal for the job, or a sign that data is leaving.",
-                    Steps("Ask the person or the manager whether the sharing is expected.", "SharePoint admin center > Reports > Data access governance shows the sharing links per site.", "Limit sharing for sites that hold confidential files (Active sites > the site > Settings)."),
-                    sharers.Select(a => a.Upn + " (" + N((int)a.SharedOutside) + " files)"));
+                    ToFix(d, Steps("Ask the person or the manager whether the sharing is expected.", "SharePoint admin center > Reports > Data access governance shows the sharing links per site.", "Limit sharing for sites that hold confidential files (Active sites > the site > Settings).")),
+                    Who(d, sharers.Select(a => a.Upn + " (" + N((int)a.SharedOutside) + " files)")));
             if (d.Services365 == null || d.NamesHidden) return;
             List<CloudUser> unused = Unused(d);
             if (unused.Count > 0)

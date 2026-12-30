@@ -118,7 +118,7 @@ namespace ADDoctor.Cloud
 
     public class Mailbox { public string Owner, Name; public long Used, WarnAt, StopSendAt, StopAllAt; public DateTime? LastActivity; public bool Archive; }
     public class CloudDrive { public string Owner, Name, Url; public long Used, Quota, Files; public DateTime? LastActivity; }
-    public class CloudSite { public string Url, Owner, Template; public long Used, Quota, Files; public DateTime? LastActivity; }
+    public class CloudSite { public string Id, Url, Owner, Template; public long Used, Quota, Files; public DateTime? LastActivity; }
     public class CloudTeam
     {
         public string Id, Name; public bool Public; public DateTime? Created, LastActivity;
@@ -180,6 +180,24 @@ namespace ADDoctor.Cloud
         {
             try { return code != null && code.Length == 2 ? new RegionInfo(code).EnglishName : code; }
             catch (ArgumentException) { return code; }
+        }
+
+        /// <summary>How to turn off the privacy setting that replaces names with codes in Microsoft's usage reports. It is on by default.</summary>
+        public const string ShowNames = "Microsoft 365 admin center > Settings > Org settings > Services > Reports: clear the box that conceals user, group and site names, and save. This needs a Global Administrator. Then refresh here.";
+
+        /// <summary>True for what a usage report has in place of a name while names are concealed: 32 hexadecimal digits, or an ID of zeros.</summary>
+        public static bool IsConcealed(string s)
+        {
+            if (s == Guid.Empty.ToString()) return true;
+            if (s == null || s.Length != 32) return false;
+            foreach (char c in s) if (!Uri.IsHexDigit(c)) return false;
+            return true;
+        }
+
+        /// <summary>A name from a usage report. A concealed one keeps a few digits, so the same person can be recognized in several tables.</summary>
+        public static string Shown(string s)
+        {
+            return !IsConcealed(s) ? s : s == Guid.Empty.ToString() ? "Name hidden" : "Name hidden (" + s.Substring(0, 6) + ")";
         }
 
         public static string Size(long bytes)

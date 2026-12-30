@@ -125,6 +125,7 @@ namespace ADDoctor
                     SectionPage.NotCollected(sp, d.Errors, "Most gaps come from a missing role (Global Reader and Reports Reader cover everything here) or a missing license.");
                     return null;
             }
+            if (section == CloudChecks.Exchange || section == CloudChecks.SharePoint || section == CloudChecks.OneDrive) CloudInsights.HiddenNames(sp, d);
             List<DomainAudit.Finding> f = Of(section);
             if (f.Count > 0) SectionPage.Findings(sp, f, Open, null);
             else if (!Tables(null, section)) sp.Children.Add(U.Dim("Nothing could be read here. See Not collected.", 12.5));
@@ -239,6 +240,8 @@ namespace ADDoctor
             return g;
         }
 
+        string NoUse { get { return d.NamesHidden ? "Can't be shown while the tenant hides names in usage reports. See Not collected." : "Not in the usage report"; } }
+
         void OneUser(StackPanel sp, CloudUser u)
         {
             sp.Children.Add(SectionPage.Toolbar(U.Btn("All users", Glyph.Back, delegate { userId = null; page.Show(Users); }, "Btn")));
@@ -259,8 +262,8 @@ namespace ADDoctor
                 "Usage location", u.UsageLocation,
                 "Licenses", u.SkuIds.Count == 0 ? "None" : string.Join(", ", CloudChecks.SkuList(d, u).ToArray()))));
             sp.Children.Add(SectionPage.Block("Storage", Glyph.Cloud, SectionPage.Kv(
-                "Mailbox", u.Mailbox == null ? "Not in the usage report" : CloudText.Size(u.Mailbox.Used) + " of " + CloudText.Size(u.Mailbox.StopAllAt) + (u.Mailbox.Archive ? ", archive on" : ", no archive"),
-                "OneDrive", u.Drive == null ? "Not in the usage report" : CloudText.Size(u.Drive.Used) + " of " + CloudText.Size(u.Drive.Quota) + ", " + u.Drive.Files.ToString("N0", CultureInfo.CurrentCulture) + " files")));
+                "Mailbox", u.Mailbox == null ? NoUse : CloudText.Size(u.Mailbox.Used) + " of " + CloudText.Size(u.Mailbox.StopAllAt) + (u.Mailbox.Archive ? ", archive on" : ", no archive"),
+                "OneDrive", u.Drive == null ? NoUse : CloudText.Size(u.Drive.Used) + " of " + CloudText.Size(u.Drive.Quota) + ", " + u.Drive.Files.ToString("N0", CultureInfo.CurrentCulture) + " files")));
             sp.Children.Add(SectionPage.Block("Devices", Glyph.Computer, DeviceTable(u.Devices, false)));
             insights.OneUser(sp, u);
         }
