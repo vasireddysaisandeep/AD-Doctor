@@ -18,28 +18,33 @@ static class ReportsPageTest
     static void Set(string field, object value) { typeof(MainWindow).GetField(field, Hidden).SetValue(win, value); }
     static object Call(string method, params object[] args) { return typeof(MainWindow).GetMethod(method, Hidden).Invoke(win, args); }
 
-    static FrameworkElement Draw()
+    // the main window's content, laid out in a plain window: showing the main window itself would start connecting to a domain
+    static Border frame;
+
+    static void ShowContent()
     {
-        FrameworkElement root = (FrameworkElement)win.Content;
-        root.Measure(new Size(1360, 820));
-        root.Arrange(new Rect(0, 0, 1360, 820));
-        root.UpdateLayout();
-        root.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, new Action(delegate { }));   // data bindings and generated rows
-        root.UpdateLayout();
-        return root;
+        FrameworkElement content = (FrameworkElement)win.Content;
+        win.Content = null;
+        frame = new Border { Width = 1360, Height = 820, Child = content };
+        frame.SetResourceReference(Border.BackgroundProperty, "Bg");
+        Canvas c = new Canvas();
+        c.Children.Add(frame);
+        Window w = new Window { Content = c, FontFamily = win.FontFamily, FontSize = win.FontSize, UseLayoutRounding = true, ShowActivated = false };
+        w.SetResourceReference(Control.ForegroundProperty, "Text");
+        w.Show();
+    }
+
+    static void Draw()
+    {
+        frame.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, new Action(delegate { }));   // layout, data bindings and generated rows
+        frame.UpdateLayout();
     }
 
     static void Picture(string name)
     {
-        FrameworkElement root = Draw();
-        DrawingVisual v = new DrawingVisual();
-        using (DrawingContext d = v.RenderOpen())
-        {
-            d.DrawRectangle(Theme.B("Bg"), null, new Rect(0, 0, 1360, 820));
-            d.DrawRectangle(new VisualBrush(root) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, 1360, 820) }, null, new Rect(0, 0, 1360, 820));
-        }
+        Draw();
         RenderTargetBitmap b = new RenderTargetBitmap(1360, 820, 96, 96, PixelFormats.Pbgra32);
-        b.Render(v);
+        b.Render(frame);
         PngBitmapEncoder e = new PngBitmapEncoder();
         e.Frames.Add(BitmapFrame.Create(b));
         using (FileStream f = File.Create("bin\\reports-" + name + ".png")) e.Save(f);
@@ -87,7 +92,7 @@ static class ReportsPageTest
             Theme.Init(app, "light");
             Check(Theme.StyleError == null, "styles: " + Theme.StyleError);
             win = new MainWindow(false);
-            win.Width = 1360; win.Height = 820;
+            ShowContent();
             Set("conn", new AdConnection { DomainDns = "corp.local", DomainDn = "DC=corp,DC=local" });
             ReportsState state = new ReportsState();
             Set("reports", state);
@@ -100,19 +105,19 @@ static class ReportsPageTest
                 state.Section = r.Category; state.OpenId = r.Id; state.Filter = "";
                 Call("ShowNet", "Reports", false);
                 if (r.Id == "users-all") Picture("users"); else Draw();
-                DataGrid g = Find<DataGrid>((DependencyObject)win.Content, x => true);
+                DataGrid g = Find<DataGrid>(frame, x => true);
                 Check(g != null, r.Id + ": no table");
-                Point edge = g.TranslatePoint(new Point(g.ActualWidth, g.ActualHeight), (UIElement)win.Content);
+                Point edge = g.TranslatePoint(new Point(g.ActualWidth, g.ActualHeight), frame);
                 Check(edge.X <= 1360 && edge.Y <= 820, r.Id + ": the table ends at " + edge + ", outside the window");
                 Check(g.Items.Count == 6, r.Id + ": " + g.Items.Count + " rows");
                 Check(g.Columns.Count == r.VisibleColumns.Length, r.Id + ": columns");
             }
 
             // the filter narrows what is exported
-            TextBox filter = Find<TextBox>((DependencyObject)win.Content, x => (x.Tag as string) == "Filter this list...");
+            TextBox filter = Find<TextBox>(frame, x => (x.Tag as string) == "Filter this list...");
             Check(filter != null, "no filter box");
             filter.Text = "carla";
-            Check(CsvFile.Rows(Find<DataGrid>((DependencyObject)win.Content, x => true)).Count == 1, "filter");
+            Check(CsvFile.Rows(Find<DataGrid>(frame, x => true)).Count == 1, "filter");
 
             // a list in the results column, with its export button
             Call("ShowResults", new List<SearchHit> { new SearchHit { Kind = AdObjectKind.User, Name = "Anna Weber", SamAccountName = "anna", DistinguishedName = "CN=Anna Weber,OU=Sales,DC=corp,DC=local" } }, "All users");
