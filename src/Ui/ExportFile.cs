@@ -29,6 +29,11 @@ namespace ADDoctor
         // how to export a table, when it is more than what the screen shows
         static readonly DependencyProperty SourceProperty = DependencyProperty.RegisterAttached("Source", typeof(Func<ExportTable>), typeof(ExportFile));
 
+        // the tenant, for every table on a page that does not show the domain
+        static readonly DependencyProperty TenantProperty = DependencyProperty.RegisterAttached("Tenant", typeof(string), typeof(ExportFile),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.Inherits));
+        public static void SetTenant(FrameworkElement page, string name) { page.SetValue(TenantProperty, name); }
+
         /// <summary>Tells the right-click menu of a table what to export.</summary>
         public static void Attach(DataGrid g, Func<ExportTable> source) { g.SetValue(SourceProperty, source); }
         public static void Attach(DataGrid g, string title) { Attach(g, delegate { return FromGrid(g, title); }); }
@@ -43,6 +48,8 @@ namespace ADDoctor
         public static ExportTable FromGrid(DataGrid g, string title)
         {
             ExportTable t = new ExportTable { Title = title, Subtitle = Subject == null ? "" : Subject(g) };
+            string tenant = (string)g.GetValue(TenantProperty);
+            if (tenant != null) { t.SourceLabel = "Tenant"; t.Source = tenant; }
             List<string> header = new List<string>();
             foreach (DataGridColumn c in g.Columns) header.Add(Convert.ToString(c.Header, CultureInfo.CurrentCulture));
             t.Headers = header.ToArray();

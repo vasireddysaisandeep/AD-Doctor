@@ -40,6 +40,7 @@ namespace ADDoctor
             foreach (FrameworkElement b in btns.Children) b.Margin = new Thickness(8, 0, 0, 0);
             page = new SectionPage("Microsoft 365", (d.TenantName ?? "Tenant") + "   ·   read-only   ·   read " + SectionPage.Ago(d.Collected.ToLocalTime()) +
                 (d.SignedInAs == null ? "" : "   ·   " + d.SignedInAs), btns, defs, "m365-sections", Build);
+            ExportFile.SetTenant(page.Root, d.TenantName ?? "Tenant");
             if (before != null) { userId = before.userId; userFilter = before.userFilter; }
             page.Show(before != null && before.page.Current != null ? before.page.Current : "Overview");
         }
@@ -373,7 +374,10 @@ namespace ADDoctor
         ExportTable Export()
         {
             ExportTable t = new ExportTable { Title = d.Sample ? "Microsoft 365 findings (sample)" : "Microsoft 365 findings", Subtitle = "What to fix in the tenant, and how.",
-                SourceLabel = "Tenant", Source = d.TenantName ?? "Tenant", Read = d.Collected.ToLocalTime(), Headers = new[] { "Impact", "Area", "Finding", "Detail", "Recommended fix", "Affected" } };
+                SourceLabel = "Tenant", Source = d.TenantName ?? "Tenant", Read = d.Collected.ToLocalTime(), Headers = new[] { "Impact", "Area", "Finding", "Detail", "Recommended fix", "Affected" },
+                TotalLabel = "Findings", Total = d.Findings.Count, Counts = new List<KeyValuePair<string, int>>() };
+            foreach (string s in new[] { "Critical", "High", "Medium", "Low" })
+                t.Counts.Add(new KeyValuePair<string, int>(s, d.Findings.FindAll(f => f.Severity == s).Count));
             if (d.Sample) t.Notes.Add("This is invented sample data, not a real tenant.");
             if (d.Errors.Count > 0) t.Notes.Add("Some parts could not be read. They are at the end of the list as \u201CNot collected\u201D.");
             foreach (DomainAudit.Finding f in d.Findings)
