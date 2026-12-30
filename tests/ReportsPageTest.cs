@@ -163,7 +163,7 @@ static class ReportsPageTest
             ADDoctor.Cloud.CloudData cloud = ADDoctor.Cloud.CloudCollector.Collect(tenant, tenant, null, System.Threading.CancellationToken.None);
             cloud.Sample = true;
             SaveBoth("cloud", (ExportTable)typeof(CloudView).GetMethod("Export", Hidden).Invoke(new CloudView(cloud, win, delegate { }, delegate { }, null), null));
-            ADDoctor.DomainAudit.AuditResult audit = new ADDoctor.DomainAudit.AuditResult { Domain = "corp.local", Finished = DateTime.Now };
+            AuditResult audit = new AuditResult { Data = new ADDoctor.DomainAudit.AuditData(), Options = new ADDoctor.DomainAudit.AuditOptions(), Findings = new List<ADDoctor.DomainAudit.Finding>(), Domain = "corp.local", Finished = DateTime.Now };
             ComplianceView compliance = new ComplianceView(audit, delegate { });
             SaveBoth("compliance", (ExportTable)typeof(ComplianceView).GetMethod("Export", Hidden).Invoke(compliance, new object[] { audit.Compliance[0] }));
 
