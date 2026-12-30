@@ -95,12 +95,12 @@ function Test-Sections([string]$mode) {
     Save-Picture "$mode-user"
     Write-Host "OK  $mode  one user"
     # a number opens its report; sorting and opening a person work there
-    Click-Text 'Detailed reports'
+    Click-Text 'Overview'
     Click-Text 'Can sign in'
     if (-not (Find-Text 'Users who can sign in')) { Save-Picture 'report'; throw 'The report did not open' }
     Click-Text 'Department'
     Save-Picture "$mode-report"
-    Click-Text 'Adele Vance' -Twice
+    Click-Text 'Grady Archie' -Twice
     if (-not (Find-Text 'Groups and teams')) { Save-Picture 'report'; throw 'The person did not open from the report' }
     Write-Host "OK  $mode  one report"
     $sections = 'Findings', 'Find a user', 'Detailed reports', 'Entra ID', 'Exchange', 'SharePoint', 'OneDrive', 'Teams', 'Intune', 'Licenses', 'Sign-ins', 'Audit log', 'Usage', 'Email traffic', 'External sharing', 'Security alerts', 'Service health', 'Secure Score', 'Not collected'

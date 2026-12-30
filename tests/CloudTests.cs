@@ -295,7 +295,7 @@ static class CloudTests
             SampleTenant t = new SampleTenant();
             t.Answers.Remove(key);
             CloudData part = Read(t);
-            try { foreach (CloudReport r in CloudReports.All) { List<CloudReportRow> rows = r.Run(part); if (rows != null) foreach (CloudReportRow x in rows) for (int i = 0; i < r.Columns.Length; i++) x.Text(i); } CloudReports.Facts(part); }
+            try { foreach (CloudReport r in CloudReports.All) { List<CloudReportRow> rows = r.Run(part); if (rows != null) foreach (CloudReportRow x in rows) for (int i = 0; i < r.Columns.Length; i++) x.Text(i); } CloudReports.BirdsEye(part); }
             catch (Exception ex) { Check(false, "reports without " + key + ": " + ex.Message); }
         }
 
@@ -315,8 +315,11 @@ static class CloudTests
         Check(CloudReports.MembersOf(d.Groups.First(g => g.Id == "t1")).Run(d).Count == 5, "members of one group");
         CloudReport users = CloudReports.Find("users");
         Check(CloudReports.Count(users.Run(d), users.Column("Department")).First(k => k.Key == "IT").Value == 3, "breakdown by department");
-        foreach (KeyValuePair<string, List<CloudReports.Fact>> area in CloudReports.Facts(d))
-            Check(CloudReports.Categories.Contains(area.Key) && area.Value.All(f => f.Count != null), "numbers of " + area.Key);
+        foreach (CloudReport r in CloudReports.All) Check(r.Count(d) == r.Run(d).Count, r.Id + " counts what it lists");
+        List<CloudReports.Service> eye = CloudReports.BirdsEye(d);
+        Check(eye.Count == 7 && eye.All(s => s.Blocks.Count > 0 && s.Blocks.All(b => b.Head.Count != null && b.Facts.All(f => f.Count != null))), "bird's-eye view is complete");
+        Check(eye.SelectMany(s => s.Areas).All(a => d.Findings.Any(f => f.Category == a)), "bird's-eye view uses the names of the findings");
+        Check(eye[1].Blocks[0].Percent == 80 && CloudReports.BirdsEye(empty).All(s => s.Blocks.All(b => b.Head.Count == null && b.Percent == null)), "share with MFA: " + eye[1].Blocks[0].Percent);
 
         Check(CloudReports.Compare(null, "Never") < 0 && CloudReports.Compare("Never", DateTime.UtcNow) < 0 && CloudReports.Compare(DateTime.UtcNow.AddDays(-9), DateTime.UtcNow) < 0 && CloudReports.Compare(new ByteSize(900), new ByteSize(5L << 30)) < 0, "cells sort by value");
 

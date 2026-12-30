@@ -38,9 +38,12 @@ namespace ADDoctor.Cloud
         public string Id, Category, Title, Description;
         public CloudColumn[] Columns;
         internal Func<CloudData, List<CloudReportRow>> Make;
+        internal Func<CloudData, int?> Size;
 
         /// <summary>Null when the data could not be read.</summary>
         public List<CloudReportRow> Run(CloudData d) { return Make(d); }
+        /// <summary>The number of rows, without making them. Null when the data could not be read.</summary>
+        public int? Count(CloudData d) { return Size(d); }
         public int Column(string name) { return Array.FindIndex(Columns, c => c.Name == name); }
     }
 
@@ -129,6 +132,7 @@ namespace ADDoctor.Cloud
                 IEnumerable<T> items = rows(d);
                 return items == null ? null : items.Select(x => new CloudReportRow { Item = x, User = user == null ? null : user(x), Values = order.Select(c => c.Get(d, x)).ToArray() }).ToList();
             };
+            r.Size = delegate (CloudData d) { IEnumerable<T> items = rows(d); return items == null ? null : (int?)items.Count(); };
             return r;
         }
 
@@ -662,41 +666,82 @@ namespace ADDoctor.Cloud
             All.AddRange(l);
         }
 
-        // ------------------------------------------------------------ the tenant in numbers
+        // ------------------------------------------------------------ bird's-eye view
 
-        /// <summary>One line of the overview: a name, a number and the report behind it.</summary>
+        /// <summary>A number with the report behind it.</summary>
         public class Fact { public string Name, Report; public int? Count; public bool Bad; }
+        /// <summary>A headline number with the numbers that belong to it.</summary>
+        public class Block { public Fact Head; public int? Percent; public string Of; public List<Fact> Facts = new List<Fact>(); }
+        public class Service { public string Name; public string[] Areas; public List<Block> Blocks = new List<Block>(); }
 
-        /// <summary>Counts per area; each one is the length of a report, so the number and the list can't differ.</summary>
-        public static List<KeyValuePair<string, List<Fact>>> Facts(CloudData d)
+        // service = areas of its findings / headline report : label > report : label ...   ("!" marks a number that should be 0)
+        static readonly string[] Plan =
         {
-            // category | report id : label ("!" marks a number that should be 0)
-            string[] plan = {
-                Users + "|users:Users|users-enabled:Can sign in|users-disabled:Blocked|users-new:New in 30 days|users-inactive:!Inactive 90 days|users-deleted:Deleted",
-                Licenses + "|lic-users:Licensed users|lic-none:Without a license|lic-disabled:!Licenses on blocked users|lic-inactive:!Licenses on inactive users|subs-soon:Renew or end soon|lic-errors:!Errors",
-                Mfa + "|mfa-ready:With MFA|mfa-none:!Without MFA|mfa-weak:!Phone only|mfa-passwordless:Passwordless|sspr-missing:Password reset not set up",
-                Admins + "|admins:Admins|admins-global:Global Administrators|admins-nomfa:!Without MFA|admins-unused:!Unused 90 days|admins-synced:!Synced from AD",
-                Guests + "|guests:Guests|guests-new:New in 30 days|guests-pending:Not accepted yet|guests-inactive:!Inactive 90 days|groups-guests:Groups with guests",
-                Groups + "|groups:Groups|groups-m365:Microsoft 365|groups-security:Security|groups-dist:Distribution lists|groups-noowner:!Without an owner|groups-empty:!Empty",
-                Teams + "|teams:Teams|teams-public:Public|teams-private:Private|teams-guests:With guests|teams-noowner:!Without an active owner|teams-inactive:!Unused",
-                Mail + "|mailboxes:Mailboxes|mailboxes-full:!Nearly full|mailboxes-unused:Unused|mail-old:!Use old protocols|mail-stopped:Messages not delivered",
-                Files + "|sites:SharePoint sites|sites-unused:Unused sites|drives:OneDrives|drives-full:!Nearly full OneDrives|files-outside:People who share outside",
-                Devices + "|devices:Entra devices|devices-stale:!Unused 90 days|intune:In Intune|intune-bad:!Not compliant|intune-plain:!Not encrypted",
-                Apps + "|apps:App registrations|ent:Enterprise apps|keys-soon:!Secrets expire soon|keys-old:Expired secrets|roles-app:Permissions of apps",
-                Activity + "|signins:Sign-ins in 7 days|signins-failed:Failed|signins-risky:!Risky|signins-old:!Old protocols|audit:Changes in 30 days" };
-            List<KeyValuePair<string, List<Fact>>> l = new List<KeyValuePair<string, List<Fact>>>();
-            foreach (string line in plan)
+            "Entra ID=Entra ID" +
+                "/users:Users>users-enabled:Can sign in>lic-users:Licensed>guests:Guests>users-new:New in 30 days>users-inactive:!Inactive 90 days" +
+                "/groups:Groups>groups-m365:Microsoft 365>groups-security:Security>groups-dist:Distribution lists>groups-noowner:!Without an owner>groups-empty:!Empty" +
+                "/admins:Admins>admins-global:Global Administrators>admins-unused:!Unused 90 days>admins-synced:!Synced from AD" +
+                "/guests:Guests>guests-pending:Invitation open>guests-inactive:!Inactive 90 days>groups-guests:Groups with guests",
+            "Security=" +
+                "/mfa-ready:Users with MFA>mfa-none:!Without MFA>admins-nomfa:!Admins without MFA>mfa-weak:!Phone only>mfa-passwordless:Passwordless" +
+                "/sspr:May reset their password>sspr-missing:Not set up yet" +
+                "/signins:Sign-ins in 7 days>signins-failed:Failed>signins-risky:!Risky>signins-old:!Old protocols" +
+                "/pw-never:Passwords never expire>admins-pw:!Of admins>pw-old:Older than 90 days" +
+                "/audit:Changes in 30 days>audit-admin-roles:Admin roles>audit-security-settings:Security settings>audit-passwords-and-mfa:Passwords and MFA",
+            "Exchange=Exchange" +
+                "/mailboxes:Mailboxes>mailboxes-full:!Nearly full>mailboxes-unused:Unused 90 days>mailboxes-noarchive:Large, no archive" +
+                "/mail-all:Messages in 7 days>mail-stopped:Not delivered or junk" +
+                "/mail-apps:People using mail>mail-old:!Old protocols",
+            "Teams=Teams" +
+                "/teams:Teams>teams-public:Public>teams-private:Private>teams-guests:With guests>teams-new:New in 30 days>teams-noowner:!No active owner>teams-oneowner:One owner>teams-inactive:!Unused 90 days",
+            "SharePoint and OneDrive=SharePoint,OneDrive" +
+                "/sites:SharePoint sites>sites-unused:Unused 90 days>sites-full:!Nearly full" +
+                "/drives:OneDrives>drives-unused:Unused 90 days>drives-full:!Nearly full" +
+                "/files-use:People using files>files-outside:Share outside",
+            "Devices=Intune" +
+                "/intune:Managed by Intune>intune-bad:!Not compliant>intune-plain:!Not encrypted>intune-silent:!No sync for 30 days>intune-disk:!Short of disk space" +
+                "/devices:Entra devices>devices-joined:Entra joined>devices-hybrid:Hybrid joined>devices-personal:Registered>devices-stale:!Unused 90 days",
+            "Licenses and apps=Licenses" +
+                "/lic-users:Licensed users>lic-none:Without a license>lic-disabled:!Blocked, still licensed>lic-inactive:!Inactive, still licensed>lic-errors:!Errors" +
+                "/subs:Subscriptions>subs-soon:Renew or end soon>subs-trial:Trials>subs-ended:!Expired" +
+                "/apps:App registrations>ent:Enterprise apps>keys-soon:!Secrets expire soon>keys-old:!Expired secrets>apps-noowner:Without an owner"
+        };
+
+        /// <summary>The whole tenant in numbers. Each one is the length of a report, so the number and the list can't differ.</summary>
+        public static List<Service> BirdsEye(CloudData d)
+        {
+            Dictionary<string, int?> known = new Dictionary<string, int?>();
+            Func<string, Fact> fact = delegate (string text)
             {
-                string[] p = line.Split('|');
-                l.Add(new KeyValuePair<string, List<Fact>>(p[0], p.Skip(1).Select(x =>
+                string[] p = text.Split(':');
+                int? n;
+                if (!known.TryGetValue(p[0], out n)) known[p[0]] = n = Find(p[0]).Count(d);
+                return new Fact { Report = p[0], Name = p[1].TrimStart('!'), Bad = p[1][0] == '!', Count = n };
+            };
+            List<Service> l = new List<Service>();
+            foreach (string line in Plan)
+            {
+                string[] p = line.Split('/'), name = p[0].Split('=');
+                Service s = new Service { Name = name[0], Areas = name[1].Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries) };
+                foreach (string b in p.Skip(1))
                 {
-                    int i = x.IndexOf(':');
-                    string name = x.Substring(i + 1), id = x.Substring(0, i);
-                    List<CloudReportRow> rows = Find(id).Run(d);
-                    return new Fact { Report = id, Name = name.TrimStart('!'), Bad = name[0] == '!', Count = rows == null ? null : (int?)rows.Count };
-                }).ToList()));
+                    string[] f = b.Split('>');
+                    Block x = new Block { Head = fact(f[0]) };
+                    x.Facts.AddRange(f.Skip(1).Select(fact));
+                    if (x.Head.Report == "mfa-ready") Share(x, x.Head.Count, fact("mfa:x").Count, "of all accounts");
+                    if (x.Head.Report == "lic-users" && d.Skus != null) Share(x, d.Skus.Sum(k => k.Used), d.Skus.Sum(k => k.Enabled + k.Warning), "of all licenses assigned");
+                    if (x.Head.Report == "intune" && d.Devices != null) Share(x, d.Devices.Count(k => k.Compliance == "compliant"), d.Devices.Count, "compliant");
+                    s.Blocks.Add(x);
+                }
+                l.Add(s);
             }
             return l;
+        }
+
+        static void Share(Block b, int? part, int? all, string of)
+        {
+            if (part == null || all == null || all.Value == 0) return;
+            b.Percent = (int)Math.Round(100.0 * part.Value / all.Value); b.Of = of;
         }
     }
 }

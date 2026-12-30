@@ -20,7 +20,7 @@ namespace ADDoctor
         public override string[] Cells(int n) { return All.Take(n).ToArray(); }
     }
 
-    /// <summary>"Detailed reports" of the Microsoft 365 page: the tenant in numbers, the list of reports, and one open report with breakdown, filter, columns and export.</summary>
+    /// <summary>"Detailed reports" of the Microsoft 365 page: the list of reports, and one open report with breakdown, filter, columns and export.</summary>
     class CloudReportsView
     {
         public const string Section = "Detailed reports";
@@ -93,23 +93,20 @@ namespace ADDoctor
             }
         }
 
-        // ============================================================ the tenant in numbers, and the list of reports
+        // ============================================================ the list of reports
 
         void List(StackPanel sp)
         {
-            sp.Children.Add(U.M(U.Wrap(U.Dim(N(CloudReports.All.Count) + " lists over the whole tenant, made from the data that was just read. Click a number to see who or what is behind it.", 12.5)), 0, 0, 0, 12));
+            sp.Children.Add(U.M(U.Wrap(U.Dim(N(CloudReports.All.Count) + " lists over the whole tenant, made from the data that was just read. The number is how many rows a list has now.", 12.5)), 0, 0, 0, 12));
             TextBox f = SectionPage.Filter("Find a report, for example guest or expire");
             f.Width = 340;
             sp.Children.Add(SectionPage.Toolbar(f));
             StackPanel body = new StackPanel();
             sp.Children.Add(body);
-            FillPanel facts = new FillPanel { FillLast = true, Margin = new Thickness(0, 0, -14, 6) };
-            foreach (KeyValuePair<string, List<CloudReports.Fact>> area in CloudReports.Facts(d)) facts.Add(FactCard(area.Key, area.Value));
             Action fill = delegate
             {
                 find = f.Text.Trim();
                 body.Children.Clear();
-                if (find.Length == 0) body.Children.Add(facts);
                 int shown = 0;
                 foreach (string c in CloudReports.Categories)
                 {
@@ -127,36 +124,18 @@ namespace ADDoctor
             fill();
         }
 
-        Border FactCard(string title, List<CloudReports.Fact> facts)
-        {
-            StackPanel p = new StackPanel();
-            foreach (CloudReports.Fact x in facts)
-            {
-                CloudReports.Fact f = x;
-                DockPanel row = new DockPanel();
-                TextBlock n = U.Text(f.Count == null ? "-" : N(f.Count.Value), 13.5, FontWeights.SemiBold, f.Bad && f.Count > 0 ? "WarnFg" : "Text");
-                DockPanel.SetDock(n, Dock.Right);
-                row.Children.Add(n);
-                row.Children.Add(U.Trim(U.Text(f.Name, 13, FontWeights.Normal, "Text")));
-                Button b = U.Btn(null, null, delegate { Open(f.Report); }, "GhostBtn");
-                b.Content = row;
-                b.HorizontalAlignment = HorizontalAlignment.Stretch;
-                b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-                b.Padding = new Thickness(6, 4, 6, 4);
-                if (f.Count == null) b.ToolTip = "Could not be read. See Not collected.";
-                System.Windows.Automation.AutomationProperties.SetName(b, title + ": " + f.Name);
-                p.Children.Add(b);
-            }
-            Border card = U.TitledCard(title, GlyphOf(title), p, null);
-            card.Width = 270;
-            card.Margin = new Thickness(0, 0, 14, 14);
-            return card;
-        }
-
         Button Item(CloudReport r)
         {
             StackPanel t = new StackPanel();
-            t.Children.Add(U.Text(r.Title, 13.5, FontWeights.SemiBold, "Text"));
+            int? n = r.Count(d);
+            DockPanel head = new DockPanel();
+            TextBlock count = U.Text(n == null ? "-" : N(n.Value), 12.5, FontWeights.SemiBold, n > 0 ? "Accent" : "TextDim");
+            count.ToolTip = n == null ? "Could not be read. See Not collected." : null;
+            count.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(count, Dock.Right);
+            head.Children.Add(count);
+            head.Children.Add(U.Trim(U.Text(r.Title, 13.5, FontWeights.SemiBold, "Text")));
+            t.Children.Add(head);
             t.Children.Add(U.M(U.Wrap(U.Dim(r.Description, 12)), 0, 2, 0, 0));
             Button b = U.Btn(null, null, delegate { Go(r, null); }, "GhostBtn");
             b.Content = t;
@@ -200,7 +179,7 @@ namespace ADDoctor
             // the last wide column takes the space that is left
             Action stretch = delegate
             {
-                for (int i = 0; i < r.Columns.Length; i++) { grid.Columns[i].MinWidth = r.Columns[i].Width * 0.7; grid.Columns[i].Width = new DataGridLength(r.Columns[i].Width, DataGridLengthUnitType.Star); }
+                for (int i = 0; i < r.Columns.Length; i++) { CloudColumn c = r.Columns[i]; grid.Columns[i].MinWidth = Math.Max(Math.Max(Math.Min(c.Width, 130), c.Width * 0.75), 26 + 8 * c.Name.Length); grid.Columns[i].Width = new DataGridLength(r.Columns[i].Width, DataGridLengthUnitType.Star); }
             };
             stretch();
             bool groups = all.Count > 0 && (all[0].Item is CloudGroup || all[0].Item is CloudTeam);
@@ -246,9 +225,13 @@ namespace ADDoctor
 
             // ---- breakdown on the right
             List<int> ways = Enumerable.Range(0, r.Columns.Length).Where(i => r.Columns[i].By && CloudReports.Count(all, i).Count > 1).ToList();
-            if (by == null || r.Column(by) < 0) by = ways.Count == 0 ? null : r.Columns[ways[0]].Name;
+            if (by == null || r.Column(by) < 0)   // start with one that tells more than yes or no
+            {
+                List<int> rich = ways.Where(i => CloudReports.Count(all, i).Count > 2).ToList();
+                by = ways.Count == 0 ? null : r.Columns[rich.Count > 0 ? rich[0] : ways[0]].Name;
+            }
             ContentControl bars = new ContentControl();
-            Button way = U.Btn("By " + (by ?? ""), Glyph.ChevronRight, null, "Btn");
+            Button way = U.Btn("By " + (by ?? ""), Glyph.ChevronDown, null, "Btn");
             List<GridRow> rows = all.Select(x => (GridRow)new WideRow(Enumerable.Range(0, r.Columns.Length).Select(x.Text).ToArray()).WithTag(x)).ToList();
 
             Action apply = null;

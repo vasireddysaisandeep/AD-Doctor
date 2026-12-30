@@ -159,18 +159,15 @@ namespace ADDoctor
             FillPanel tiles = new FillPanel { Margin = new Thickness(0, 0, -12, 0) };
             string worst = SectionPage.Worst(d.Findings);
             tiles.Add(Tile(Glyph.Warning, N(d.Findings.Count), "Findings", worst == null ? "nothing to fix" : "impact: " + worst.ToLowerInvariant(), SectionPage.TileSev(worst), "Findings"));
-            foreach (string area in Sections.SkipWhile(x => x != CloudChecks.Entra).Take(7))
-            {
-                List<DomainAudit.Finding> f = Of(area);
-                bool read = Tables(null, area);
-                worst = SectionPage.Worst(f);
-                tiles.Add(Tile(GlyphOf(area), read || f.Count > 0 ? N(f.Count) : "-", area, !read && f.Count == 0 ? "not collected" : worst == null ? "no findings" : "impact: " + worst.ToLowerInvariant(),
-                    !read && f.Count == 0 ? null : SectionPage.TileSev(worst), area));
-            }
             if (d.Controls != null && d.MaxScore > 0)
                 tiles.Add(Tile(Glyph.Check, (int)Math.Round(100 * d.Score / d.MaxScore) + "%", "Microsoft Secure Score", d.Score.ToString("0.#", CultureInfo.CurrentCulture) + " of " + d.MaxScore.ToString("0.#", CultureInfo.CurrentCulture) + " points", null, Score));
             if (d.Services != null)
                 tiles.Add(Tile(Glyph.Server, N(d.Services.Count - down.Count) + " / " + N(d.Services.Count), "Services healthy", down.Count == 0 ? "no outages" : N(down.Count) + " with a problem", down.Count == 0 ? Severity.OK : Severity.Warning, Health));
+            if (d.Alerts != null)
+            {
+                int o = d.Alerts.Count(a => a.Open);
+                tiles.Add(Tile(Glyph.Shield, N(o), "Open security alerts", o == 0 ? "nothing to do" : "from Microsoft Defender", o == 0 ? Severity.OK : Severity.Critical, CloudInsights.Alerts));
+            }
             sp.Children.Add(tiles);
 
             Button find = U.Btn("Find a user and see what is wrong", Glyph.Search, delegate { userId = null; page.Show(Users); }, "AccentBtn");
@@ -178,7 +175,9 @@ namespace ADDoctor
             find.Margin = new Thickness(0, 10, 0, 0);
             if (d.Users != null) sp.Children.Add(find);
 
-            insights.Overview(sp);
+            sp.Children.Add(U.M(U.Text("The tenant at a glance", 16, FontWeights.SemiBold, "Text"), 0, 18, 0, 2));
+            sp.Children.Add(U.M(U.Dim("Click a number to see who or what is behind it.", 12.5), 0, 0, 0, 10));
+            sp.Children.Add(CloudBirdsEye.Build(d, reports.Open, delegate (string s) { page.Show(s); }));
 
             List<DomainAudit.Finding> top = d.Findings.Where(f => f.Severity == "Critical" || f.Severity == "High").Take(6).ToList();
             sp.Children.Add(U.M(U.Text(top.Count > 0 ? "Fix first" : "No critical or high findings", 16, FontWeights.SemiBold, "Text"), 0, 18, 0, 10));

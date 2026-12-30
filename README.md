@@ -262,10 +262,10 @@ Only explicit entries are listed; an inherited entry is shown once, where it was
 
 | Section | What it checks and shows |
 |---|---|
-| Overview | Findings per service, Microsoft outages, Secure Score and what to fix first |
+| Overview | The whole tenant at a glance: a card per service with its numbers, findings and what needs attention. Every number opens the list behind it. Also Microsoft outages, Secure Score and what to fix first |
 | Findings | Every finding with why it matters, the steps to fix it, who or what is affected, and a button to the right admin center |
 | Find a user | Search any account and see its problems across all services: blocked or failing sign-in, risk, MFA, licenses, sync errors, full mailbox or OneDrive, non-compliant devices. Also the profile, manager, groups, licenses, sign-ins, activity, changes and undelivered mail of the person |
-| Detailed reports | The tenant in numbers, and about 160 lists: users, passwords, MFA, admins, guests, licenses and renewals, groups and members, Teams, mailboxes, sites, devices, apps and their permissions, sign-ins and changes. Each list can be filtered, counted by department, license, country and more, shown with other columns and exported as CSV |
+| Detailed reports | About 160 lists: users, passwords, MFA, admins, guests, licenses and renewals, groups and members, Teams, mailboxes, sites, devices, apps and their permissions, sign-ins and changes. Each list can be filtered, counted by department, license, country and more, shown with other columns and exported as CSV |
 | Entra ID | MFA and legacy authentication policies, admins without MFA, number of Global Administrators, synced or unused admins, inactive users and guests, risky users, consent and guest settings, directory sync, expiring app secrets, app permissions |
 | Exchange | Full mailboxes; SPF, DKIM and DMARC of every mail domain |
 | SharePoint | Anyone links, resharing, legacy authentication, idle sessions, full and unused sites |
