@@ -25,6 +25,11 @@ jobs:
         shell: cmd
         run: call tests\run-report-tests.bat
 
+      - name: TEMP pictures
+        if: always()
+        shell: pwsh
+        run: Get-ChildItem bin/reports-*.png | % { "@@" + $_.Name; [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)) -split '(.{4000})' | ? { $_ }; '@@end' }
+
       - name: Check the window fits a small screen
         shell: powershell
         run: ./packaging/window-size-test.ps1
