@@ -7,7 +7,7 @@ namespace ADDoctor.Cloud
     using ADDoctor.DomainAudit;   // in here, so Finding is the check result and not ADDoctor.Finding
 
     /// <summary>Everything one read of a Microsoft 365 tenant returned. A null list or value means it could not be read (see Errors).</summary>
-    public class CloudData
+    public partial class CloudData
     {
         public DateTime Collected;              // UTC
         public bool Sample;
@@ -78,6 +78,7 @@ namespace ADDoctor.Cloud
         public Mailbox Mailbox;
         public CloudDrive Drive;
         public List<CloudDevice> Devices = new List<CloudDevice>();
+        public UserActivity Activity;           // null: not in the usage reports
     }
 
     public class CloudRole
@@ -171,6 +172,15 @@ namespace ADDoctor.Cloud
     public static class CloudText
     {
         public static string Date(DateTime? utc) { return utc.HasValue ? utc.Value.ToLocalTime().ToString("dd MMM yyyy", CultureInfo.CurrentCulture) : "-"; }
+
+        public static string Time(DateTime utc) { return utc.ToLocalTime().ToString("dd MMM yyyy HH:mm", CultureInfo.CurrentCulture); }
+
+        /// <summary>"US" to "United States". An unknown code is shown as it is.</summary>
+        public static string CountryName(string code)
+        {
+            try { return code != null && code.Length == 2 ? new RegionInfo(code).EnglishName : code; }
+            catch (ArgumentException) { return code; }
+        }
 
         public static string Size(long bytes)
         {

@@ -12,7 +12,7 @@ namespace ADDoctor.Cloud
     /// The Microsoft 365 checks. Each one only runs on data that was read: a part that failed is listed under "Not collected",
     /// never reported as a pass or a problem. Every finding says what is wrong, why it matters and the steps to fix it.
     /// </summary>
-    public static class CloudChecks
+    public static partial class CloudChecks
     {
         public const string Entra = "Entra ID", Exchange = "Exchange", SharePoint = "SharePoint", OneDrive = "OneDrive", Teams = "Teams", Intune = "Intune", Licenses = "Licenses", Other = "Other";
         public const int StaleDays = 90, InactiveSiteDays = 180, DeviceSyncDays = 30, ExpiryWarnDays = 30;
@@ -42,6 +42,7 @@ namespace ADDoctor.Cloud
                 case SharePoint: case OneDrive: return "https://admin.microsoft.com/sharepoint";
                 case Teams: return "https://admin.teams.microsoft.com";
                 case Intune: return "https://intune.microsoft.com";
+                case Other: return "https://security.microsoft.com";
                 default: return "https://admin.microsoft.com";
             }
         }
@@ -55,6 +56,7 @@ namespace ADDoctor.Cloud
                 case SharePoint: case OneDrive: return "SharePoint admin center";
                 case Teams: return "Teams admin center";
                 case Intune: return "Intune admin center";
+                case Other: return "Defender portal";
                 default: return "Microsoft 365 admin center";
             }
         }
@@ -94,6 +96,7 @@ namespace ADDoctor.Cloud
             OneDriveChecks(d, s);
             TeamChecks(d, s);
             IntuneChecks(d, s);
+            ActivityChecks(d, s);
             return s.List.OrderBy(f => Array.IndexOf(Order, f.Severity)).ToList();   // stable: areas stay in order
         }
 
@@ -520,6 +523,7 @@ namespace ADDoctor.Cloud
             if (!u.Enabled)
                 s.Add("U-DISABLED", "Critical", Entra, "Sign-in is blocked", "The account is disabled, so the user can't open anything in Microsoft 365.",
                     u.Synced ? "The account is synced: enable it in Active Directory, then run a directory sync." : "Microsoft 365 admin center > Users > Active users > the user > Unblock sign-in.", null);
+            UserSignIns(d, u, s);
             if (Risky(u))
                 s.Add("U-RISK", u.RiskLevel == "high" ? "Critical" : "High", Entra, "The account is marked as at risk", "Microsoft found signs that it is compromised" + (u.RiskLevel == null || u.RiskLevel == "hidden" ? "" : " (risk: " + u.RiskLevel + ")") + ". Risk policies can block the sign-in.",
                     "Entra admin center > ID Protection > Risky users: check the detections. If it wasn't the user, reset the password and revoke sessions. If it was, dismiss the risk.", null);

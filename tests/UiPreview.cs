@@ -80,6 +80,11 @@ namespace ADDoctor
                 typeof(CloudPage).GetMethod("ShowSample", Any).Invoke(Get("cloud"), null);
                 WaitForSample();
                 Save("m365", 1520, 940);
+                object cloudView = typeof(CloudPage).GetField("view", Any).GetValue(Get("cloud"));
+                SectionPage cloudPage = (SectionPage)typeof(CloudView).GetField("page", Any).GetValue(cloudView);
+                foreach (string s in CloudInsights.Sections) { cloudPage.Show(s); Save("m365-" + s.ToLowerInvariant().Replace(' ', '-'), 1520, 1700); }
+                typeof(CloudView).GetMethod("Open", Any).Invoke(cloudView, new object[] { "user", "grady.archie@contoso.com" });
+                Save("m365-one-user", 1520, 2200);
                 ((RadioButton)Get("navUsers")).IsChecked = true;
                 Call("LeaveDashboard");
                 ObjectDetails u = User();

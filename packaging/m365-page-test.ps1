@@ -69,7 +69,12 @@ function Test-Sections([string]$mode) {
     Click-Text 'View sample data'
     if (-not (Find-Text 'Fix first')) { throw 'The sample did not open' }
     Save-Picture "$mode-overview"
-    $sections = 'Findings', 'Find a user', 'Entra ID', 'Exchange', 'SharePoint', 'OneDrive', 'Teams', 'Intune', 'Licenses', 'Service health', 'Secure Score', 'Not collected'
+    Click-Text 'Find a user'
+    Click-Text 'Megan Bowen' -Twice
+    if (-not (Find-Text 'The mailbox is full')) { Save-Picture 'user'; throw 'The user did not open' }
+    Save-Picture "$mode-user"
+    Write-Host "OK  $mode  one user"
+    $sections = 'Findings', 'Find a user', 'Entra ID', 'Exchange', 'SharePoint', 'OneDrive', 'Teams', 'Intune', 'Licenses', 'Sign-ins', 'Audit log', 'Usage', 'Email traffic', 'External sharing', 'Security alerts', 'Service health', 'Secure Score', 'Not collected'
     foreach ($s in $sections) {
         Click-Text $s
         Save-Picture ("$mode-" + ($s.ToLower() -replace ' ', '-'))
@@ -78,11 +83,6 @@ function Test-Sections([string]$mode) {
         foreach ($e in $all) { if ($e.Current.Name -match 'failed to render|Unexpected error') { throw "$s : $($e.Current.Name)" } }
         Write-Host "OK  $mode  $s"
     }
-    Click-Text 'Find a user'
-    Click-Text 'Megan Bowen' -Twice
-    if (-not (Find-Text 'The mailbox is full')) { Save-Picture 'user'; throw 'The user did not open' }
-    Save-Picture "$mode-user"
-    Write-Host "OK  $mode  one user"
 }
 
 try {

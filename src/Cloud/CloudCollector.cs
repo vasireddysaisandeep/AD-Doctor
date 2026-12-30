@@ -11,7 +11,7 @@ namespace ADDoctor.Cloud
     /// Reads a tenant through Microsoft Graph. Every part is read on its own: one that fails (a missing license, role or service)
     /// is listed under "Not collected" and the rest still runs.
     /// </summary>
-    public class CloudCollector
+    public partial class CloudCollector
     {
         const int MaxItems = 100000;
         const string Roles = "Sign in with an account that has the Global Reader and Reports Reader roles";
@@ -52,6 +52,7 @@ namespace ADDoctor.Cloud
                 Part("Apple push certificate", ReadApns), Part("Apple app tokens", ReadVpp),
                 Part("Service health", ReadHealth), Part("Microsoft Secure Score", ReadScore)
             };
+            parts = parts.Concat(ActivityParts()).ToArray();
             int done = 0;
             // Graph throttles per app and tenant: a few reads at a time is faster than many
             Parallel.ForEach(parts, new ParallelOptions { MaxDegreeOfParallelism = 4 }, delegate (KeyValuePair<string, Action> p)
@@ -266,9 +267,11 @@ namespace ADDoctor.Cloud
         void ReadDomains()
         {
             List<MailDomain> l = new List<MailDomain>();
+            HashSet<string> own = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (JNode n in All("/domains", "Mail domains"))
             {
                 string name = n["id"].Str ?? "";
+                if (n["isVerified"].Bool == true) own.Add(name);
                 // Microsoft manages the records of onmicrosoft.com itself
                 if (n["isVerified"].Bool != true || !n["supportedServices"].Strings.Contains("Email") ||
                     name.EndsWith(".onmicrosoft.com", StringComparison.OrdinalIgnoreCase)) continue;
@@ -297,6 +300,7 @@ namespace ADDoctor.Cloud
                 catch (System.ComponentModel.Win32Exception ex) { d.Error("Mail records of " + name, "DNS lookup failed: " + ex.Message); }
             }
             d.Domains = l;
+            d.OwnDomains = own;
         }
 
         List<Dictionary<string, string>> Report(string name)
@@ -462,11 +466,12 @@ namespace ADDoctor.Cloud
                 d.Error("Names in usage reports", "The tenant hides user, group and site names in reports, so mailbox and OneDrive problems can't be tied to a person. " +
                     "To show them: Microsoft 365 admin center > Settings > Org settings > Reports, and clear \"Display concealed user, group, and site names in all reports\".");
             if (d.Teams != null) foreach (CloudTeam t in d.Teams) t.ActiveOwners = t.OwnerIds.Count;
-            if (d.Users == null) return;
+            if (d.Users == null) { JoinActivity(null); return; }
 
             Dictionary<string, CloudUser> byId = new Dictionary<string, CloudUser>(StringComparer.OrdinalIgnoreCase), byUpn = new Dictionary<string, CloudUser>(StringComparer.OrdinalIgnoreCase);
             foreach (CloudUser u in d.Users) { byId[u.Id ?? ""] = u; byUpn[u.Upn] = u; }
             CloudUser x1;
+            JoinActivity(byUpn);
             if (registration != null)
                 foreach (JNode n in registration)
                     if (byId.TryGetValue(n["id"].Str ?? "", out x1)) { x1.MfaCapable = n["isMfaCapable"].Bool; x1.Methods = n["methodsRegistered"].Strings; }

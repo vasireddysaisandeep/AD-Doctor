@@ -21,7 +21,8 @@ namespace ADDoctor.Cloud
         {
             "Directory.Read.All", "Policy.Read.All", "AuditLog.Read.All", "IdentityRiskyUser.Read.All", "Reports.Read.All",
             "SecurityEvents.Read.All", "ServiceHealth.Read.All", "SharePointTenantSettings.Read.All",
-            "DeviceManagementManagedDevices.Read.All", "DeviceManagementConfiguration.Read.All", "DeviceManagementServiceConfig.Read.All"
+            "DeviceManagementManagedDevices.Read.All", "DeviceManagementConfiguration.Read.All", "DeviceManagementServiceConfig.Read.All",
+            "SecurityAlert.Read.All", "ExchangeMessageTrace.Read.All"
         };
         static readonly string[] SignInScopes = { "openid", "profile", "offline_access" };
         const string Login = "https://login.microsoftonline.com/";

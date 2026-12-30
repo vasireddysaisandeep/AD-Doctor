@@ -41,7 +41,7 @@ static class CloudTests
         if (Environment.GetCommandLineArgs().Contains("/list"))
             foreach (Finding f in Read(new SampleTenant()).Findings) Console.WriteLine(f.Severity + " / " + f.Category + " / " + f.Title + " / " + string.Join("; ", f.Affected));
         if (Environment.GetCommandLineArgs().Contains("/live")) Live();
-        Permissions(); Parsing(); Sample(); Gaps(); Rules(); Healthy(); OneUser(); Callback();
+        Permissions(); Parsing(); Sample(); Gaps(); Rules(); Healthy(); OneUser(); Activity(); Callback();
         Console.WriteLine(passed + " passed, " + failed + " failed");
         return failed == 0 ? 0 : 1;
     }
@@ -93,7 +93,8 @@ static class CloudTests
             "USER-NO-MFA", "USER-STALE", "GUEST-STALE", "SYNC-ERRORS", "APP-EXPIRING", "APP-EXPIRED", "APP-GRANTS", "SKU-ENDING", "SKU-FULL", "LICENSE-ERRORS", "LICENSE-DISABLED",
             "MAILBOX-FULL", "MAILBOX-NEAR", "SPF-NONE", "DKIM-NONE", "DMARC-NONE", "DMARC-NOTENFORCED", "SPO-ANYONE", "SPO-RESHARE", "SPO-LEGACY", "SPO-IDLE", "SITE-FULL", "SITE-INACTIVE",
             "ODB-RETENTION", "ODB-FULL", "ODB-ORPHAN", "TEAM-NO-OWNER", "TEAM-ONE-OWNER", "TEAM-PUBLIC", "TEAM-INACTIVE", "DEV-NONCOMPLIANT", "DEV-UNENCRYPTED", "DEV-WIN10", "DEV-STALE",
-            "INT-UNASSIGNED", "INT-DEFAULT-COMPLIANT", "APNS-EXPIRING" };
+            "INT-UNASSIGNED", "INT-DEFAULT-COMPLIANT", "APNS-EXPIRING",
+            "SIGNIN-SPRAY", "SIGNIN-LEGACY", "SIGNIN-RISKY", "ROLE-GRANTED", "SECURITY-CHANGED", "CONSENT-GIVEN", "MAIL-FAILED", "LICENSE-UNUSED", "EXTERNAL-SHARING", "SEC-ALERTS" };
         string[] got = d.Findings.Select(f => f.Id.Substring(5)).ToArray();
         Check(!expected.Except(got).Any(), "sample misses " + string.Join(", ", expected.Except(got)));
         Check(!got.Except(expected).Any(), "sample has unexpected " + string.Join(", ", got.Except(expected)));
@@ -188,7 +189,63 @@ static class CloudTests
         Check(ids("alex") == "DEV", "device: " + ids("alex"));
         Check(ids("nestor") == "LICENSE-ERROR", "license: " + ids("nestor"));
         Check(ids("patti") == "SYNC", "sync: " + ids("patti"));
+        Check(ids("grady") == "SIGNIN,NO-MFA", "can't sign in: " + ids("grady"));
         Check(ids("miriam") == "NO-MFA,STALE", "never signed in: " + ids("miriam"));
+    }
+
+    static string SignInRow(string user, int code, string ip, string client, double daysAgo)
+    {
+        return ("{'createdDateTime':'" + DateTime.UtcNow.AddDays(-daysAgo).ToString("yyyy-MM-ddTHH:mm:ssZ") + "','userPrincipalName':'" + user + "','ipAddress':'" + ip + "','clientAppUsed':'" + client + "','status':{'errorCode':" + code + "}}").Replace('\'', '"');
+    }
+
+    static CloudData With(string key, IEnumerable<string> rows)
+    {
+        SampleTenant t = new SampleTenant();
+        t.Answers[key] = "{\"value\":[" + string.Join(",", rows.ToArray()) + "]}";
+        return Read(t);
+    }
+
+    static void Activity()
+    {
+        const string log = "/auditLogs/signIns", audits = "/auditLogs/directoryAudits", traces = "/admin/exchange/tracing/messageTraces";
+        CloudData d = Read(new SampleTenant());
+        Check(d.SignIns[0].When >= d.SignIns[1].When && d.Traces.Count == 482 && d.Alerts.Count == 2, "sample activity");
+        Check(Find(d, "SIGNIN-SPRAY").Severity == "High" && Find(d, "SIGNIN-SPRAY").Affected[0].StartsWith("203.0.113.77"), "password spray without success");
+        Check(Find(d, "SIGNIN-LEGACY").Affected.SequenceEqual(new string[] { "adele.vance@contoso.com (IMAP4)" }), "legacy sign-in");
+        Check(Find(d, "ROLE-GRANTED").Affected[0].StartsWith("pradeep.gupta@contoso.com: Exchange Administrator (by adm-megan"), "role change: " + Find(d, "ROLE-GRANTED").Affected[0]);
+        Check(Find(d, "LICENSE-UNUSED").Affected.Count == 2 && Find(d, "LICENSE-UNUSED").Affected.All(a => a.StartsWith("diego") || a.StartsWith("miriam")), "unused licenses: " + string.Join(", ", Find(d, "LICENSE-UNUSED").Affected));
+        Check(d.Services365.Count == 4 && d.Services365[0].Licensed == 12 && d.Services365[0].Active == 9, "service use: " + d.Services365[0].Active);
+        UserActivity j = User(d, "johanna").Activity;
+        Check(j.SharedOutside == 84 && j.Sent > 0 && j.Chats > 0 && j.Last.HasValue, "reports are joined per person");
+        Check(CloudText.CountryName("US") == "United States" && CloudText.CountryName("??") == "??", "country names");
+
+        // an office behind one address: many typos, but most people get in
+        List<string> rows = new List<string>();
+        for (int i = 0; i < 40; i++) { rows.Add(SignInRow("p" + i + "@contoso.com", 0, "10.1.1.1", "Browser", 1)); if (i < 12) rows.Add(SignInRow("p" + i + "@contoso.com", 50126, "10.1.1.1", "Browser", 1)); }
+        Check(Find(With(log, rows), "SIGNIN-SPRAY") == null, "an office isn't an attack");
+        rows.Clear();
+        for (int i = 0; i < 12; i++) rows.Add(SignInRow("p" + i + "@contoso.com", 50126, "10.1.1.1", "Browser", 1));
+        rows.Add(SignInRow("p3@contoso.com", 0, "10.1.1.1", "Browser", 0.5));
+        Check(Find(With(log, rows), "SIGNIN-SPRAY").Severity == "Critical", "password spray that got in");
+        rows.Clear();
+        for (int i = 0; i < 35; i++) rows.Add(SignInRow("lee.gu@contoso.com", 50126, "10.9.9." + i, "Browser", 1));
+        Check(Find(With(log, rows), "SIGNIN-GUESSED") != null, "guessing one account");
+        rows.Add(SignInRow("lee.gu@contoso.com", 0, "10.1.1.1", "Mobile Apps and Desktop clients", 0.1));
+        d = With(log, rows);
+        Check(!CloudChecks.ForUser(d, User(d, "lee.gu")).Any(f => f.Id == "M365-U-SIGNIN") && Find(d, "SIGNIN-LEGACY") == null, "a sign-in that worked ends the problem; modern clients aren't legacy");
+        Check(new SignIn { Code = 50074 }.Result == SignInResult.Interrupted && new SignIn { Code = 53003 }.Result == SignInResult.Failed, "interrupted isn't failed");
+        Check(SignInErrors.Reason(new SignIn { Code = 99999, Reason = "Other." }) == "Error 99999" && SignInErrors.Fix(99999).Contains("99999"), "unknown code");
+
+        string pim = "{\"activityDateTime\":\"2026-01-01T00:00:00Z\",\"activityDisplayName\":\"Add member to role\",\"category\":\"RoleManagement\",\"result\":\"success\",\"initiatedBy\":{\"app\":{\"displayName\":\"MS-PIM\"}}}";
+        Check(Find(With(audits, new string[] { pim }), "ROLE-GRANTED") == null, "activating a role isn't a new assignment");
+        Check(Find(With(audits, new string[] { pim.Replace("MS-PIM", "x").Replace("success", "failure") }), "ROLE-GRANTED") == null, "a failed change isn't a change");
+
+        Func<int, string> bulk = i => "{\"receivedDateTime\":\"2026-01-01T10:00:00Z\",\"senderAddress\":\"lee.gu@contoso.com\",\"recipientAddress\":\"c" + i + "@example.com\",\"status\":\"delivered\"}";
+        Check(Find(With(traces, Enumerable.Range(0, 1000).Select(bulk)), "MAIL-BULK") != null && Find(With(traces, Enumerable.Range(0, 999).Select(bulk)), "MAIL-BULK") == null, "bulk mail from a mailbox");
+
+        SampleTenant hidden = new SampleTenant();
+        foreach (string key in hidden.Answers.Keys.Where(k => k.StartsWith("/reports/get")).ToArray()) hidden.Answers[key] = hidden.Answers[key].Replace("@", "");
+        Check(Find(Read(hidden), "LICENSE-UNUSED") == null, "hidden names don't make licenses unused");
     }
 
     /// <summary>The browser's answer on localhost: unused connections and answers with another state are ignored.</summary>
