@@ -25,6 +25,17 @@ jobs:
         shell: cmd
         run: call tests\ui-preview.bat
 
+      - name: Print pictures
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($n in 'cloud-tenants-light','cloud-tenants-manage-dark','cloud-tenant-switch-light','cloud-tenants-laptop-light','cloud-tenant-switch-laptop-light') {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("bin/preview/$n.jpg"))
+            Write-Host "PIC-BEGIN $n"
+            for ($i = 0; $i -lt $b.Length; $i += 4000) { Write-Host ("PIC " + $b.Substring($i, [Math]::Min(4000, $b.Length - $i))) }
+            Write-Host "PIC-END"
+          }
+
       - name: Upload pictures of the pages
         if: always()
         uses: actions/upload-artifact@v4
@@ -52,6 +63,20 @@ jobs:
       - name: Click through the Microsoft 365 page
         shell: powershell
         run: ./packaging/m365-page-test.ps1
+
+      - name: Print click pictures
+        if: always()
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($n in 'error','tenant','tenants','tenant-switch') {
+            $f = "$PWD\bin\m365-$n.png"; if (-not (Test-Path $f)) { continue }
+            $m = New-Object IO.MemoryStream; $i = [Drawing.Image]::FromFile($f); $i.Save($m, [Drawing.Imaging.ImageFormat]::Jpeg)
+            $b = [Convert]::ToBase64String($m.ToArray())
+            Write-Host "PIC-BEGIN click-$n"
+            for ($i = 0; $i -lt $b.Length; $i += 4000) { Write-Host ("PIC " + $b.Substring($i, [Math]::Min(4000, $b.Length - $i))) }
+            Write-Host "PIC-END"
+          }
 
       - name: Check the window fits a small screen
         shell: powershell
