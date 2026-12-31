@@ -25,6 +25,13 @@ jobs:
         shell: cmd
         run: call tests\ui-preview.bat
 
+      - name: Pictures in the log (temporary)
+        if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem bin/preview -Recurse -Include light-insights*.jpg,dark-insights*.jpg,insights*light*.jpg,insights*dark*.jpg,*report-users*.jpg,*insights*.png | Sort-Object FullName -Unique | ForEach-Object {
+            "IMG $($_.Name)"; $b=[Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)); for($i=0;$i -lt $b.Length;$i+=4000){ $b.Substring($i,[Math]::Min(4000,$b.Length-$i)) }; "END" }
+
       - name: Upload pictures of the pages
         if: always()
         uses: actions/upload-artifact@v4
