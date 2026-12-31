@@ -20,6 +20,7 @@ namespace ADDoctor.Cloud
         public SampleTenant() { Fill(); }
 
         public JNode Get(string path) { return JNode.Parse(Text(path)); }
+        public JNode Page(string path) { return Get(path); }
 
         public List<JNode> All(string path, int max, out bool truncated)
         {

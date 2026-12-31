@@ -350,7 +350,7 @@ Every service opens as a dashboard: how many problems are urgent and which one t
 | Exchange | Full mailboxes; SPF, DKIM and DMARC of every mail domain |
 | Mailbox access | Who can open or send from which mailbox (Full Access, Send As, Send on Behalf), shared mailboxes and their members, forwarding, inbox rules that forward, mail flow rules, connectors, POP3 and IMAP4, and who changed permissions. Read on request, see [Mailbox access](#mailbox-access) |
 | SharePoint | Anyone links, resharing, legacy authentication, idle sessions, full and unused sites |
-| Site access | Who can open each SharePoint site, shared files and folders, links that work for anyone, outsiders with access. Read on request, for one site or many |
+| Site access | Who can open each SharePoint site, shared files and folders, links that work for anyone, outsiders with access. Read on request, for one site or many. The other pages stay usable meanwhile. Sites with hundreds of thousands of files are read in steps: the libraries first, then shared files as they are found, links for anyone before the rest. *Continue* goes on where a read stopped, and the page says when a list is not complete |
 | OneDrive | Full OneDrives, files of disabled or deleted users, retention time |
 | Teams | Teams without an active owner, with one owner, public or unused |
 | Intune | Non-compliant, unencrypted, jailbroken, outdated and silent devices, compliance policies, Apple push certificate and app tokens |

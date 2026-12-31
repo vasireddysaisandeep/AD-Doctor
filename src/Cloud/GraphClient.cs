@@ -93,6 +93,8 @@ namespace ADDoctor.Cloud
         JNode Get(string path);
         /// <summary>Every page of a list, up to max items. Truncated is set when there were more.</summary>
         List<JNode> All(string path, int max, out bool truncated);
+        /// <summary>One page of the files of a library, with the address of the next page. Files that only have the sharing of their folder come without it.</summary>
+        JNode Page(string path);
         /// <summary>A usage report as CSV text.</summary>
         string Text(string path);
     }
@@ -106,11 +108,14 @@ namespace ADDoctor.Cloud
 
         readonly Func<string> token;
         readonly CancellationToken cancel;
+        readonly object sync = new object();
+        DateTime resume = DateTime.MinValue;
 
         public GraphClient(Func<string> tokenSource, CancellationToken ct) { token = tokenSource; cancel = ct; }
 
         public JNode Get(string path) { return JNode.Parse(Fetch(Absolute(path))); }
         public string Text(string path) { return Fetch(Absolute(path)); }
+        public JNode Page(string path) { return JNode.Parse(Fetch(Absolute(path), "hierarchicalsharing")); }
 
         public List<JNode> All(string path, int max, out bool truncated)
         {
@@ -137,13 +142,13 @@ namespace ADDoctor.Cloud
             return path;
         }
 
-        string Fetch(string url)
+        string Fetch(string url, string prefer = null)
         {
             for (int attempt = 1; ; attempt++)
             {
-                cancel.ThrowIfCancellationRequested();
+                Pause();
                 int wait;
-                try { return Once(url, true); }
+                try { return Once(url, true, prefer); }
                 catch (WebException ex)
                 {
                     HttpWebResponse r = ex.Response as HttpWebResponse;
@@ -160,6 +165,9 @@ namespace ADDoctor.Cloud
                             bool busy = status == 429 || status == 503 || status == 504;
                             if (!busy || attempt >= MaxTries) throw ToGraph(status, Body(r));
                             if (!int.TryParse(r.Headers["Retry-After"], out wait)) wait = attempt * 3;
+                            wait = Math.Max(1, Math.Min(300, wait));
+                            lock (sync) if (DateTime.UtcNow.AddSeconds(wait) > resume) resume = DateTime.UtcNow.AddSeconds(wait);   // Microsoft asks to hold every request, also the ones on other threads
+                            continue;
                         }
                     }
                 }
@@ -167,11 +175,26 @@ namespace ADDoctor.Cloud
             }
         }
 
-        string Once(string url, bool authorize)
+        /// <summary>Waits as long as Microsoft asked for after too many requests.</summary>
+        void Pause()
+        {
+            for (; ; )
+            {
+                cancel.ThrowIfCancellationRequested();
+                TimeSpan t;
+                lock (sync) t = resume - DateTime.UtcNow;
+                if (t <= TimeSpan.Zero) return;
+                cancel.WaitHandle.WaitOne(t);
+            }
+        }
+
+        string Once(string url, bool authorize, string prefer = null)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
             req.Method = "GET";
+            req.ServicePoint.ConnectionLimit = Math.Max(req.ServicePoint.ConnectionLimit, 8);   // .NET allows only two at a time
+            if (prefer != null) req.Headers["Prefer"] = prefer;
             req.UserAgent = "ADDoctor/" + Brand.Version;
             req.Timeout = 100000;
             req.ReadWriteTimeout = 100000;
