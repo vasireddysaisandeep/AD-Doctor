@@ -21,7 +21,7 @@ namespace ADDoctor
         // sidebar
         TextBlock connName, connDetail;
         Border connDot;
-        RadioButton navDashboard, navUsers, navComputers, navGroups, navGpos, navDelegation, navAudit, navDhcp, navDns, navReports, navActivity, navInsights, navCloud;
+        RadioButton navDashboard, navUsers, navComputers, navGroups, navGpos, navDelegation, navAudit, navDhcp, navDns, navReports, navActivity, navInsights;
 
         // results column
         ColumnDefinition resultsColumn;
@@ -76,6 +76,7 @@ namespace ADDoctor
         {
             readOnlyLocked = forceReadOnly;
             model = ModelPage.Saved ?? AppModel.Hybrid;
+            cloudSide = Settings.Get("side", "ad") == "m365";
             readOnly = forceReadOnly || Settings.Get("readonly", "0") == "1";
             UpdateTitle();
             Width = 1520; Height = 940;
@@ -150,7 +151,7 @@ namespace ADDoctor
 
         Grid layout;
         readonly List<UIElement> onPremItems = new List<UIElement>();   // sidebar parts that need a domain
-        StackPanel cloudMenu;                                            // the Microsoft 365 sections, in the sidebar for cloud only
+        StackPanel cloudMenu;                                            // the Microsoft 365 sections, in place of the items above
         readonly Dictionary<string, RadioButton> cloudNav = new Dictionary<string, RadioButton>();
         readonly Dictionary<string, Border> cloudBadges = new Dictionary<string, Border>();
 
@@ -171,48 +172,153 @@ namespace ADDoctor
             layout.Children.Add(question);
         }
 
-        /// <summary>Opens the first page: Microsoft 365 for cloud only, else the domain of this PC.</summary>
+        bool cloudSide;                   // hybrid: the switch at the top of the sidebar is on Microsoft 365
+        Border sideSwitch;
+        System.Windows.Controls.Primitives.UniformGrid sideSwitchHalves;
+        RadioButton switchAd, switchCloud;
+        AdPlace adPlace;                  // the Active Directory page that was open when the sidebar went to Microsoft 365
+
+        /// <summary>The sidebar shows Microsoft 365 instead of Active Directory.</summary>
+        bool InCloud { get { return model == AppModel.Cloud || (model == AppModel.Hybrid && cloudSide); } }
+
+        /// <summary>Where someone was in Active Directory, to return to it after a look at Microsoft 365.</summary>
+        class AdPlace
+        {
+            public bool Dashboard, Delegation, Audit, Results, BackToAudit;
+            public string Net, BackToNet;
+            public RadioButton Nav;
+        }
+
+        /// <summary>Opens the first page: Microsoft 365, or the domain of this PC. A domain is only looked for when its side is open.</summary>
         void StartModel()
         {
-            if (model == AppModel.Cloud) { SetStatus("Ready."); ShowNet("M365", false); }
+            if (InCloud) { SetStatus("Ready."); ShowNet("M365", false); }
             else
             {
                 onDashboard = true; netPage = null;
                 navDashboard.IsChecked = true;
+                ShowResultsColumn(false);
                 main.Content = EmptyState("Connecting...", "Looking for your domain.");
                 Forget(ConnectFlow(Settings.Get("server", ""), "", "", true));
             }
         }
 
-        /// <summary>Changes the answer later. Both connections stay as they are; only the menu and the open page change.</summary>
+        /// <summary>Changes the answer to the first-start question. Hybrid keeps the side that is open.</summary>
         void SetModel(AppModel m)
         {
             if (model == m) return;
-            bool wasCloud = model == AppModel.Cloud;
+            bool was = InCloud;
+            if (m == AppModel.Hybrid) KeepSide(was);
             ModelPage.Saved = model = m;
-            if (m == AppModel.Cloud) { ++connectToken; connecting = false; }   // an attempt that is still running must not open its page or ask for a domain
-            ApplyModel();
-            if (m == AppModel.Cloud) { ShowNet("M365", false); SetStatus("Showing Microsoft 365 only."); }
-            else if (wasCloud && conn == null) StartModel();
-            else if (netPage == "M365")
+            OpenSide(was);
+        }
+
+        /// <summary>The switch at the top of the sidebar (hybrid). The side is remembered for the next start.</summary>
+        void SetSide(bool m365)
+        {
+            if (model != AppModel.Hybrid || cloudSide == m365) return;
+            KeepSide(m365);
+            OpenSide(!m365);
+        }
+
+        void KeepSide(bool m365)
+        {
+            cloudSide = m365;
+            Settings.Set("side", m365 ? "m365" : "ad");
+        }
+
+        /// <summary>Shows the menu and page of the side that is now chosen. The domain connection and the Microsoft 365 sign-in both stay.</summary>
+        void OpenSide(bool wasCloud)
+        {
+            if (InCloud && !wasCloud)
             {
-                if (m == AppModel.Hybrid) ShowNet("M365", false);
-                else { navDashboard.IsChecked = true; ShowDashboard(false); }
+                ++connectToken; connecting = false;   // an attempt that is still running must not open its page or ask for a domain
+                adPlace = new AdPlace { Dashboard = onDashboard, Delegation = onDelegation, Audit = onAudit, Net = netPage, Results = resultsColumn.Width.Value > 0,
+                    BackToAudit = backToAudit, BackToNet = backToNet };
+                foreach (UIElement e in onPremItems)
+                {
+                    RadioButton rb = e as RadioButton;
+                    if (rb != null && rb.IsChecked == true) adPlace.Nav = rb;
+                }
             }
+            ApplyModel();
+            if (InCloud == wasCloud) return;
+            if (InCloud || conn == null) StartModel();
+            else ReturnToAd();
+        }
+
+        void ReturnToAd()
+        {
+            AdPlace p = adPlace ?? new AdPlace { Dashboard = true, Nav = navDashboard };
+            foreach (RadioButton rb in cloudNav.Values) rb.IsChecked = false;
+            if (p.Nav != null) p.Nav.IsChecked = true;
+            if (p.Dashboard) ShowDashboard(false);
+            else if (p.Delegation) ShowDelegation();
+            else if (p.Audit) ShowAudit();
+            else if (p.Net != null) ShowNet(p.Net, false);
+            else LeaveDashboard();   // the open object, or the empty state next to a list
+            backToAudit = p.BackToAudit; backToNet = p.BackToNet;
+            ShowResultsColumn(p.Results);
+            SetStatus("Connected to " + conn.DomainDns + ".");
         }
 
         /// <summary>Shows the menu that belongs to the choice.</summary>
         void ApplyModel()
         {
-            bool cloudOnly = model == AppModel.Cloud;
-            foreach (UIElement e in onPremItems) e.Visibility = cloudOnly ? Visibility.Collapsed : Visibility.Visible;
+            foreach (UIElement e in onPremItems) e.Visibility = InCloud ? Visibility.Collapsed : Visibility.Visible;
             if (sideCollapsed) quickSection.Visibility = Visibility.Collapsed;
-            navCloud.Visibility = model == AppModel.Hybrid ? Visibility.Visible : Visibility.Collapsed;
-            cloudMenu.Visibility = cloudOnly ? Visibility.Visible : Visibility.Collapsed;
-            if (cloud != null) cloud.OwnMenu = !cloudOnly;
+            cloudMenu.Visibility = InCloud ? Visibility.Visible : Visibility.Collapsed;
+            sideSwitch.Visibility = model == AppModel.Hybrid ? Visibility.Visible : Visibility.Collapsed;
+            (cloudSide ? switchCloud : switchAd).IsChecked = true;
             UpdateTitle();
             UpdateAccount();
             UpdateCloudMenu();
+        }
+
+        /// <summary>Active Directory | Microsoft 365, under the name of the app. Two icons, one above the other, in the narrow sidebar.</summary>
+        Border BuildSideSwitch()
+        {
+            sideSwitchHalves = new System.Windows.Controls.Primitives.UniformGrid();
+            switchAd = SwitchHalf("Active Directory", Glyph.Server, false);
+            switchCloud = SwitchHalf("Microsoft 365", Glyph.Cloud, true);
+            sideSwitchHalves.Children.Add(switchAd);
+            sideSwitchHalves.Children.Add(switchCloud);
+            sideSwitch = new Border();
+            sideSwitch.CornerRadius = new CornerRadius(9);
+            sideSwitch.Padding = new Thickness(3);
+            sideSwitch.Margin = new Thickness(0, 0, 0, 14);
+            sideSwitch.SetResourceReference(Border.BackgroundProperty, "SideHover");
+            sideSwitch.Child = sideSwitchHalves;
+            LayOutSideSwitch();
+            return sideSwitch;
+        }
+
+        RadioButton SwitchHalf(string text, string glyph, bool m365)
+        {
+            RadioButton rb = new RadioButton();
+            Style st = U.S("SideSwitch");
+            if (st != null) rb.Style = st;
+            rb.GroupName = "side";
+            rb.ToolTip = m365 ? "Show Microsoft 365" : "Show Active Directory";
+            System.Windows.Automation.AutomationProperties.SetName(rb, text);
+            Grid g = new Grid();
+            g.Children.Add(U.Icon(glyph, 15, null));
+            g.Children.Add(U.Text(text, 12.5, FontWeights.SemiBold, null));
+            rb.Content = g;
+            rb.Checked += delegate { SetSide(m365); };
+            return rb;
+        }
+
+        void LayOutSideSwitch()
+        {
+            sideSwitchHalves.Columns = sideCollapsed ? 1 : 2;
+            sideSwitchHalves.Rows = sideCollapsed ? 2 : 1;
+            foreach (RadioButton rb in sideSwitchHalves.Children)
+            {
+                UIElementCollection parts = ((Grid)rb.Content).Children;
+                parts[0].Visibility = sideCollapsed ? Visibility.Visible : Visibility.Collapsed;
+                parts[1].Visibility = sideCollapsed ? Visibility.Collapsed : Visibility.Visible;
+            }
         }
 
         /// <summary>The Microsoft 365 sections as sidebar items, under small headings.</summary>
@@ -258,7 +364,7 @@ namespace ADDoctor
         /// <summary>Marks the open section and refreshes the numbers and the tenant name.</summary>
         void UpdateCloudMenu()
         {
-            if (model != AppModel.Cloud) return;
+            if (!InCloud) return;
             RadioButton open;
             if (cloud != null && cloudNav.TryGetValue(cloud.Section, out open)) open.IsChecked = true;
             foreach (Border b in cloudBadges.Values) b.Visibility = Visibility.Collapsed;
@@ -277,10 +383,10 @@ namespace ADDoctor
             UpdateAccount();
         }
 
-        /// <summary>The button at the bottom of the sidebar: the domain, or the tenant for cloud only.</summary>
+        /// <summary>The button at the bottom of the sidebar: the domain, or the tenant while Microsoft 365 is shown.</summary>
         void UpdateAccount()
         {
-            if (model == AppModel.Cloud)
+            if (InCloud)
             {
                 bool on = cloud != null && cloud.SignedIn;
                 connName.Text = cloud != null && cloud.Tenant != null ? cloud.Tenant : on ? "Microsoft 365" : "Not signed in";
@@ -331,6 +437,7 @@ namespace ADDoctor
         bool sideCollapsed;
         readonly List<UIElement> sideTexts = new List<UIElement>();   // hidden in rail mode
         FrameworkElement quickSection;
+        ScrollViewer navScroll;
         StackPanel quickPanel;
         TextBlock quickChevron, collapseIcon, collapseText;
         readonly Dictionary<string, Border> quickBadges = new Dictionary<string, Border>();
@@ -421,7 +528,7 @@ namespace ADDoctor
         {
             // quick lists span object types: the next typed search should not stay limited to the previous category
             kind = "All";
-            foreach (RadioButton r in new RadioButton[] { navUsers, navComputers, navGroups, navGpos, navDelegation, navAudit, navDhcp, navDns, navReports, navActivity, navInsights, navCloud }) r.IsChecked = false;
+            foreach (RadioButton r in new RadioButton[] { navUsers, navComputers, navGroups, navGpos, navDelegation, navAudit, navDhcp, navDns, navReports, navActivity, navInsights }) r.IsChecked = false;
             backToAudit = false; backToNet = null;
             if (onDelegation || onAudit || netPage != null) LeaveDashboard();   // the list replaces the Delegation page (the dashboard stays put behind its own drill-downs)
             if (dash != null && dash.Lists.ContainsKey(key)) { ++searchToken; ShowList(key); }   // instant, from the dashboard snapshot
@@ -453,7 +560,9 @@ namespace ADDoctor
             sideColumn.Width = new GridLength(collapsed ? RailWidth : SideWidth);
             Visibility v = collapsed ? Visibility.Collapsed : Visibility.Visible;
             foreach (UIElement e in sideTexts) e.Visibility = v;
-            if (quickSection != null) quickSection.Visibility = model == AppModel.Cloud ? Visibility.Collapsed : v;
+            if (quickSection != null) quickSection.Visibility = InCloud ? Visibility.Collapsed : v;
+            LayOutSideSwitch();
+            navScroll.VerticalScrollBarVisibility = collapsed ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Auto;   // a scroll bar would cut into the icons; the wheel still scrolls
             if (cloudMenu != null) UpdateCloudMenu();
             if (collapseIcon != null) collapseIcon.Text = collapsed ? "" : "";
             if (collapseText != null) collapseText.Text = collapsed ? "Expand" : "Collapse sidebar";
@@ -480,9 +589,9 @@ namespace ADDoctor
             StackPanel sp = new StackPanel();
             StackPanel head = new StackPanel();
             head.Margin = new Thickness(10, 6, 10, 10);
-            bool cloudOnly = model == AppModel.Cloud;
-            head.Children.Add(U.Trim(U.Text(cloudOnly ? connName.Text : conn != null ? conn.DomainDns : "Not connected", 14, FontWeights.SemiBold, "Text")));
-            if (cloudOnly) head.Children.Add(U.Trim(U.Dim(connDetail.Text, 12)));
+            bool inCloud = InCloud;
+            head.Children.Add(U.Trim(U.Text(inCloud ? connName.Text : conn != null ? conn.DomainDns : "Not connected", 14, FontWeights.SemiBold, "Text")));
+            if (inCloud) head.Children.Add(U.Trim(U.Dim(connDetail.Text, 12)));
             else if (conn != null)
             {
                 head.Children.Add(U.Trim(U.Dim("DC  " + conn.ConnectedDc, 12)));
@@ -491,7 +600,7 @@ namespace ADDoctor
             }
             sp.Children.Add(head);
             sp.Children.Add(HairLine());
-            if (!cloudOnly)   // Microsoft 365 is only read, so there is no domain, change or log to manage
+            if (!inCloud)   // Microsoft 365 is only read, so there is no domain, change or log to manage
             {
                 sp.Children.Add(MenuRow(Glyph.Globe, "Connect to another domain...", ShowConnect));
                 sp.Children.Add(MenuRow(Glyph.Info, "Domain information", ShowDomainInfo));
@@ -503,7 +612,7 @@ namespace ADDoctor
                 sp.Children.Add(mode);
             }
             FrameworkElement models = ModelSwitch();
-            models.Margin = new Thickness(10, cloudOnly ? 0 : 8, 10, 2);
+            models.Margin = new Thickness(10, inCloud ? 0 : 8, 10, 2);
             sp.Children.Add(models);
             FrameworkElement theme = ThemeSwitch();
             theme.Margin = new Thickness(10, 0, 10, 6);
@@ -651,7 +760,7 @@ namespace ADDoctor
             if (update != null && update.Available) t += "   ·   Update available: v" + update.Latest;
             else if (update != null && update.Checked) t += "   ·   Up to date";
             else if (update == null && UpdateCheck.Enabled) t += "   ·   Checking for updates...";
-            if (readOnly && model != AppModel.Cloud) t += "   ·   Read-only";
+            if (readOnly && !InCloud) t += "   ·   Read-only";
             Title = t;
         }
 
@@ -688,7 +797,7 @@ namespace ADDoctor
         void UpdateConnDetail()
         {
             AdConnection c = conn;
-            if (c == null || model == AppModel.Cloud) return;
+            if (c == null || InCloud) return;
             connDetail.Text = (c.ConnectedDc ?? "").Split('.')[0] + "  ·  " + c.Dcs.Count + (c.Dcs.Count == 1 ? " DC" : " DCs") + (readOnly ? "  ·  read-only" : "");
         }
 
@@ -755,9 +864,12 @@ namespace ADDoctor
             brandText.Children.Add(U.Text("Identity troubleshooting", 11, FontWeights.Normal, "SideDim"));
             sideTexts.Add(brandText);
             StackPanel brand = U.Row(logo, brandText);
-            brand.Margin = new Thickness(5, 0, 0, 22);
+            brand.Margin = new Thickness(5, 0, 0, 18);
             DockPanel.SetDock(brand, Dock.Top);
             dp.Children.Add(brand);
+            BuildSideSwitch();
+            DockPanel.SetDock(sideSwitch, Dock.Top);
+            dp.Children.Add(sideSwitch);
 
             // ---- footer: collapse toggle + account button
             StackPanel footer = new StackPanel();
@@ -851,11 +963,10 @@ namespace ADDoctor
             navReports = Nav("Reports", Glyph.Report, delegate { ShowNet("Reports", false); });
             navActivity = Nav("Activity", Glyph.History, delegate { ShowNet("Activity", false); });
             navInsights = Nav("Insights", Glyph.Insights, delegate { ShowNet("Insights", false); });
-            navCloud = Nav("Microsoft 365", Glyph.Cloud, delegate { ShowNet("M365", false); });
-            foreach (RadioButton rb in new RadioButton[] { navDashboard, navAudit, navActivity, navInsights, navReports, navUsers, navComputers, navGroups, navGpos, navDhcp, navDns, navDelegation, navCloud })
+            foreach (RadioButton rb in new RadioButton[] { navDashboard, navAudit, navActivity, navInsights, navReports, navUsers, navComputers, navGroups, navGpos, navDhcp, navDns, navDelegation })
             {
                 nav.Children.Add(rb);
-                if (rb != navCloud) onPremItems.Add(rb);
+                onPremItems.Add(rb);
             }
             cloudMenu = BuildCloudMenu();
             nav.Children.Add(cloudMenu);
@@ -893,7 +1004,7 @@ namespace ADDoctor
             onPremItems.Add(qs);
             nav.Children.Add(qs);
 
-            ScrollViewer sv = new ScrollViewer();
+            ScrollViewer sv = navScroll = new ScrollViewer();
             sv.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             sv.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
             sv.Content = nav;
@@ -1194,7 +1305,7 @@ namespace ADDoctor
                 dnsData = null; dhcpData = null; dnsView = null; dhcpView = null; netPage = null; backToNet = null;
                 dnsSection = null; dhcpSection = null;
                 if (navAudit != null) navAudit.IsChecked = false;
-                if (navDns != null) { navDns.IsChecked = false; navDhcp.IsChecked = false; navReports.IsChecked = false; navActivity.IsChecked = false; navInsights.IsChecked = false; navCloud.IsChecked = false; }
+                if (navDns != null) { navDns.IsChecked = false; navDhcp.IsChecked = false; navReports.IsChecked = false; navActivity.IsChecked = false; navInsights.IsChecked = false; }
                 Settings.Set("server", c.Server ?? "");
                 connName.Text = c.DomainDns;
                 UpdateConnDetail();
@@ -1222,7 +1333,7 @@ namespace ADDoctor
                 SetStatus("Not connected.");
                 connName.Text = "Not connected";
                 connDot.Background = Theme.Solid(DashboardService.Red);
-                if (netPage != "M365") main.Content = EmptyState("Not connected", AdActions.Friendly(ex));   // Microsoft 365 works without a domain
+                main.Content = EmptyState("Not connected", AdActions.Friendly(ex));
                 if (ModernDialog.Confirm(this, startup ? "Could not connect automatically" : "Connection failed",
                     AdActions.Friendly(ex) + "\n\nConnect to a specific domain or DC, or with other credentials?", "Connect..."))
                     ShowConnect();
@@ -1276,12 +1387,7 @@ namespace ADDoctor
             ++loadToken; ++searchToken;   // a late object load or search must not cover the dashboard
             loadingDn = null;
             ShowResultsColumn(false);
-            if (conn == null)
-            {
-                if (cloud != null && main.Content == cloud.Root)
-                    main.Content = EmptyState("Not connected", "To see Active Directory, connect to a domain from the menu at the bottom left.");
-                return;
-            }
+            if (conn == null) return;
             if (dash != null && !forceRefresh) { RenderDashboard(); return; }
             main.Content = DashboardView.Loading(conn.DomainDns);
             AdConnection c = conn;
@@ -1479,7 +1585,7 @@ namespace ADDoctor
             bool rep = which == "Reports";
             bool m365 = which == "M365";
             bool act = which == "Activity", ins = which == "Insights";
-            RadioButton nb = m365 ? navCloud : ins ? navInsights : act ? navActivity : rep ? navReports : which == "DNS" ? navDns : navDhcp;
+            RadioButton nb = m365 ? null : ins ? navInsights : act ? navActivity : rep ? navReports : which == "DNS" ? navDns : navDhcp;
             if (!m365 && !EnsureConnected()) { nb.IsChecked = false; return; }
             onDashboard = false;
             onDelegation = false;
@@ -1489,7 +1595,7 @@ namespace ADDoctor
             ++loadToken; ++searchToken;   // a late object load or search must not cover this page
             loadingDn = null;
             ShowResultsColumn(false);
-            if (!m365 || model != AppModel.Cloud) nb.IsChecked = true;   // cloud only: the open section is marked instead
+            if (!m365) nb.IsChecked = true;   // Microsoft 365 marks its open section instead
             if (rep)
             {
                 if (refresh && reportsView != null) reportsView.Reload(); else RenderNet();
@@ -1557,7 +1663,6 @@ namespace ADDoctor
                 if (cloud == null)
                 {
                     cloud = new CloudPage(this, SetStatus);
-                    cloud.OwnMenu = model != AppModel.Cloud;
                     cloud.Changed += UpdateCloudMenu;
                     UpdateCloudMenu();
                 }
@@ -1698,7 +1803,6 @@ namespace ADDoctor
                 navReports.IsChecked = false;
                 navActivity.IsChecked = false;
                 navInsights.IsChecked = false;
-                navCloud.IsChecked = false;
                 LeaveDashboard();
             }
             ShowResultsColumn(true);
@@ -1800,7 +1904,6 @@ namespace ADDoctor
             if (navReports.IsChecked == true) navReports.IsChecked = false;
             if (navActivity.IsChecked == true) navActivity.IsChecked = false;
             if (navInsights.IsChecked == true) navInsights.IsChecked = false;
-            if (navCloud.IsChecked == true) navCloud.IsChecked = false;
             int token = ++loadToken;
             loadingDn = hit.DistinguishedName;
             AdConnection c = conn;
@@ -2382,12 +2485,12 @@ namespace ADDoctor
             if (ctrl && (key == Key.K || key == Key.F))
             {
                 e.Handled = true;
-                if (model == AppModel.Cloud) { cloud.Search(); return; }
+                if (InCloud) { cloud.Search(); return; }
                 if (resultsColumn.Width.Value == 0) ShowResultsColumn(true);
                 search.Focus(); search.SelectAll();
             }
             else if (key == Key.F5) { e.Handled = true; Reload(); }
-            else if (alt && key == Key.Left) { e.Handled = true; if (model != AppModel.Cloud) GoBack(); }
+            else if (alt && key == Key.Left) { e.Handled = true; if (!InCloud) GoBack(); }
             else if (key == Key.Escape && accountMenu != null && accountMenu.IsOpen) { e.Handled = true; accountMenu.IsOpen = false; }
             else if (key == Key.Escape && search.IsKeyboardFocused) { e.Handled = true; ClearSearch(); }
         }

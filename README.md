@@ -54,7 +54,9 @@ AD Doctor asks once what you manage, and shows the menu that fits:
 |---|---|
 | **On-premises** | Everything for Active Directory, DNS and DHCP. Microsoft 365 is hidden |
 | **Cloud** | Only Microsoft 365, with each of its sections in the sidebar. AD Doctor doesn't look for a domain, and everything is read-only |
-| **Hybrid** | The full on-premises menu plus a Microsoft 365 page |
+| **Hybrid** | Both. A switch at the top of the sidebar changes between **Active Directory** and **Microsoft 365**, and the sidebar shows only the pages of the one you pick |
+
+With *Hybrid*, AD Doctor remembers which side was open, returns to the page you left when you switch back, and only connects to a domain once the Active Directory side is opened.
 
 The choice is remembered. Change it under *Menu* in the account menu at the bottom of the sidebar.
 
@@ -79,13 +81,13 @@ With *On-premises* or *Hybrid*, AD Doctor connects to the domain of the PC it ru
 - the **On-premises / Cloud / Hybrid** menu switch
 - the **Light / Dark / System** theme switch. *System* follows Windows and switches live, and your choice is remembered.
 
-The sidebar holds **Dashboard, Health, Activity, Insights, Reports, Users, Computers, Groups, Group Policy, DHCP, DNS, Delegation** and **Microsoft 365**, followed by the quick lists. *On-premises* leaves out Microsoft 365, and *Cloud* shows only the [Microsoft 365 sections](#microsoft-365). It can collapse to a narrow rail of icons.
+For Active Directory, the sidebar holds **Dashboard, Health, Activity, Insights, Reports, Users, Computers, Groups, Group Policy, DHCP, DNS** and **Delegation**, followed by the quick lists. For Microsoft 365, it holds the [Microsoft 365 sections](#microsoft-365). It can collapse to a narrow rail of icons.
 
 Just above the domain name, the mode button always shows whether AD Doctor is in **Read-only** (amber, with a lock) or **Full access**. Click it to switch. Started with `/readonly`, it stays on Read-only.
 
 | Key | Action |
 |---|---|
-| Ctrl+K or Ctrl+F | Search (with *Cloud*: find a user) |
+| Ctrl+K or Ctrl+F | Search (in Microsoft 365: find a user) |
 | Esc | Clear the search |
 | F5 | Refresh |
 | Alt+Left | Back |

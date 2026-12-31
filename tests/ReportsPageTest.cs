@@ -163,7 +163,7 @@ static class ReportsPageTest
             ADDoctor.Cloud.SampleTenant tenant = new ADDoctor.Cloud.SampleTenant();
             ADDoctor.Cloud.CloudData cloud = ADDoctor.Cloud.CloudCollector.Collect(tenant, tenant, null, System.Threading.CancellationToken.None);
             cloud.Sample = true;
-            SaveBoth("cloud", (ExportTable)typeof(CloudView).GetMethod("Export", Hidden).Invoke(new CloudView(cloud, win, delegate { }, delegate { }, delegate { }, delegate { }, null, "Overview", false, null), null));
+            SaveBoth("cloud", (ExportTable)typeof(CloudView).GetMethod("Export", Hidden).Invoke(new CloudView(cloud, win, delegate { }, delegate { }, delegate { }, delegate { }, null, "Overview", null), null));
             // one Microsoft 365 list: the CSV has every column, the PDF the ones on the screen
             ADDoctor.Cloud.CloudReport people = ADDoctor.Cloud.CloudReports.All[0];
             CloudReportsView lists = null;

@@ -1,5 +1,5 @@
 # Opens the Microsoft 365 page with its sample data and clicks through every section, to catch a page that fails to draw.
-# Also answers the first-start question: "Cloud" puts the sections in the sidebar and never looks for a domain; "Hybrid" has them on the page.
+# Also answers the first-start question: "Cloud" puts the sections in the sidebar and never looks for a domain; "Hybrid" has a switch at the top of the sidebar.
 # Needs no tenant and no domain. Pictures of the sections go to bin\m365-*.png.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -136,18 +136,31 @@ try {
     if (Find-Text 'What do you manage?' 1) { throw 'The question came back' }
     Click-Text 'Not signed in'
     Save-Picture 'account-menu'
+    # hybrid: the switch at the top changes the menu, and the domain is only looked for on its own side
     Click-Text 'Hybrid'
+    if (-not (Find-Text 'Active Directory' 5)) { throw 'Hybrid has no switch at the top' }
+    if (Find-Text 'Dashboard' 1) { throw 'Choosing Hybrid left Microsoft 365' }
+    Click-Text 'Active Directory'
     # without a domain, AD Doctor first asks for one
     if (Find-Text 'Cancel' 60) { Click-Text 'Cancel' }
-    foreach ($t in 'Dashboard', 'Group Policy', 'Quick lists') { if (-not (Find-Text $t 5)) { throw "Hybrid does not show '$t'" } }
+    foreach ($t in 'Dashboard', 'Insights', 'Group Policy', 'Quick lists') { if (-not (Find-Text $t 5)) { throw "Active Directory does not show '$t'" } }
+    if (Find-Text 'Entra ID' 1) { throw 'Active Directory still shows the Microsoft 365 menu' }
+    Save-Picture 'hybrid-ad'
     Click-Text 'Microsoft 365'
     if (-not (Find-Text 'Set up once per tenant')) { throw 'The setup page did not open' }
+    foreach ($t in 'Dashboard', 'Group Policy', 'Quick lists') { if (Find-Text $t 1) { throw "Microsoft 365 still shows '$t'" } }
+    $process | Stop-Process -Force
+    Start-App
+    if (-not (Find-Text 'Set up once per tenant' 60)) { throw 'The side of the switch was not remembered' }
+    if (-not (Find-Text 'Active Directory' 5)) { throw 'The switch is gone after a restart' }
     Test-Sections 'hybrid'
+    Click-Text 'Active Directory'
+    if (Find-Text 'Cancel' 60) { Click-Text 'Cancel' }
 
     Click-Text 'Not connected'
     Click-Text 'On-premises'
     if (-not (Find-Text 'Dashboard' 5)) { throw 'On-premises does not show the dashboard' }
-    if (Find-Text 'Microsoft 365' 1) { throw 'On-premises still shows Microsoft 365' }
+    foreach ($t in 'Microsoft 365', 'Active Directory') { if (Find-Text $t 1) { throw "On-premises still shows '$t'" } }
     Save-Picture 'onprem'
     Write-Host 'OK  on-premises'
 }

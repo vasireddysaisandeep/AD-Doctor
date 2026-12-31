@@ -29,9 +29,8 @@ namespace ADDoctor
 
         public FrameworkElement Root { get { return page.Root; } }
 
-        /// <param name="ownMenu">false when the sections are in the app's sidebar (cloud only)</param>
         /// <param name="shown">told which section is open</param>
-        public CloudView(CloudData data, Window owner, Action reload, Action signOut, Action readExchange, Action<List<CloudSite>> readSites, CloudView before, string start, bool ownMenu, Action<string> shown)
+        public CloudView(CloudData data, Window owner, Action reload, Action signOut, Action readExchange, Action<List<CloudSite>> readSites, CloudView before, string start, Action<string> shown)
         {
             d = data; win = owner;
             insights = new CloudInsights(d, Open, delegate (string s) { page.Show(s); });
@@ -51,7 +50,7 @@ namespace ADDoctor
             if (!d.Sample) btns.Children.Insert(1, U.Btn("Refresh", Glyph.Refresh, reload, "Btn"));
             foreach (FrameworkElement b in btns.Children) b.Margin = new Thickness(8, 0, 0, 0);
             page = new SectionPage("Microsoft 365", (d.TenantName ?? "Tenant") + "   ·   read-only   ·   read " + SectionPage.Ago(d.Collected.ToLocalTime()) +
-                (d.SignedInAs == null ? "" : "   ·   " + d.SignedInAs), btns, defs, "m365-sections", Build, ownMenu, shown);
+                (d.SignedInAs == null ? "" : "   ·   " + d.SignedInAs), btns, defs, "m365-sections", Build, false, shown);   // the sections are in the app's sidebar
             ExportFile.SetTenant(page.Root, d.TenantName ?? "Tenant");
             if (before != null) { userId = before.userId; userFilter = before.userFilter; reports.CopyFrom(before.reports); access.CopyFrom(before.access); }
             page.Show(start);
@@ -69,7 +68,7 @@ namespace ADDoctor
             page.Show(Users);
         }
 
-        /// <summary>The heading a section has in the sidebar (cloud only), null for the ones at the top.</summary>
+        /// <summary>The heading a section has in the sidebar, null for the ones at the top.</summary>
         internal static string GroupOf(string s)
         {
             switch (s)

@@ -51,7 +51,7 @@ namespace ADDoctor
             cards.Children.Add(Card(AppModel.Cloud, Glyph.Cloud, "Microsoft 365 only, no domain.",
                 "Entra ID, Exchange, SharePoint, OneDrive, Teams, Intune and licenses, each in the main menu.", choose));
             cards.Children.Add(Card(AppModel.Hybrid, Glyph.Link, "Active Directory and Microsoft 365.",
-                "The full on-premises menu, with Microsoft 365 as one more page.", choose));
+                "Both menus, with a switch at the top to go from one to the other.", choose));
             sp.Children.Add(cards);
             sp.Children.Add(Centred(U.Dim("You can change this later in the menu at the bottom left.", 12.5), 22));
 
