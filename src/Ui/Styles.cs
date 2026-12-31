@@ -227,6 +227,33 @@ namespace ADDoctor
     </Setter>
   </Style>
 
+  <!-- one half of the Active Directory / Microsoft 365 switch at the top of the sidebar -->
+  <Style x:Key='SideSwitch' TargetType='RadioButton'>
+    <Setter Property='Foreground' Value='{DynamicResource SideText}'/>
+    <Setter Property='Background' Value='Transparent'/>
+    <Setter Property='FontWeight' Value='SemiBold'/>
+    <Setter Property='Cursor' Value='Hand'/>
+    <Setter Property='FocusVisualStyle' Value='{StaticResource FocusDark}'/>
+    <Setter Property='Template'>
+      <Setter.Value>
+        <ControlTemplate TargetType='RadioButton'>
+          <Border Background='{TemplateBinding Background}' CornerRadius='7' Padding='4,7'>
+            <ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/>
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Style.Triggers>
+      <Trigger Property='IsMouseOver' Value='True'>
+        <Setter Property='Foreground' Value='{DynamicResource SideStrong}'/>
+      </Trigger>
+      <Trigger Property='IsChecked' Value='True'>
+        <Setter Property='Background' Value='{DynamicResource SideStrong}'/>
+        <Setter Property='Foreground' Value='{DynamicResource SideEdge}'/>
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
   <!-- segmented toggle (e.g. 24 h / 7 days) -->
   <Style x:Key='Seg' TargetType='RadioButton'>
     <Setter Property='Background' Value='{DynamicResource Surface2}'/>

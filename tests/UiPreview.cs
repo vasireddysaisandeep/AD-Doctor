@@ -84,9 +84,10 @@ namespace ADDoctor
                     Call("ShowNet", "Activity", false); Save("activity-" + page.ToLowerInvariant().Replace(' ', '-'), 1520, 940);
                     if (!dark && (page == ActivityView.Overview || page == ActivityView.SignIns)) Save("activity-" + page.ToLowerInvariant() + "-laptop", 1024, 640);
                 }
-                Call("ShowNet", "M365", false);
+                Call("SetSide", true);
                 typeof(CloudPage).GetMethod("ShowSample", Any).Invoke(Get("cloud"), null);
                 WaitForSample();
+                if (!dark) { Call("SetSidebarCollapsed", true); Save("m365-narrow-sidebar", 1024, 640); Call("SetSidebarCollapsed", false); }
                 Save("m365", 1520, 940);
                 object cloudView = typeof(CloudPage).GetField("view", Any).GetValue(Get("cloud"));
                 SectionPage cloudPage = (SectionPage)typeof(CloudView).GetField("page", Any).GetValue(cloudView);
@@ -101,6 +102,7 @@ namespace ADDoctor
                 }
                 typeof(CloudView).GetMethod("Open", Any).Invoke(cloudView, new object[] { "user", "grady.archie@contoso.com" });
                 Save("m365-one-user", 1520, 2200);
+                Call("SetSide", false);
                 ((RadioButton)Get("navUsers")).IsChecked = true;
                 Call("LeaveDashboard");
                 ObjectDetails u = User();

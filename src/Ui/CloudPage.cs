@@ -28,8 +28,6 @@ namespace ADDoctor
 
         public FrameworkElement Root { get { return root; } }
 
-        /// <summary>False when the app's sidebar has the sections (cloud only), so the page leaves out its own menu.</summary>
-        public bool OwnMenu = true;
         /// <summary>The open section, the numbers in the menu or the sign-in changed.</summary>
         public event Action Changed;
         /// <summary>The section that is open, or that opens once the tenant is read.</summary>
@@ -73,7 +71,7 @@ namespace ADDoctor
             else if (data == null) root.Content = Setup();
             else
             {
-                view = new CloudView(data, win, ReadAgain, SignOut, ReadExchange, ReadSites, view, Section, OwnMenu, Shown);
+                view = new CloudView(data, win, ReadAgain, SignOut, ReadExchange, ReadSites, view, Section, Shown);
                 root.Content = view.Root;
             }
             RaiseChanged();
