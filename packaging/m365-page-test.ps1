@@ -147,6 +147,41 @@ try {
     Test-Sections 'cloud'
     $process | Stop-Process -Force
 
+    # the tenant of an older version is in the list, more can be added, and the results have a switch between them
+    $process.WaitForExit(5000) | Out-Null
+    $app = '1b2c3d4e-0000-0000-0000-000000000000'
+    Add-Content $settings "m365.client=$app", 'm365.tenant=contoso.com'
+    Start-App
+    if (-not (Find-Text 'Sign in to contoso.com' 60)) { throw 'The tenant of an older version is not in the list' }
+    function Type-Into([string]$box, [string]$text) { Click-Text $box; [System.Windows.Forms.SendKeys]::SendWait($text); Start-Sleep -Milliseconds 300 }
+    Click-Text 'Add tenant'
+    Type-Into 'Name in AD Doctor' 'Fabrikam'
+    Type-Into 'Tenant' 'contoso.com'
+    Type-Into 'Client ID' $app
+    Click-Text 'Save'
+    if (-not (Find-Text 'Check the details' 5)) { Save-Picture 'tenant'; throw 'The same tenant could be added twice' }
+    Click-Text 'OK'
+    Type-Into 'Tenant' '^afabrikam.com'
+    Click-Text 'Save'
+    if (-not (Find-Text 'Sign in to Fabrikam')) { Save-Picture 'tenant'; throw 'The new tenant is not in the list' }
+    Save-Picture 'tenants'
+    Click-Text 'View sample data'
+    Click-Text 'Switch tenant, now Tenants'
+    if (-not (Find-Text 'Fabrikam' 5)) { throw 'The switch does not show the saved tenants' }
+    Save-Picture 'tenant-switch'
+    Click-Text 'Add or manage tenants...'
+    Click-Text 'Remove Fabrikam'
+    if (-not (Find-Text 'Remove Fabrikam?' 5)) { throw 'Remove did not ask first' }
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    Start-Sleep -Milliseconds 900
+    if (Find-Text 'Sign in to Fabrikam' 1) { throw 'The tenant was not removed' }
+    Click-Text 'Findings'   # a click on the menu leads back to the results
+    if (Find-Text 'Your tenants' 1) { throw 'The list of tenants stayed open' }
+    Write-Host 'OK  saved tenants'
+    $process | Stop-Process -Force
+    $process.WaitForExit(5000) | Out-Null
+    if (-not (Select-String -Path $settings -Pattern '^m365.tenants=.*contoso\.com' -Quiet)) { throw 'The list was not saved' }
+
     # the answer is remembered; the account menu changes it
     Start-App
     if (-not (Find-Text 'Set up once per tenant' 60)) { throw 'The second start did not open Microsoft 365' }

@@ -151,6 +151,34 @@ namespace ADDoctor
         }
     }
 
+    /// <summary>Name, address and app registration of a Microsoft 365 tenant in the list.</summary>
+    public class TenantDialog : ModernDialog
+    {
+        public Cloud.SavedTenant Result;
+
+        /// <param name="old">the tenant to change, null for a new one</param>
+        public TenantDialog(Window owner, Cloud.SavedTenant old, List<Cloud.SavedTenant> all) : base(owner, old == null ? "Add a tenant" : "Edit " + old.Title, 480)
+        {
+            TextBox name = Field("Name in AD Doctor (optional)", U.Input("the tenant's own name", "Input"));
+            TextBox tenant = Field("Tenant (domain name or tenant ID)", U.Input("contoso.com", "Input"));
+            TextBox client = Field("Application (client) ID", U.Input("from the app registration in this tenant", "Input"));
+            System.Windows.Automation.AutomationProperties.SetName(name, "Name in AD Doctor");
+            System.Windows.Automation.AutomationProperties.SetName(tenant, "Tenant");
+            System.Windows.Automation.AutomationProperties.SetName(client, "Client ID");
+            if (old != null) { name.Text = old.Name; tenant.Text = old.Tenant; client.Text = old.ClientId; }
+            Note("Every tenant needs its own app registration, set up once. The steps are on the Microsoft 365 page.");
+            AddOkCancel("Save", delegate
+            {
+                Cloud.SavedTenant t = new Cloud.SavedTenant { Name = name.Text.Trim(), Tenant = tenant.Text.Trim(), ClientId = client.Text.Trim() };
+                string problem = Cloud.SavedTenants.Problem(t, all, old);
+                if (problem != null) { Alert(this, "Check the details", problem, true); return false; }
+                Result = t;
+                return true;
+            });
+            Loaded += delegate { name.Focus(); };
+        }
+    }
+
     public class PasswordDialog : ModernDialog
     {
         readonly PasswordBox p1, p2;

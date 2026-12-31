@@ -167,6 +167,24 @@ namespace ADDoctor
 
                 Set("model", AppModel.Cloud); Call("ApplyModel");
                 Call("ShowNet", "M365", false); Save("cloud-setup", 1520, 940);
+                // with saved tenants: the list, and the switch at the top of the results (in memory only, the settings of this PC stay as they are)
+                object cloudTenants = Get("cloud");
+                FieldInfo saved = typeof(CloudPage).GetField("tenants", Any);
+                object before = saved.GetValue(cloudTenants);
+                const string appId = "1b2c3d4e-0000-0000-0000-000000000000";
+                saved.SetValue(cloudTenants, new System.Collections.Generic.List<ADDoctor.Cloud.SavedTenant> {
+                    new ADDoctor.Cloud.SavedTenant { Name = "Contoso", Tenant = "contoso.com", ClientId = appId },
+                    new ADDoctor.Cloud.SavedTenant { Name = "Fabrikam", Tenant = "fabrikam.com", ClientId = appId },
+                    new ADDoctor.Cloud.SavedTenant { Name = "Northwind Traders Europe", Tenant = "northwindtraders.onmicrosoft.com", ClientId = appId } });
+                ((CloudPage)cloudTenants).Render(); Save("cloud-tenants", 1520, 940);
+                if (!dark) Save("cloud-tenants-laptop", 1024, 640);
+                typeof(CloudPage).GetMethod("ShowSample", Any).Invoke(cloudTenants, null);
+                WaitForSample(); Save("cloud-tenant-switch", 1520, 940);
+                if (!dark) Save("cloud-tenant-switch-laptop", 1024, 640);
+                typeof(CloudPage).GetField("managing", Any).SetValue(cloudTenants, true);
+                ((CloudPage)cloudTenants).Render(); Save("cloud-tenants-manage", 1520, 940);
+                typeof(CloudPage).GetMethod("SignOut", Any).Invoke(cloudTenants, null);
+                saved.SetValue(cloudTenants, before); ((CloudPage)cloudTenants).Render();
                 typeof(CloudPage).GetMethod("ShowSample", Any).Invoke(Get("cloud"), null);
                 WaitForSample();
                 Save("cloud-overview", 1520, 940);
@@ -245,6 +263,23 @@ namespace ADDoctor
             Call("OpenCloud", CloudAccessView.Sites); Pump(1);
             Must(w.ElapsedMilliseconds < 3000 && Shows("Scan 0.pdf") && !Shows("not complete"), "the complete site opens in " + w.ElapsedMilliseconds + " ms");
             Save("m365-large-site", 1520, 940);
+
+            // switching to another tenant during a read: nothing of the first one may arrive or stay
+            big.Delay = 30;
+            start(false);
+            Pump(1500);
+            put("save", new Action<string, string>(delegate { }));   // in memory only
+            put("connect", new Func<ADDoctor.Cloud.CloudSession, CancellationToken, ADDoctor.Cloud.IGraph>((s, ct) => { throw new InvalidOperationException("Fabrikam does not answer"); }));
+            object tenants = field("tenants"), session = field("session");
+            ADDoctor.Cloud.SavedTenant other = new ADDoctor.Cloud.SavedTenant { Name = "Fabrikam", Tenant = "fabrikam.com", ClientId = "1b2c3d4e-0000-0000-0000-000000000000" };
+            typeof(CloudPage).GetMethod("Opened", Any).Invoke(cloud, new object[] { other, System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(ADDoctor.Cloud.CloudSession)) });
+            int then = d.SiteAccess[site.Id].Permissions.Count;
+            Pump(3000);
+            Must(field("data") == null && field("job") == null && field("view") == null && field("current") == other && d.SiteAccess[site.Id].Permissions.Count == then
+                && !Shows("Reading site access") && !Shows("Archive") && Shows("Fabrikam does not answer"), "switching tenants ends the read and drops the first tenant");
+            put("tenants", tenants); put("current", null); put("error", null); put("session", session); put("data", d);
+            put("connect", new Func<ADDoctor.Cloud.CloudSession, CancellationToken, ADDoctor.Cloud.IGraph>((s, ct) => big));
+            typeof(CloudPage).GetMethod("Render").Invoke(cloud, null);
 
             // signing out during a read: nothing of it may arrive afterwards
             big.Delay = 30;

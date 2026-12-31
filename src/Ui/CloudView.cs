@@ -35,7 +35,8 @@ namespace ADDoctor
         public FrameworkElement Root { get { return page.Root; } }
 
         /// <param name="shown">told which section is open</param>
-        public CloudView(CloudData data, Window owner, Action reload, Action signOut, Action readExchange, Action<List<CloudSite>, bool> readSites, CloudView before, string start, Action<string> shown)
+        /// <param name="tenants">the switch to another tenant, null if none is saved</param>
+        public CloudView(CloudData data, Window owner, Action reload, Action signOut, Action readExchange, Action<List<CloudSite>, bool> readSites, CloudView before, string start, Action<string> shown, Button tenants)
         {
             d = data; win = owner;
             reports = new CloudReportsView(d, delegate (string upn) { back = reports.Return; backTo = reports.OpenTitle; OpenUser(upn); }, delegate (string s)
@@ -51,6 +52,7 @@ namespace ADDoctor
             Count();
             StackPanel btns = U.Row(ExportFile.Button(Export, "Btn"), U.Btn(d.Sample ? "Close sample" : "Sign out", Glyph.Power, signOut, "Btn"));
             if (!d.Sample) btns.Children.Insert(1, U.Btn("Refresh", Glyph.Refresh, reload, "Btn"));
+            if (tenants != null) btns.Children.Insert(0, tenants);
             foreach (FrameworkElement b in btns.Children) b.Margin = new Thickness(8, 0, 0, 0);
             page = new SectionPage("Microsoft 365", (d.TenantName ?? "Tenant") + "   ·   read-only   ·   read " + SectionPage.Ago(d.Collected.ToLocalTime()) +
                 (d.SignedInAs == null ? "" : "   ·   " + d.SignedInAs), btns, Defs, "m365-sections", Build, false, shown);   // the sections are in the app's sidebar
