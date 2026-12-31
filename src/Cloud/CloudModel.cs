@@ -78,8 +78,10 @@ namespace ADDoctor.Cloud
         public List<string> Methods = new List<string>();
         public Mailbox Mailbox;
         /// <summary>The account behind a shared mailbox, not a person.</summary>
-        public bool Shared { get { return Mailbox != null && Mailbox.Shared; } }
-        public string Kind { get { return Guest ? "Guest" : Shared ? "Shared mailbox" : "Member"; } }
+        public bool Shared { get { return MailboxKind != null ? MailboxKind != "User" : Mailbox != null && Mailbox.Shared; } }
+        /// <summary>"User", "Shared", "Room", ... as Exchange says; null until Mailbox access was read.</summary>
+        public string MailboxKind;
+        public string Kind { get { return Guest ? "Guest" : Shared ? (MailboxKind ?? "Shared") + " mailbox" : "Member"; } }
         /// <summary>The last use of mail, OneDrive, SharePoint or Teams. It needs no Entra ID license, unlike the last sign-in.</summary>
         public DateTime? LastUse { get { return new DateTime?[] { Activity == null ? null : Activity.Last, Mailbox == null ? null : Mailbox.LastActivity, Drive == null ? null : Drive.LastActivity }.Max(); } }
         public CloudDrive Drive;
@@ -131,7 +133,7 @@ namespace ADDoctor.Cloud
     public class CloudDrive { public string Owner, Name, Url; public long Used, Quota, Files; public DateTime? LastActivity; }
     public class CloudSite
     {
-        public string Id, Name, Url, Owner, OwnerMail, Template; public long Used, Quota, Files; public DateTime? LastActivity;
+        public string Id, Name, Url, Owner, OwnerMail, Template; public long Used, Quota, Files, Views, Visited; public DateTime? LastActivity;
         /// <summary>The name or address. Microsoft leaves the address out of its report for many sites; the type and the ID then tell which site it is.</summary>
         public string Label { get { return CloudText.IsConcealed(Id) && string.IsNullOrEmpty(Url) ? CloudText.Shown(Id) : Name ?? (string.IsNullOrEmpty(Url) ? (string.IsNullOrEmpty(Template) ? "Site" : Template) + ", ID " + Id : Url); } }
     }

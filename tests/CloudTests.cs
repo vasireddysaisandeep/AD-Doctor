@@ -61,12 +61,93 @@ static class CloudTests
         Check(User(d, "adele").LastUse.HasValue, "last use comes from the usage reports");
     }
 
+    /// <summary>Mailbox access: what the PowerShell script gives back, joined to the tenant.</summary>
+    static void Access()
+    {
+        // the names in quotes are events that are looked up in the audit log
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(ExchangeReader.Script, @"(?<!['\w])(Set|Add|Remove|New|Enable|Disable|Update|Start|Stop|Grant|Revoke|Send|Move|Clear|Invoke)-\w+"))
+            Check(m.Value == "New-Object", "the script only reads, but has " + m.Value);
+        SampleTenant t = new SampleTenant();
+        CloudData d = Read(t);
+        Check(Find(d, "FORWARD-OUTSIDE") == null && CloudReports.Find("access").Run(d) == null && CloudReports.Find("access").Missing(d).Contains("Read from Exchange"), "before the read, reports say what to do");
+        t.ReadMore(d);
+        ExchangeData x = d.Exchange;
+        Check(x.Boxes.Count == 17 && x.Boxes.Count(b => b.Shared) == 3 && x.Boxes.Count(b => b.Kind == "Room" || b.Kind == "Equipment") == 2, "mailboxes by type: " + x.Boxes.Count);
+        ExchangeBox info = x.Boxes.First(b => b.Upn == "info@contoso.com");
+        Check(info.User == User(d, "info@") && info.Access.Count == 6 && info.User.Kind == "Shared mailbox", "a shared mailbox and its members: " + info.Access.Count);
+        Check(x.Access.Any(a => a.Box.Upn.StartsWith("patti") && a.Right == MailAccess.Behalf && a.User == User(d, "megan")), "Send on Behalf is found by its ID");
+        Check(x.Access.Count(a => a.Gone) == 1 && x.Access.First(a => a.Gone).State == "Deleted" && x.Access.First(a => a.Name == "Sales team").Group, "deleted accounts and groups");
+        Check(x.Boxes.First(b => b.Upn.StartsWith("alex")).ForwardOutside && !x.Boxes.First(b => b.Upn.StartsWith("diego")).ForwardOutside && x.Boxes.First(b => b.Upn.StartsWith("diego")).ForwardTo == "pradeep.gupta@contoso.com", "forwarding inside and outside");
+        Check(x.Forwards.Count() == 2 && x.Forwards.Count(r => r.Outside) == 1 && x.Forwards.First(r => r.Outside).To[0] == "j.lorenz@mail.example", "inbox rules");
+        Check(Find(d, "FORWARD-OUTSIDE").Affected.Count == 2 && Find(d, "ACCESS-LEFT").Affected.Count == 1 && Find(d, "SHARED-SIGNIN") == null && Find(d, "ACCESS-MANY") == null, "findings of mailbox access");
+        Check(x.Changes.Count == 7 && x.Changes[0].Added && x.Changes[0].Who.StartsWith("adm-megan") && x.Changes.Count(c => !c.Added) == 2 && x.Changes.All(c => !c.System && c.Person.EndsWith("@contoso.com")), "changes of permissions: " + x.Changes.Count);
+        Check(x.Rules.Count == 2 && x.Connectors.Count == 1 && x.RulesRead && x.AutoForward == "Automatic", "mail flow");
+        foreach (string id in new string[] { "access", "access-full", "access-sendas", "access-behalf", "access-shared", "access-left", "box-settings", "box-protocols", "box-old", "box-forward", "box-hidden", "box-rooms", "box-noaudit", "rules-forward", "rules-flow", "connectors", "access-changes" })
+            Check(CloudReports.Find(id).Run(d).Count > 0 && CloudReports.Find(id).Missing(d) == null, "report " + id);
+        int findings = d.Findings.Count, errors = d.Errors.Count;
+        ExchangeReader.Apply(d, x.Lines, x.Read);
+        Check(d.Findings.Count == findings && d.Errors.Count == errors && d.Exchange.Access.Count() == x.Access.Count(), "joining twice changes nothing");
+
+        List<string> part = new List<string> { "{\"k\":\"error\",\"what\":\"Send As\",\"why\":\"not allowed\"}", "{\"k\":\"mailbox\",\"upn\":\"grady.archie@contoso.com\",\"id\":\"u04\",\"mail\":\"grady.archie@contoso.com\",\"name\":\"Grady\",\"type\":\"SharedMailbox\",\"smtp\":\"\",\"forward\":\"\"}" };
+        ExchangeReader.Apply(d, part.ToArray(), d.Collected);
+        Check(d.Errors.Count == errors + 1 && d.Exchange.Rules == null && !d.Exchange.RulesRead && CloudReports.Find("rules-flow").Run(d) == null, "what could not be read is not shown as empty");
+        Check(Find(d, "SHARED-SIGNIN") != null && User(d, "grady").Shared, "a shared mailbox that can sign in");
+        Throws(delegate { ExchangeReader.Check(new string[] { "{\"k\":\"nomodule\"}" }, "a"); }, "Install-Module", "missing module is explained");
+        Throws(delegate { ExchangeReader.Check(new string[] { "{\"k\":\"tenant\",\"id\":\"b\",\"user\":\"x@y.z\"}" }, "a"); }, "another tenant", "another tenant is refused");
+        Throws(delegate { ExchangeReader.Check(new string[0], "a"); }, "closed", "a closed window is not a result");
+        Check(ExchangeReader.AddressIn("\"Ann B\" [SMTP:ann@b.c]") == "ann@b.c" && ExchangeReader.AddressIn("smtp:ann@b.c") == "ann@b.c" && ExchangeReader.AddressIn("\"Ann\" [EX:/o=x/cn=ann]") == null, "addresses in rules");
+    }
+
+    static void Sites()
+    {
+        SampleTenant t = new SampleTenant();
+        CloudData d = Read(t);
+        Check(CloudReports.Find("links").Run(d) == null && CloudReports.Find("links").Missing(d).Contains("Site access"), "site reports say what to do first");
+        t.AddSites();
+        t.Answers.Remove("/sites/s3/drives");
+        SiteReader.Read(t, d, d.Sites, delegate { }, CancellationToken.None);
+        SiteAccess a = d.SiteAccess["s1"];
+        Check(a.Permissions.Count == 6 && a.Shared == 2 && a.Items == 4 && a.Error == null, "site permissions, without the inherited ones: " + a.Permissions.Count);
+        Check(a.Count("Anyone") == 1 && a.Permissions.Count(p => p.Guests) == 1 && a.Permissions.First(p => p.Guests).People[0] == "Sam Rivera (sam.rivera@fabrikam.com)", "links and outsiders");
+        Check(a.Permissions.First(p => p.Kind == "Chosen people").People.Count == 2 && a.Permissions.First(p => p.Kind == "Chosen people").Expires.HasValue && a.Permissions[0].Right == "Full control", "link for chosen people");
+        Check(d.SiteAccess["s3"].Error != null && d.SiteAccess["s3"].Permissions.Count == 0, "a site that can't be opened says so");
+        Check(Find(d, "LINK-ANYONE").Severity == "High" && Find(d, "SITE-EVERYONE").Affected.Count == 1, "findings of site access");
+    }
+
+    static void Patterns()
+    {
+        CloudData d = new CloudData { Collected = DateTime.UtcNow, SignIns = new List<SignIn>() };
+        Action<double, string, string> sign = (hours, who, country) => d.SignIns.Add(new SignIn { When = d.Collected.AddHours(-hours), Upn = who, Country = country, App = "x", Ip = "1" });
+        for (int i = 0; i < 20; i++) sign(10 + 5 * i, "ann", "US");
+        sign(9, "ann", "BR");                                                                // an hour after US
+        for (int i = 0; i < 20; i++) sign(30 + 5 * i, "bob", "DE");
+        sign(3, "bob", "FR");                                                                // a day later, but new
+        for (int i = 0; i < 10; i++) { sign(20 + 12 * i, "cy", "IN"); sign(26 + 12 * i, "cy", "GB"); }  // lives in both
+        List<UnusualSignIn> odd = CloudChecks.Unusual(d);
+        Check(odd.Count == 2 && odd.Any(x => x.Travel && x.SignIn.Upn == "ann") && odd.Any(x => !x.Travel && x.SignIn.Upn == "bob"), "unusual sign-ins: " + string.Join("; ", odd.Select(x => x.SignIn.Upn + " " + x.Why).ToArray()));
+
+        CloudData s = Read(new SampleTenant());
+        Check(s.SiteDays.Count == 30 && s.SiteDays.All(x => x.Views > 0 && x.Active > 0), "SharePoint visits by day");
+        Check(CloudReports.Find("guests-invites").Run(s).Count == 1 && CloudReports.Find("signins-unusual").Run(s).Count > 0, "invitations and unusual sign-ins");
+
+        string file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "addoctor-trend-" + Guid.NewGuid().ToString("N") + ".txt");
+        try
+        {
+            s.Collected = s.Collected.AddDays(-3); CloudHistory.Update(s, file);
+            s.Collected = s.Collected.AddDays(3); CloudHistory.Update(s, file); CloudHistory.Update(s, file);
+            Check(s.History["users"].Count == 2 && s.History["users"].Values.All(n => n == s.Users.Count) && !s.History.ContainsKey("links") && !s.History.ContainsKey("access"), "trend has one number per day");
+            Check(!System.IO.File.ReadAllText(file).Contains("@"), "no names in the trend file");
+        }
+        finally { System.IO.File.Delete(file); }
+        Check(CloudHistory.FileFor("x", "../../evil") == null, "the tenant ID can't change the folder");
+    }
+
     static int Main()
     {
         if (Environment.GetCommandLineArgs().Contains("/list"))
             foreach (Finding f in Read(new SampleTenant()).Findings) Console.WriteLine(f.Severity + " / " + f.Category + " / " + f.Title + " / " + string.Join("; ", f.Affected));
         if (Environment.GetCommandLineArgs().Contains("/live")) Live();
-        Permissions(); Parsing(); Sample(); Gaps(); Rules(); Healthy(); OneUser(); Activity(); Reports(); Callback();
+        Permissions(); Parsing(); Sample(); Gaps(); Rules(); Healthy(); OneUser(); Activity(); Reports(); Access(); Sites(); Patterns(); Callback();
         Console.WriteLine(passed + " passed, " + failed + " failed");
         return failed == 0 ? 0 : 1;
     }
@@ -119,7 +200,7 @@ static class CloudTests
             "MAILBOX-FULL", "MAILBOX-NEAR", "SPF-NONE", "DKIM-NONE", "DMARC-NONE", "DMARC-NOTENFORCED", "SPO-ANYONE", "SPO-RESHARE", "SPO-LEGACY", "SPO-IDLE", "SITE-FULL", "SITE-INACTIVE",
             "ODB-RETENTION", "ODB-FULL", "ODB-ORPHAN", "TEAM-NO-OWNER", "TEAM-ONE-OWNER", "TEAM-PUBLIC", "TEAM-INACTIVE", "DEV-NONCOMPLIANT", "DEV-UNENCRYPTED", "DEV-WIN10", "DEV-STALE",
             "INT-UNASSIGNED", "INT-DEFAULT-COMPLIANT", "APNS-EXPIRING",
-            "SIGNIN-SPRAY", "SIGNIN-LEGACY", "SIGNIN-RISKY", "ROLE-GRANTED", "SECURITY-CHANGED", "CONSENT-GIVEN", "MAIL-FAILED", "LICENSE-UNUSED", "EXTERNAL-SHARING", "SEC-ALERTS" };
+            "SIGNIN-SPRAY", "SIGNIN-LEGACY", "SIGNIN-RISKY", "SIGNIN-UNUSUAL", "GROUP-EXPIRING", "ROLE-GRANTED", "SECURITY-CHANGED", "CONSENT-GIVEN", "MAIL-FAILED", "LICENSE-UNUSED", "EXTERNAL-SHARING", "SEC-ALERTS" };
         string[] got = d.Findings.Select(f => f.Id.Substring(5)).ToArray();
         Check(!expected.Except(got).Any(), "sample misses " + string.Join(", ", expected.Except(got)));
         Check(!got.Except(expected).Any(), "sample has unexpected " + string.Join(", ", got.Except(expected)));
@@ -311,7 +392,9 @@ static class CloudTests
     /// <summary>Every report runs on full, partial and empty data, and the ones that need care list the right things.</summary>
     static void Reports()
     {
-        CloudData d = Read(new SampleTenant());
+        SampleTenant all = new SampleTenant();
+        CloudData d = Read(all);
+        all.ReadMore(d);
         Check(CloudReports.All.Count > 100 && CloudReports.All.Select(r => r.Id).Distinct().Count() == CloudReports.All.Count, "report IDs are unique: " + CloudReports.All.Count);
         foreach (CloudReport r in CloudReports.All)
         {

@@ -39,6 +39,12 @@ namespace ADDoctor.Cloud
         public CloudColumn[] Columns;
         internal Func<CloudData, List<CloudReportRow>> Make;
         internal Func<CloudData, int?> Size;
+        internal Func<CloudData, string> Needs;
+        /// <summary>False when the number depends on what the user chose to read, so a trend would mislead.</summary>
+        public bool Tracked = true;
+
+        /// <summary>What to do first when the data of this report is read on request; null when nothing is missing.</summary>
+        public string Missing(CloudData d) { return Needs == null ? null : Needs(d); }
 
         /// <summary>Null when the data could not be read.</summary>
         public List<CloudReportRow> Run(CloudData d) { return Make(d); }
@@ -48,7 +54,7 @@ namespace ADDoctor.Cloud
     }
 
     /// <summary>The Microsoft 365 reports. All of them come from the data of one read; opening a report sends nothing to Microsoft.</summary>
-    public static class CloudReports
+    public static partial class CloudReports
     {
         public const int RecentDays = 30, InactiveDays = 90, SoonDays = 30;
         public const string Users = "Users", Passwords = "Passwords", Mfa = "MFA and password reset", Admins = "Admins", Guests = "Guests", Licenses = "Licenses", Groups = "Groups", Teams = "Teams",
@@ -662,7 +668,7 @@ namespace ADDoctor.Cloud
 
         static CloudReports()
         {
-            AddUsers(); AddLicenses(); AddGroups(); AddServices(); AddDevices(); AddApps(); AddActivity();
+            AddUsers(); AddLicenses(); AddGroups(); AddServices(); AddExchange(); AddSiteAccess(); AddDevices(); AddApps(); AddActivity(); AddPatterns();
             List<CloudReport> l = Categories.SelectMany(c => All.Where(r => r.Category == c)).ToList();
             All.Clear();
             All.AddRange(l);
@@ -681,23 +687,24 @@ namespace ADDoctor.Cloud
         {
             "Entra ID=Entra ID" +
                 "/users:Users>users-enabled:Can sign in>lic-users:Licensed>guests:Guests>users-new:New in 30 days>users-inactive:!Inactive 90 days" +
-                "/groups:Groups>groups-m365:Microsoft 365>groups-security:Security>groups-dist:Distribution lists>groups-noowner:!Without an owner>groups-empty:!Empty" +
+                "/groups:Groups>groups-m365:Microsoft 365>groups-security:Security>groups-dist:Distribution lists>groups-noowner:!Without an owner>groups-empty:!Empty>groups-expire:!Expire soon" +
                 "/admins:Admins>admins-global:Global Administrators>admins-unused:!Unused 90 days>admins-synced:!Synced from AD" +
-                "/guests:Guests>guests-pending:Invitation open>guests-inactive:!Inactive 90 days>groups-guests:Groups with guests",
+                "/guests:Guests>guests-pending:Invitation open>guests-invites:Invitations in 30 days>guests-inactive:!Inactive 90 days>groups-guests:Groups with guests",
             "Security=" +
                 "/mfa-ready:Users with MFA>mfa-none:!Without MFA>admins-nomfa:!Admins without MFA>mfa-weak:!Phone only>mfa-passwordless:Passwordless" +
                 "/sspr:May reset their password>sspr-missing:Not set up yet" +
-                "/signins:Sign-ins in 7 days>signins-failed:Failed>signins-risky:!Risky>signins-old:!Old protocols" +
+                "/signins:Sign-ins in 7 days>signins-failed:Failed>signins-risky:!Risky>signins-unusual:!Unusual place>signins-old:!Old protocols" +
                 "/pw-never:Passwords never expire>admins-pw:!Of admins>pw-old:Older than 90 days" +
                 "/audit:Changes in 30 days>audit-admin-roles:Admin roles>audit-security-settings:Security settings>audit-passwords-and-mfa:Passwords and MFA",
             "Exchange=Exchange" +
                 "/mailboxes:Mailboxes>mailboxes-shared:Shared>mailboxes-full:!Nearly full>mailboxes-unused:Unused 90 days>mailboxes-noarchive:Large, no archive" +
-                "/mail-all:Messages in 7 days>mail-stopped:Not delivered or junk" +
+                "/access:Mailbox permissions>access-full:Full Access>access-sendas:Send As>access-behalf:Send on Behalf>box-forward:Forward all mail>rules-forward:Rules that forward" +
+                "/mail-all:Messages in 7 days>mail-stopped:Not delivered or junk>mail-forged:!Claim to be from you" +
                 "/mail-apps:People using mail>mail-old:!Old protocols",
             "Teams=Teams" +
                 "/teams:Teams>teams-public:Public>teams-private:Private>teams-guests:With guests>teams-new:New in 30 days>teams-noowner:!No active owner>teams-oneowner:One owner>teams-inactive:!Unused 90 days",
             "SharePoint=SharePoint" +
-                "/sites:SharePoint sites>sites-unused:Unused 90 days>sites-full:!Nearly full",
+                "/sites:SharePoint sites>sites-unused:Unused 90 days>sites-full:!Nearly full>sites-noowner:!Nobody looks after",
             "OneDrive=OneDrive" +
                 "/drives:OneDrives>drives-unused:Unused 90 days>drives-full:!Nearly full" +
                 "/files-use:People using files>files-outside:Share outside",

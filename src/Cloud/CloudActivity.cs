@@ -113,7 +113,7 @@ namespace ADDoctor.Cloud
                 Part("Sign-ins", ReadSignIns), Part("Audit log", ReadAudits), Part("Service usage", ReadServiceUse), Part("Usage by day", ReadUsageDays),
                 Part("Mail activity by person", ReadMailUse), Part("Teams activity by person", ReadTeamsUse),
                 Part("SharePoint activity by person", delegate { ReadFileUse("getSharePointActivityUserDetail"); }), Part("OneDrive activity by person", delegate { ReadFileUse("getOneDriveActivityUserDetail"); }),
-                Part("Mail by day", ReadMailDays), Part("Message trace", ReadTraces), Part("Security alerts", ReadAlerts)
+                Part("Mail by day", ReadMailDays), Part("SharePoint visits by day", ReadSiteDays), Part("Message trace", ReadTraces), Part("Security alerts", ReadAlerts)
             };
         }
 

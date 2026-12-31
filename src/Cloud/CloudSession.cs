@@ -23,7 +23,7 @@ namespace ADDoctor.Cloud
             "SecurityEvents.Read.All", "ServiceHealth.Read.All", "SharePointTenantSettings.Read.All",
             "DeviceManagementManagedDevices.Read.All", "DeviceManagementConfiguration.Read.All", "DeviceManagementServiceConfig.Read.All",
             "SecurityAlert.Read.All", "ExchangeMessageTrace.Read.All",
-            "Sites.Read.All"   // only for the names and addresses of sites; AD Doctor never reads files
+            "Sites.Read.All"   // names, addresses and sharing of sites; AD Doctor never opens a file
         };
         static readonly string[] SignInScopes = { "openid", "profile", "offline_access" };
         const string Login = "https://login.microsoftonline.com/";

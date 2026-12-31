@@ -10,7 +10,7 @@ namespace ADDoctor.Cloud
     /// An invented tenant (contoso.com) that answers like Microsoft Graph. "View sample data" uses it to show the page before an
     /// app registration exists, and tests/CloudTests.cs runs the checks on it. No network is used.
     /// </summary>
-    public class SampleTenant : IGraph, IDnsLookup
+    public partial class SampleTenant : IGraph, IDnsLookup
     {
         readonly DateTime now = DateTime.UtcNow;
         /// <summary>Answers by path (without the query). A test can replace one, or remove it to make the read fail with "access denied".</summary>
@@ -152,6 +152,7 @@ namespace ADDoctor.Cloud
                 J("{'id':'contoso.sharepoint.com,s2,w2','displayName':'Merger 2023','webUrl':'https://contoso.sharepoint.com/sites/Merger2023'}"), J("{'id':'contoso.sharepoint.com,s3,w3','displayName':'Human Resources','webUrl':'https://contoso.sharepoint.com/sites/HR'}"));
             Answers["/admin/sharepoint/settings"] = J("{'sharingCapability':'externalUserAndGuestSharing','isResharingByExternalUsersEnabled':true,'isLegacyAuthProtocolsEnabled':true,'deletedUserPersonalSiteRetentionPeriodInDays':30,'idleSessionSignOut':{'isEnabled':false}}");
             FillDirectory();
+            FillAccess(people);
             Answers["/reports/getTeamsTeamActivityDetail(period='D90')"] = "Report Refresh Date,Team Name,Team Id,Team Type,Last Activity Date,Report Period,Active Users,Active Channels,Guests\r\n" +
                 Day(2) + ",Sales,t1,Private," + Day(2) + ",90,8,3,1\r\n" + Day(2) + ",Project Orion,t2,Private,,90,0,0,2\r\n" + Day(2) + ",All Company,t3,Public," + Day(4) + ",90,11,2,0\r\n";
 

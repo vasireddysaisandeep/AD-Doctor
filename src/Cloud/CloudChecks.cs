@@ -97,6 +97,9 @@ namespace ADDoctor.Cloud
             TeamChecks(d, s);
             IntuneChecks(d, s);
             ActivityChecks(d, s);
+            PatternChecks(d, s);
+            MailboxAccessChecks(d, s);
+            SiteAccessChecks(d, s);
             return s.List.OrderBy(f => Array.IndexOf(Order, f.Severity)).ToList();   // stable: areas stay in order
         }
 
