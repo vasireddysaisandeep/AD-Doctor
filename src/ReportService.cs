@@ -50,20 +50,20 @@ namespace ADDoctor
         public string[] VisibleColumns { get { return Array.FindAll(Columns, delegate (string c) { return !c.EndsWith("|csv", StringComparison.Ordinal); }); } }
     }
 
-    public static class ReportService
+    public static partial class ReportService
     {
         public const int RecentDays = 30, SoonDays = 14, ExpirySoonDays = 30, InactiveDays = 90, OldPasswordDays = 180;
 
         public const string Users = "Users", Passwords = "Passwords", Admins = "Admin accounts", Groups = "Groups", Computers = "Computers",
-            Ous = "Organizational units", Contacts = "Contacts", Printers = "Printers", Security = "Security";
-        public static readonly string[] Categories = { Users, Passwords, Admins, Groups, Computers, Ous, Contacts, Printers, Security };
+            Ous = "Organizational units", Contacts = "Contacts", Printers = "Printers", Security = "Security", Gpos = "Group Policy", Deleted = "Deleted objects";
+        public static readonly string[] Categories = { Users, Passwords, Admins, Groups, Computers, Ous, Gpos, Contacts, Printers, Security, Deleted };
 
-        const string UserFilter = "(&(objectCategory=person)(objectClass=user))";
-        const string Bit = ":1.2.840.113556.1.4.803:=";
+        internal const string UserFilter = "(&(objectCategory=person)(objectClass=user))";
+        internal const string Bit = ":1.2.840.113556.1.4.803:=";
         const string InChain = ":1.2.840.113556.1.4.1941:=";
 
-        static readonly string[] UserProps = { "name", "displayName", "sAMAccountName", "distinguishedName", "userAccountControl", "lockoutTime",
-            "pwdLastSet", "lastLogonTimestamp", "whenCreated", "accountExpires", "adminCount", "mail", "title", "department", "manager", "servicePrincipalName",
+        internal static readonly string[] UserProps = { "name", "displayName", "sAMAccountName", "distinguishedName", "userAccountControl", "lockoutTime",
+            "pwdLastSet", "lastLogonTimestamp", "whenCreated", "whenChanged", "sIDHistory", "accountExpires", "adminCount", "mail", "title", "department", "manager", "servicePrincipalName",
             "msDS-UserPasswordExpiryTimeComputed", "msDS-User-Account-Control-Computed" };
         static readonly string[] UserCols = { "Name|1.3*", "Logon name|140", "Status|80", "Last sign-in|135", "Password set|135", "Account expires|135",
             "Department|*", "Manager|*", "Title|csv", "E-mail|csv", "Created|csv", "Location|csv", "Distinguished name|csv" };
@@ -83,7 +83,8 @@ namespace ADDoctor
 
         // ============================================================ the reports
 
-        public static readonly List<Report> All = BuildList();
+        public static readonly List<Report> All;
+        static ReportService() { All = BuildList(); }   // after the fields of both files are set
 
         static List<Report> BuildList()
         {
@@ -176,7 +177,11 @@ namespace ADDoctor
                     new[] { "name", "displayName", "sAMAccountName", "distinguishedName", "objectClass", "userAccountControl", "pwdLastSet", "msDS-SupportedEncryptionTypes", "msDS-User-Account-Control-Computed" }, SearchScope.Subtree, 0)));
             Add(l, "sec-dcsync", Security, "Who can copy all passwords (DCSync)", "Accounts and groups that may replicate the domain's secrets, and so read every password hash. Microsoft Entra Connect needs this right for password hash sync.",
                 new[] { "Account|1.2*", "Type|160", "Right|1.2*", "Verdict|1.6*", "SID|csv", "Distinguished name|csv" }, DcSyncList);
-            return l;
+            AddMore(l, user, pwd, group, comp);
+            // the page shows them by category
+            List<Report> sorted = new List<Report>();
+            foreach (string cat in Categories) sorted.AddRange(l.FindAll(r => r.Category == cat));
+            return sorted;
         }
 
         static Report Add(List<Report> l, string id, string category, string title, string text, string[] cols, Func<AdConnection, ReportContext, ReportResult> run)
@@ -186,7 +191,7 @@ namespace ADDoctor
             return r;
         }
 
-        static string[] With(string[] a, params string[] more)
+        internal static string[] With(string[] a, params string[] more)
         {
             List<string> l = new List<string>(a);
             l.AddRange(more);
@@ -202,21 +207,21 @@ namespace ADDoctor
 
         // ============================================================ judging one account
 
-        static bool Disabled(AdRow r) { return (r.Int("userAccountControl") & 2) != 0; }
-        static bool Locked(AdRow r) { return (r.Int("msDS-User-Account-Control-Computed") & 0x10) != 0; }   // the DC works this out, fine-grained policies included
+        internal static bool Disabled(AdRow r) { return (r.Int("userAccountControl") & 2) != 0; }
+        internal static bool Locked(AdRow r) { return (r.Int("msDS-User-Account-Control-Computed") & 0x10) != 0; }   // the DC works this out, fine-grained policies included
 
-        static bool Within(DateTime? d, DateTime from, DateTime to) { return d.HasValue && d.Value >= from && d.Value <= to; }
+        internal static bool Within(DateTime? d, DateTime from, DateTime to) { return d.HasValue && d.Value >= from && d.Value <= to; }
 
         /// <summary>No sign-in since the limit. An account that never signed in counts once it is that old itself (same rule as the dashboard).</summary>
-        static bool Inactive(AdRow r, ReportContext x)
+        internal static bool Inactive(AdRow r, ReportContext x)
         {
             DateTime? last = r.FileTime("lastLogonTimestamp") ?? r.Date("whenCreated");
             return !last.HasValue || last.Value < x.Now.AddDays(-InactiveDays);
         }
 
-        static bool OldPassword(AdRow r, ReportContext x) { return r.FileTime("pwdLastSet") < x.Now.AddDays(-OldPasswordDays); }
+        internal static bool OldPassword(AdRow r, ReportContext x) { return r.FileTime("pwdLastSet") < x.Now.AddDays(-OldPasswordDays); }
 
-        static DateTime? PasswordExpiry(AdRow r, ReportContext x)
+        internal static DateTime? PasswordExpiry(AdRow r, ReportContext x)
         {
             // the DC computes this with fine-grained policies in mind; only estimate when it is missing altogether
             if (r.Has("msDS-UserPasswordExpiryTimeComputed")) return r.FileTime("msDS-UserPasswordExpiryTimeComputed");
@@ -234,16 +239,16 @@ namespace ADDoctor
             return e.Value < x.Now ? "Expired" : e.Value < x.Now.AddDays(SoonDays) ? "Expires soon" : "Valid";
         }
 
-        static string Status(AdRow r) { return Disabled(r) ? "Disabled" : Locked(r) ? "Locked" : "Enabled"; }
+        internal static string Status(AdRow r) { return Disabled(r) ? "Disabled" : Locked(r) ? "Locked" : "Enabled"; }
         static Severity? StatusMark(AdRow r) { return !Disabled(r) && Locked(r) ? Severity.Critical : (Severity?)null; }
 
-        static string When(DateTime? d) { return d.HasValue ? d.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : ""; }
-        static string SignIn(AdRow r) { DateTime? d = r.FileTime("lastLogonTimestamp"); return d.HasValue ? When(d) : "Never"; }
-        static string Age(DateTime? d, ReportContext x) { return d.HasValue ? ((int)(x.Now - d.Value).TotalDays).ToString(CultureInfo.InvariantCulture) : ""; }
-        static string Person(AdRow r) { return r.Str("displayName").Length > 0 ? r.Str("displayName") : r.Str("name"); }
+        internal static string When(DateTime? d) { return d.HasValue ? d.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : ""; }
+        internal static string SignIn(AdRow r) { DateTime? d = r.FileTime("lastLogonTimestamp"); return d.HasValue ? When(d) : "Never"; }
+        internal static string Age(DateTime? d, ReportContext x) { return d.HasValue ? ((int)(x.Now - d.Value).TotalDays).ToString(CultureInfo.InvariantCulture) : ""; }
+        internal static string Person(AdRow r) { return r.Str("displayName").Length > 0 ? r.Str("displayName") : r.Str("name"); }
         static string Ref(AdRow r, string attr) { return r.Str(attr).Length > 0 ? AdDecode.RdnValue(r.Str(attr)) : ""; }
-        static string Dn(AdRow r) { return r.Str("distinguishedName"); }
-        static string Place(AdRow r) { return AdDecode.ContainerPath(AdDecode.ParentDn(Dn(r)) ?? ""); }
+        internal static string Dn(AdRow r) { return r.Str("distinguishedName"); }
+        internal static string Place(AdRow r) { return AdDecode.ContainerPath(AdDecode.ParentDn(Dn(r)) ?? ""); }
 
         static string YesNo(AdRow r, string attr)
         {
@@ -301,6 +306,23 @@ namespace ADDoctor
         static ReportResult AdminList(AdConnection c, ReportContext x, Func<AdRow, bool> keep)
         {
             ReportResult res = new ReportResult();
+            AdminRead a = ReadAdmins(c, res.Notes);
+            foreach (KeyValuePair<string, AdRow> u in a.Users)
+                if (keep == null || keep(u.Value)) AddAdmin(res, u.Value, a.Via[u.Key], x);
+            return res;
+        }
+
+        /// <summary>The built-in admin groups and every user in them, through nested groups too.</summary>
+        internal class AdminRead
+        {
+            public List<AdRow> Groups = new List<AdRow>();
+            public Dictionary<string, AdRow> Users;
+            public Dictionary<string, List<string>> Via;    // user -> names of the admin groups
+        }
+
+        internal static AdminRead ReadAdmins(AdConnection c, List<string> notes)
+        {
+            AdminRead res = new AdminRead();
             List<SecurityIdentifier> sids = new List<SecurityIdentifier>();
             foreach (int rid in new[] { 512, 519, 518 }) { SecurityIdentifier s = c.DomainRidSid(rid); if (s != null) sids.Add(s); }
             foreach (int rid in new[] { 544, 548, 549, 550, 551 }) sids.Add(new SecurityIdentifier("S-1-5-32-" + rid.ToString(CultureInfo.InvariantCulture)));
@@ -313,11 +335,12 @@ namespace ADDoctor
             {
                 AdRow g;
                 if (!groups.TryGetValue(sid.Value, out g)) continue;   // Enterprise and Schema Admins exist only in the forest root domain
+                res.Groups.Add(g);
                 string rid = sid.Value.Substring(sid.Value.LastIndexOf('-') + 1);
                 string primary = sid.Value.StartsWith("S-1-5-32-", StringComparison.Ordinal) ? "" : "(primaryGroupID=" + rid + ")";
                 try
                 {
-                    foreach (AdRow u in c.Search(c.DomainDn, "(&(objectCategory=person)(objectClass=user)(|(memberOf" + InChain + AdDecode.LdapEscape(Dn(g)) + ")" + primary + "))", UserProps, SearchScope.Subtree, 0))
+                    foreach (AdRow u in c.Search(c.DomainDn, "(&(objectCategory=person)(objectClass=user)(|(memberOf" + InChain + AdDecode.LdapEscape(Dn(g)) + ")" + primary + "))", With(UserProps, "memberOf"), SearchScope.Subtree, 0))
                     {
                         users[Dn(u)] = u;
                         List<string> names;
@@ -325,10 +348,9 @@ namespace ADDoctor
                         names.Add(g.Str("name"));
                     }
                 }
-                catch (Exception ex) { res.Notes.Add("The members of " + g.Str("name") + " could not be read: " + ex.Message.Trim()); }
+                catch (Exception ex) { notes.Add("The members of " + g.Str("name") + " could not be read: " + ex.Message.Trim()); }
             }
-            foreach (KeyValuePair<string, AdRow> u in users)
-                if (keep == null || keep(u.Value)) AddAdmin(res, u.Value, via[u.Key], x);
+            res.Users = users; res.Via = via;
             return res;
         }
 

@@ -143,7 +143,7 @@ try {
     Click-Text 'Active Directory'
     # without a domain, AD Doctor first asks for one
     if (Find-Text 'Cancel' 60) { Click-Text 'Cancel' }
-    foreach ($t in 'Dashboard', 'Group Policy', 'Quick lists') { if (-not (Find-Text $t 5)) { throw "Active Directory does not show '$t'" } }
+    foreach ($t in 'Dashboard', 'Insights', 'Group Policy', 'Quick lists') { if (-not (Find-Text $t 5)) { throw "Active Directory does not show '$t'" } }
     if (Find-Text 'Entra ID' 1) { throw 'Active Directory still shows the Microsoft 365 menu' }
     Save-Picture 'hybrid-ad'
     Click-Text 'Microsoft 365'

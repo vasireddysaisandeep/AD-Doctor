@@ -265,6 +265,7 @@ namespace ADDoctor
         /// same size and colour as the font icons. Where only a TextBlock fits (U.Icon), the Fluent "Health" glyph stands in.
         /// </summary>
         public const string Health = "vector:health";
+        public const string Insights = "\uEA80";   // light bulb
 
         /// <summary>Path data on a 24 x 24 grid, drawn as a 1/16-of-the-size stroke like the Fluent outline icons.</summary>
         internal static string VectorData(string glyph)

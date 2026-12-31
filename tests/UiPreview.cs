@@ -84,6 +84,16 @@ namespace ADDoctor
                     Call("ShowNet", "Activity", false); Save("activity-" + page.ToLowerInvariant().Replace(' ', '-'), 1520, 940);
                     if (!dark && (page == ActivityView.Overview || page == ActivityView.SignIns)) Save("activity-" + page.ToLowerInvariant() + "-laptop", 1024, 640);
                 }
+                foreach (string page in new string[] { InsightsView.Passwords, InsightsView.Admins, InsightsView.Policy, InsightsView.Map })
+                {
+                    InsightsState st = Insights();
+                    st.Section = page;
+                    Set("insights", st);
+                    string name = "insights-" + page.ToLowerInvariant().Replace(' ', '-');
+                    Call("ShowNet", "Insights", false); Save(name, 1520, page == InsightsView.Map ? 940 : 1300);
+                    if (!dark) Save(name + "-laptop", 1024, 640);
+                }
+                OneReport(); Save("report-users", 1520, 940);
                 Call("SetSide", true);
                 typeof(CloudPage).GetMethod("ShowSample", Any).Invoke(Get("cloud"), null);
                 WaitForSample();
@@ -330,6 +340,101 @@ namespace ADDoctor
             for (int i = 5; i >= 0; i--)
                 r.History.Add(new RunStat { Run = now.AddDays(-7 * i).ToUniversalTime(), Critical = i / 2, High = r.Count("High") + i / 2, Medium = r.Count("Medium") + i, Low = r.Count("Low") });
             return r;
+        }
+
+        static AdRow Row(params object[] pairs)
+        {
+            AdRow r = new AdRow();
+            for (int i = 0; i < pairs.Length; i += 2) r.Props[(string)pairs[i]] = new List<object> { pairs[i + 1] };
+            return r;
+        }
+
+        /// <summary>The list of all users, with its chart and the OU filter.</summary>
+        static void OneReport()
+        {
+            Report r = ReportService.All.Find(x => x.Id == "users-all");
+            Random rnd = new Random(5);
+            string[] depts = { "Finance", "Sales", "Sales", "Engineering", "Engineering", "Engineering", "Support" };
+            ReportResult res = new ReportResult();
+            for (int i = 0; i < 120; i++)
+            {
+                string who = People[i % People.Length] + (i < People.Length ? "" : " " + (i / People.Length + 1)), dept = depts[rnd.Next(depts.Length)];
+                string[] c = new string[r.Columns.Length];
+                for (int k = 0; k < c.Length; k++)
+                {
+                    string h = r.Headers[k];
+                    c[k] = k == 0 ? who : h == "Logon name" ? who.ToLowerInvariant().Replace(' ', '.') : h == "Status" ? (i % 11 == 4 ? "Disabled" : i % 17 == 1 ? "Locked" : "Enabled") : h == "Department" ? dept : h == "Manager" ? People[rnd.Next(6)] :
+                        h == "Title" ? "Engineer" : h == "Account expires" ? "Never" : h == "Location" ? "corp.contoso.com/" + dept : h.Contains("sign-in") || h.Contains("set") || h.Contains("Created") ? DateTime.Now.AddDays(-rnd.Next(300)).ToString("yyyy-MM-dd HH:mm") : "";
+                }
+                res.Rows.Add(new ReportRow { Cells = c, Dn = "CN=" + who + ",OU=" + dept + "," + Dn });
+            }
+            ReportsState st = new ReportsState { Section = r.Category, OpenId = r.Id };
+            st.Results[r.Id] = res;
+            Set("reports", st);
+            Call("ShowNet", "Reports", false);
+        }
+
+        static InsightsState Insights()
+        {
+            Random rnd = new Random(3);
+            ReportContext x = new ReportContext { Now = DateTime.Now, MaxPwdAge = TimeSpan.FromDays(90) };
+            Func<string, int, double, AdRow> user = (n, uac, age) => Row("name", n, "sAMAccountName", n.ToLowerInvariant().Replace(' ', '.'), "distinguishedName", "CN=" + n + ",OU=Sales," + Dn, "userAccountControl", uac,
+                "pwdLastSet", age < 0 ? 0L : x.Now.AddDays(-age).ToFileTimeUtc(), "lastLogonTimestamp", x.Now.AddDays(-rnd.Next(age > 300 ? 200 : 20)).ToFileTimeUtc());
+            List<AdRow> rows = new List<AdRow>();
+            for (int i = 0; i < 900; i++) rows.Add(user(People[i % People.Length] + (i < People.Length ? "" : " " + (i / People.Length + 1)), i % 19 == 0 ? 0x10200 : i % 23 == 0 ? 514 : i % 151 == 0 ? 0x220 : 512, i % 61 == 0 ? -1 : i % 19 == 0 ? 100 + rnd.Next(900) : rnd.NextDouble() * 93));
+            InsightsState st = new InsightsState { Passwords = InsightService.Passwords(rows, x) };
+
+            AdminInsight a = new AdminInsight();
+            string[] names = { "Domain Admins", "Enterprise Admins", "Schema Admins", "Administrators", "Account Operators", "Server Operators", "Backup Operators" };
+            Dictionary<string, AdRow> users = new Dictionary<string, AdRow>();
+            Dictionary<string, List<string>> via = new Dictionary<string, List<string>>();
+            for (int i = 0; i < 14; i++)
+            {
+                AdRow r = user(People[i + 6], i == 3 ? 514 : i == 12 || i == 13 ? 0x10200 : i == 5 ? 0x400200 : 512, i == 13 ? 1430 : i == 12 ? 610 : 12 + 9 * i);
+                if (i > 11) r.Props["servicePrincipalName"] = new List<object> { "MSSQLSvc/db01" };
+                string dn = r.Str("distinguishedName");
+                users[dn] = r;
+                via[dn] = new List<string> { names[i % 2 == 0 ? 0 : i % names.Length] };
+                if (i < 3) via[dn].Add("Enterprise Admins");
+            }
+            InsightService.Fill(a, new List<string>(names).ConvertAll(n => Row("name", n, "distinguishedName", "CN=" + n + ",CN=Users," + Dn)), users, via, x);
+            for (int i = 0; i < 5; i++) a.Changes.Add(new ReportService.MemberChange { Group = names[i % 3 == 0 ? 0 : i], MemberDn = "CN=" + People[15 - i] + ",OU=Sales," + Dn, Added = i != 1 && i != 4, When = x.Now.AddDays(-2.3 - 13 * i), Dc = i == 2 ? "DC02" : "DC01" });
+            st.Admins = a;
+
+            PolicyInsight p = new PolicyInsight();
+            AdRow d = Row("minPwdLength", 10, "pwdHistoryLength", 24, "maxPwdAge", -90 * TimeSpan.TicksPerDay, "minPwdAge", -TimeSpan.TicksPerDay, "pwdProperties", 1, "lockoutThreshold", 10, "lockoutDuration", -15 * TimeSpan.TicksPerMinute, "lockOutObservationWindow", -15 * TimeSpan.TicksPerMinute, "ms-DS-MachineAccountQuota", 10);
+            List<ReplAttrMeta> meta = new List<ReplAttrMeta>();
+            foreach (string s in d.Props.Keys) meta.Add(new ReplAttrMeta { Attribute = s, LastChange = x.Now.AddDays(s == "minPwdLength" ? -3 : -700), Version = s.StartsWith("ms-DS") ? 1 : 4, OriginatingDc = "DC01" });
+            p.Settings = InsightService.Settings(d, meta);
+            p.Before = x.Now.AddDays(-12);
+            p.Changes.Add(new PolicyChange { Seen = p.Read, Name = "Minimum password length", Old = "12 characters", New = "10 characters" });
+            p.Changes.Add(new PolicyChange { Seen = x.Now.AddDays(-80), Name = "Lock the account after", Old = "Never", New = "10 wrong passwords" });
+            p.Fine = ReportService.PsoList(new List<AdRow> { Row("name", "Admins", "msDS-PasswordSettingsPrecedence", 10, "msDS-MinimumPasswordLength", 16, "msDS-PasswordHistoryLength", 24, "msDS-MaximumPasswordAge", -60 * TimeSpan.TicksPerDay, "msDS-PasswordComplexityEnabled", true, "msDS-LockoutThreshold", 5, "msDS-PSOAppliesTo", "CN=Domain Admins,CN=Users," + Dn) });
+
+            List<GpoInfo> gpos = new List<GpoInfo>();
+            string[] titles = { "Default Domain Policy", "Workstation baseline", "Server baseline", "Browser settings", "Drive maps", "BitLocker", "Old proxy settings", "Default Domain Controllers Policy" };
+            for (int i = 0; i < titles.Length; i++) gpos.Add(new GpoInfo { Guid = "{" + i + "}", DisplayName = titles[i], DistinguishedName = "CN={" + i + "},CN=Policies,CN=System," + Dn, Changed = x.Now.AddDays(-4 - 9 * i), WmiFilterName = i == 5 ? "Laptops" : null, Flags = i == 4 ? 2 : 0 });
+            Dictionary<string, GpoAnalyzer.LinkHolder> holders = new Dictionary<string, GpoAnalyzer.LinkHolder>(StringComparer.OrdinalIgnoreCase);
+            Action<string, string, bool, int[]> link = delegate (string dn, string name, bool blocks, int[] which)
+            {
+                GpoAnalyzer.LinkHolder h = new GpoAnalyzer.LinkHolder { Dn = dn, Name = name, BlockInheritance = blocks };
+                foreach (int i in which)
+                {
+                    GpoLink l = new GpoLink { GpoGuid = "{" + i + "}", GpoName = i < titles.Length ? titles[i] : "{" + i + "}", TargetDn = dn, TargetName = name, LinkEnabled = i != 6, Enforced = i == 1, LinkOrder = h.Links.Count + 1 };
+                    h.Links.Add(l);
+                    if (i < gpos.Count) gpos[i].Links.Add(l);
+                }
+                holders[dn] = h;
+            };
+            link(Dn, "corp.contoso.com", false, new[] { 0, 3 }); link("OU=Computers," + Dn, "Computers", false, new[] { 1 }); link("OU=Laptops,OU=Computers," + Dn, "Laptops", false, new[] { 5, 6 }); link("OU=Servers," + Dn, "Servers", true, new[] { 2 });
+            link("OU=Sales," + Dn, "Sales", false, new[] { 4, 9 }); link("OU=Domain Controllers," + Dn, "Domain Controllers", false, new[] { 7 }); link("CN=Pune,CN=Sites,CN=Configuration," + Dn, "Site: Pune", false, new[] { 3 });
+            foreach (AdRow r in rows) r.Props["objectClass"] = new List<object> { "user" };
+            for (int i = 0; i < 700; i++) rows.Add(Row("distinguishedName", "CN=PC" + i + (i % 5 == 0 ? ",OU=Servers," : i % 2 == 0 ? ",OU=Laptops,OU=Computers," : ",OU=Desktops,OU=Computers,") + Dn, "objectClass", "computer"));
+            st.Map = InsightService.Map(Dn, "corp.contoso.com", gpos, new[] { "OU=Computers," + Dn, "OU=Laptops,OU=Computers," + Dn, "OU=Desktops,OU=Computers," + Dn, "OU=Servers," + Dn, "OU=Sales," + Dn, "OU=Finance," + Dn, "OU=Engineering," + Dn, "OU=Domain Controllers," + Dn }, rows, holders);
+            st.OpenNode = "OU=Laptops,OU=Computers," + Dn;
+            p.Gpos = gpos.GetRange(0, 3);
+            st.Policy = p;
+            return st;
         }
 
         static ActivityState Activity(int hours)
