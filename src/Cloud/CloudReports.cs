@@ -425,7 +425,7 @@ namespace ADDoctor.Cloud
             new Col<CloudTeam>("Active owners", 100, false, (d, t) => t.ActiveOwners),
             new Col<CloudTeam>("Active people (90 days)", 150, false, (d, t) => t.InReport ? (object)t.ActiveUsers : null),
             new Col<CloudTeam>("Active channels", 110, false, (d, t) => t.InReport ? (object)t.Channels : null),
-            new Col<CloudTeam>("Last activity", 110, false, (d, t) => t.LastActivity.HasValue ? (object)t.LastActivity.Value : t.InReport ? "None in 90 days" : null),
+            new Col<CloudTeam>("Last activity", 110, false, (d, t) => t.LastActivity.HasValue ? (object)t.LastActivity.Value : t.InReport ? CloudText.NoActivity : null),
             new Col<CloudTeam>("Created", 100, false, (d, t) => D(t.Created)),
             new Col<CloudTeam>("Expires", 100, false, (d, t) => t.Group == null ? null : D(t.Group.Expires)),
             new Col<CloudTeam>("Mail address", 220, false, (d, t) => t.Group == null ? null : t.Group.Mail),
@@ -523,14 +523,14 @@ namespace ADDoctor.Cloud
             Add(Mail, "mail-stopped", "Messages not delivered", "Failed, quarantined or sent to junk in the last " + CloudData.MailDays + " days", trace, null, null, d => d.Traces == null ? null : d.Traces.Where(m => m.Status == "failed" || m.Status == "quarantined" || m.Status == "filteredAsSpam"));
 
             Col<CloudSite>[] site = {
-                new Col<CloudSite>("Site", 380, false, (d, s) => s.Url), new Col<CloudSite>("Owner", 160, true, (d, s) => s.Owner), new Col<CloudSite>("Template", 130, true, (d, s) => s.Template), new Col<CloudSite>("Size", 90, false, (d, s) => new ByteSize(s.Used)),
-                new Col<CloudSite>("Limit", 90, false, (d, s) => new ByteSize(s.Quota)), new Col<CloudSite>("Used %", 80, false, (d, s) => CloudText.Percent(s.Used, s.Quota)), new Col<CloudSite>("Files", 80, false, (d, s) => s.Files), new Col<CloudSite>("Last activity", 110, false, (d, s) => s.LastActivity.HasValue ? (object)s.LastActivity.Value : "None in 180 days") };
+                new Col<CloudSite>("Site", 260, false, (d, s) => s.Label), new Col<CloudSite>("Address", 300, false, (d, s) => s.Url), new Col<CloudSite>("Type", 130, true, (d, s) => s.Template), new Col<CloudSite>("Owner", 160, true, (d, s) => s.Owner), new Col<CloudSite>("Size", 90, false, (d, s) => new ByteSize(s.Used)),
+                new Col<CloudSite>("Limit", 90, false, (d, s) => new ByteSize(s.Quota)), new Col<CloudSite>("Used %", 80, false, (d, s) => CloudText.Percent(s.Used, s.Quota)), new Col<CloudSite>("Files", 80, false, (d, s) => s.Files), new Col<CloudSite>("Last activity", 110, false, (d, s) => s.LastActivity.HasValue ? (object)s.LastActivity.Value : CloudText.NoActivity) };
             Add(Files, "sites", "All SharePoint sites", "Size, files, owner and last activity", site, null, null, d => d.Sites == null ? null : d.Sites.OrderByDescending(s => s.Used));
             Add(Files, "sites-unused", "Unused SharePoint sites", "Nothing opened or changed for " + InactiveDays + " days", site, null, null, d => d.Sites == null ? null : d.Sites.Where(s => !s.LastActivity.HasValue || Older(d, s.LastActivity, InactiveDays)).OrderByDescending(s => s.Used));
             Add(Files, "sites-full", "Nearly full SharePoint sites", "More than 80% used", site, null, null, d => d.Sites == null ? null : d.Sites.Where(s => CloudText.Percent(s.Used, s.Quota) >= 80));
             Col<CloudDrive>[] drive = {
                 new Col<CloudDrive>("Name", 180, false, (d, x) => x.Name), new Col<CloudDrive>("Owner", 240, false, (d, x) => x.Owner), new Col<CloudDrive>("Size", 90, false, (d, x) => new ByteSize(x.Used)), new Col<CloudDrive>("Limit", 90, false, (d, x) => new ByteSize(x.Quota)),
-                new Col<CloudDrive>("Used %", 80, false, (d, x) => CloudText.Percent(x.Used, x.Quota)), new Col<CloudDrive>("Files", 80, false, (d, x) => x.Files), new Col<CloudDrive>("Last activity", 110, false, (d, x) => x.LastActivity.HasValue ? (object)x.LastActivity.Value : "None in 180 days"), new Col<CloudDrive>("Address", 380, false, (d, x) => x.Url) };
+                new Col<CloudDrive>("Used %", 80, false, (d, x) => CloudText.Percent(x.Used, x.Quota)), new Col<CloudDrive>("Files", 80, false, (d, x) => x.Files), new Col<CloudDrive>("Last activity", 110, false, (d, x) => x.LastActivity.HasValue ? (object)x.LastActivity.Value : CloudText.NoActivity), new Col<CloudDrive>("Address", 380, false, (d, x) => x.Url) };
             Action<string, string, string, Func<CloudData, CloudDrive, bool>> one = (id, title, text, keep) => Add(Files, id, title, text, drive, null, x => Mails(x.Owner), d => d.Drives == null ? null : d.Drives.Where(x => keep(d, x)).OrderByDescending(x => x.Used));
             one("drives", "All OneDrives", "Size, files and last activity", (d, x) => true);
             one("drives-unused", "Unused OneDrives", "Nothing opened or changed for " + InactiveDays + " days", (d, x) => !x.LastActivity.HasValue || Older(d, x.LastActivity, InactiveDays));

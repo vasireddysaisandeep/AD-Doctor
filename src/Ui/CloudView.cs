@@ -334,17 +334,20 @@ namespace ADDoctor
                 case CloudChecks.SharePoint:
                     add("Sharing and access", Glyph.Globe, d.SharePoint != null, () => SectionPage.Kv("External sharing", Sharing(d.SharePoint["sharingCapability"].Str), "Guests may reshare", YesNo(d.SharePoint["isResharingByExternalUsersEnabled"].Bool),
                         "Legacy authentication", YesNo(d.SharePoint["isLegacyAuthProtocolsEnabled"].Bool), "Sign out idle sessions", YesNo(d.SharePoint["idleSessionSignOut"]["isEnabled"].Bool)));
-                    add("Sites, fullest first", Glyph.Folder, d.Sites != null, () => Rows(d.Sites.OrderByDescending(x => CloudText.Percent(x.Used, x.Quota)).ThenByDescending(x => x.Used).Select(x => Full(new GridRow(x.Url, x.Owner, CloudText.Size(x.Used),
-                        CloudText.Percent(x.Used, x.Quota) + "%", x.Files.ToString("N0", CultureInfo.CurrentCulture), x.LastActivity.HasValue ? CloudText.Date(x.LastActivity) : "Over 180 days ago"), CloudText.Percent(x.Used, x.Quota))), "No sites.", "Site|2*", "Owner|*", "Size|90", "Used|70", "Files|80", "Last activity|140"));
+                    int unnamed = d.Sites == null || d.NamesHidden ? 0 : d.Sites.Count(x => x.Name == null && string.IsNullOrEmpty(x.Url));
+                    if (sp != null && unnamed > 0)
+                        sp.Children.Add(U.M(U.Banner("Microsoft gives the names of sites only for those the signed-in account can open. " + N(unnamed) + (unnamed == 1 ? " site has" : " sites have") + " no name here. Sign in with an account that is a member or site administrator of them to see it.", Glyph.Info, "InfoBg", "InfoFg"), 0, 0, 0, 14));
+                    add("Sites, fullest first", Glyph.Folder, d.Sites != null, () => Rows(d.Sites.OrderByDescending(x => CloudText.Percent(x.Used, x.Quota)).ThenByDescending(x => x.Used).Select(x => Full(new GridRow(x.Label, string.IsNullOrEmpty(x.Template) ? "-" : x.Template, x.Owner, CloudText.Size(x.Used),
+                        CloudText.Percent(x.Used, x.Quota) + "%", x.Files.ToString("N0", CultureInfo.CurrentCulture), x.LastActivity.HasValue ? CloudText.Date(x.LastActivity) : CloudText.NoActivity), CloudText.Percent(x.Used, x.Quota))), "No sites.", "Site|2*", "Type|130", "Owner|*", "Size|90", "Used|70", "Files|80", "Last activity|140"));
                     break;
                 case CloudChecks.OneDrive:
                     add("OneDrives, fullest first", Glyph.Cloud, d.Drives != null, () => Rows(d.Drives.OrderByDescending(x => CloudText.Percent(x.Used, x.Quota)).Select(x => Full(new GridRow(x.Name, x.Owner, CloudText.Size(x.Used),
-                        CloudText.Percent(x.Used, x.Quota) + "%", x.Files.ToString("N0", CultureInfo.CurrentCulture), x.LastActivity.HasValue ? CloudText.Date(x.LastActivity) : "Over 180 days ago").WithTag(x.Owner), CloudText.Percent(x.Used, x.Quota))), "No OneDrives.", "Name|*", "Owner|1.2*", "Size|90", "Used|70", "Files|80", "Last activity|140"));
+                        CloudText.Percent(x.Used, x.Quota) + "%", x.Files.ToString("N0", CultureInfo.CurrentCulture), x.LastActivity.HasValue ? CloudText.Date(x.LastActivity) : CloudText.NoActivity).WithTag(x.Owner), CloudText.Percent(x.Used, x.Quota))), "No OneDrives.", "Name|*", "Owner|1.2*", "Size|90", "Used|70", "Files|80", "Last activity|140"));
                     break;
                 case CloudChecks.Teams:
                     add("Teams", Glyph.Group, d.Teams != null, () => Rows(d.Teams.Select(t =>
                     {
-                        GridRow r = new GridRow(t.Name, t.Public ? "Public" : "Private", N(t.ActiveOwners), t.InReport ? N(t.Guests) : "-", !t.InReport ? "-" : t.LastActivity.HasValue ? CloudText.Date(t.LastActivity) : "Over 90 days ago", Names(t.OwnerIds));
+                        GridRow r = new GridRow(t.Name, t.Public ? "Public" : "Private", N(t.ActiveOwners), t.InReport ? N(t.Guests) : "-", !t.InReport ? "-" : t.LastActivity.HasValue ? CloudText.Date(t.LastActivity) : CloudText.NoActivity, Names(t.OwnerIds));
                         return t.ActiveOwners == 0 ? r.Sev(Severity.Warning) : r;
                     }), "No teams.", "Team|1.4*", "Access|80", "Active owners|100", "Guests|70", "Last activity|130", "Owners|1.4*"));
                     break;

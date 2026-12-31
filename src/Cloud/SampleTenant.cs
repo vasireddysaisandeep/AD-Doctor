@@ -146,6 +146,8 @@ namespace ADDoctor.Cloud
                 Day(2) + ",s1,https://contoso.sharepoint.com/sites/Finance,\"Fernandez, Patti\",False," + Day(1) + ",18211,300,90,12," + 950 * GB + "," + 1024 * GB + ",Group,patti.fernandez@contoso.com,180\r\n" +
                 Day(2) + ",s2,https://contoso.sharepoint.com/sites/Merger2023,Lee Gu,False,,4022,0,0,0," + 41 * GB + "," + 25600 * GB + ",Team Site,lee.gu@contoso.com,180\r\n" +
                 Day(2) + ",s3,https://contoso.sharepoint.com/sites/HR,Megan Bowen,False," + Day(3) + ",902,40,33,9," + 12 * GB + "," + 25600 * GB + ",Group,megan.bowen@contoso.com,180\r\n";
+            Answers["/sites"] = List(J("{'id':'contoso.sharepoint.com,s1,w1','displayName':'Finance','webUrl':'https://contoso.sharepoint.com/sites/Finance'}"),
+                J("{'id':'contoso.sharepoint.com,s2,w2','displayName':'Merger 2023','webUrl':'https://contoso.sharepoint.com/sites/Merger2023'}"), J("{'id':'contoso.sharepoint.com,s3,w3','displayName':'Human Resources','webUrl':'https://contoso.sharepoint.com/sites/HR'}"));
             Answers["/admin/sharepoint/settings"] = J("{'sharingCapability':'externalUserAndGuestSharing','isResharingByExternalUsersEnabled':true,'isLegacyAuthProtocolsEnabled':true,'deletedUserPersonalSiteRetentionPeriodInDays':30,'idleSessionSignOut':{'isEnabled':false}}");
             FillDirectory();
             Answers["/reports/getTeamsTeamActivityDetail(period='D90')"] = "Report Refresh Date,Team Name,Team Id,Team Type,Last Activity Date,Report Period,Active Users,Active Channels,Guests\r\n" +

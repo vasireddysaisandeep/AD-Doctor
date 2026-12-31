@@ -131,7 +131,8 @@ namespace ADDoctor
             sp.Children.Add(setup);
 
             StackPanel perms = new StackPanel();
-            perms.Children.Add(U.Wrap(U.Dim("These are all the permissions AD Doctor asks for. Each one is read-only, so Microsoft refuses any change made with them.", 12.5)));
+            perms.Children.Add(U.Wrap(U.Dim("These are all the permissions AD Doctor asks for. Each one is read-only, so Microsoft refuses any change made with them. " +
+                "Sites.Read.All would also allow reading files in sites that your account can open; AD Doctor uses it only for the names and addresses of sites.", 12.5)));
             WrapPanel chips = new WrapPanel();
             chips.Margin = new Thickness(0, 10, 0, 0);
             foreach (string s in CloudSession.Scopes) chips.Children.Add(U.Chip(s, null, "Surface2", "Text"));

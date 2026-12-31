@@ -318,9 +318,11 @@ Only explicit entries are listed; an inherited entry is shown once, where it was
 3. Copy the *Application (client) ID* into AD Doctor and enter the tenant's domain name.
 4. Sign in the first time as a Global Administrator and tick *Consent on behalf of your organization*. After that, use an account with only the **Global Reader** and **Reports Reader** roles.
 
-Permissions asked for (delegated): `Directory.Read.All`, `Policy.Read.All`, `AuditLog.Read.All`, `IdentityRiskyUser.Read.All`, `Reports.Read.All`, `SecurityEvents.Read.All`, `ServiceHealth.Read.All`, `SharePointTenantSettings.Read.All`, `DeviceManagementManagedDevices.Read.All`, `DeviceManagementConfiguration.Read.All`, `DeviceManagementServiceConfig.Read.All`, `SecurityAlert.Read.All`, `ExchangeMessageTrace.Read.All`.
+Permissions asked for (delegated): `Directory.Read.All`, `Policy.Read.All`, `AuditLog.Read.All`, `IdentityRiskyUser.Read.All`, `Reports.Read.All`, `SecurityEvents.Read.All`, `ServiceHealth.Read.All`, `SharePointTenantSettings.Read.All`, `DeviceManagementManagedDevices.Read.All`, `DeviceManagementConfiguration.Read.All`, `DeviceManagementServiceConfig.Read.All`, `SecurityAlert.Read.All`, `ExchangeMessageTrace.Read.All`, `Sites.Read.All`.
 
-If you set the app up with an older version, sign in once more as a Global Administrator to approve the last two.
+`Sites.Read.All` gives the names and addresses of SharePoint sites, which Microsoft leaves out of its usage report. It would also allow reading the files in sites that the account can open; AD Doctor never does. Sites that the account can't open show their type and ID.
+
+If you set the app up with an older version, sign in once more as a Global Administrator to approve the last three.
 
 Optional, for failed and quarantined mail under *Email traffic*: Microsoft's message trace has to be switched on once per tenant. An administrator runs this in PowerShell, and it can take a few hours to work:
 
