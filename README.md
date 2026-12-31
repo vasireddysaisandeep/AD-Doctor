@@ -23,7 +23,8 @@ Built by **Parityfox Services LLP**.
 - **Health.** A read-only security and configuration check of the domain, its DCs, replication, privileged access, accounts, Group Policy, security settings, sites and trusts, DNS and DHCP. You get a 0-100 score with a grade, a trend over the last 10 runs, and a card for every finding with the fix and the affected objects.
 - **Compliance.** The Health results mapped to ISO 27001, NIST SP 800-53, NIST CSF 2.0, SOC 2, PCI DSS v4, HIPAA, CERT-In, GDPR and DPDP, control by control, with a PDF, HTML or CSV export.
 - **Activity.** Sign-ins, failed sign-ins, lockouts and every change in the whole domain for the last 24 hours, 7 days or 30 days, with who did it and from where.
-- **Reports.** 50 ready-made lists over the whole domain: users, passwords, admin accounts, groups, computers, OUs, contacts, printers and security. Filter them and export them as a PDF report, a web page or a CSV file.
+- **Insights.** One dashboard each for passwords, admin accounts and the domain policy (current values, what changed and when), and a map of which Group Policy is linked to which OU.
+- **Reports.** 81 ready-made lists over the whole domain: users, passwords, admin accounts, groups, computers, OUs, Group Policy, contacts, printers, security and deleted objects. Each has a chart and an OU filter. Export them as a PDF report, a web page or a CSV file.
 - **Object view.** Full detail for any user, computer, group or GPO: issue cards with one-click fixes, logon data from every DC, nested membership, applied GPOs, lockout sources, change history, BitLocker keys and every attribute decoded.
 - **Delegation.** Who can do what in the domain, decoded into readable permissions, with sensitive rights highlighted and groups expandable to the people in them.
 - **DNS and DHCP.** Servers, zones, records, scavenging and forwarders; DHCP servers, scopes, leases, reservations, failover and options. Read and manage them without RSAT.
@@ -78,7 +79,7 @@ With *On-premises* or *Hybrid*, AD Doctor connects to the domain of the PC it ru
 - the **On-premises / Cloud / Hybrid** menu switch
 - the **Light / Dark / System** theme switch. *System* follows Windows and switches live, and your choice is remembered.
 
-The sidebar holds **Dashboard, Health, Activity, Reports, Users, Computers, Groups, Group Policy, DHCP, DNS, Delegation** and **Microsoft 365**, followed by the quick lists. *On-premises* leaves out Microsoft 365, and *Cloud* shows only the [Microsoft 365 sections](#microsoft-365). It can collapse to a narrow rail of icons.
+The sidebar holds **Dashboard, Health, Activity, Insights, Reports, Users, Computers, Groups, Group Policy, DHCP, DNS, Delegation** and **Microsoft 365**, followed by the quick lists. *On-premises* leaves out Microsoft 365, and *Cloud* shows only the [Microsoft 365 sections](#microsoft-365). It can collapse to a narrow rail of icons.
 
 Just above the domain name, the mode button always shows whether AD Doctor is in **Read-only** (amber, with a lock) or **Full access**. Click it to switch. Started with `/readonly`, it stays on Read-only.
 
@@ -189,25 +190,46 @@ Good to know:
 - Up to 20,000 events of each kind (100,000 successful sign-ins) are read per DC, newest first. A note says from when on the list is complete.
 - Values of changed attributes are not shown, except for names and descriptions, because an attribute can hold a password.
 
-## Reports
+## Insights
 
-**Reports** lists objects from the whole domain, without the 1,000-row limit of the search. Pick a report, filter it, double-click a row to open the object, or choose **Export** for a PDF, HTML or CSV file. The CSV file, and *Show all columns* in the HTML file, also have what doesn't fit on the screen, such as e-mail, location and distinguished name. Reports are read-only.
+**Insights** reads the directory, not the event logs, so it works without auditing. It is read-only. Click a number to open the matching report, or a row to open the object.
 
-| Category | Reports |
+| Section | What's on it |
 |---|---|
-| Users | All, recently created, about to expire, expired, inactive for 90 days, never signed in, disabled, locked out, without a manager, without an e-mail address, service accounts |
-| Passwords | Details of all users, about to expire, expired, recently changed, older than 180 days, never expires, not required, reversible encryption |
-| Admin accounts | All (nested groups included), with old passwords, inactive |
-| Groups | All, without a manager, empty, security, distribution, recently created |
-| Computers | All, servers, inactive, disabled, unsupported operating systems, recently joined, trusted for delegation |
-| Organizational units | All with their contents, empty, not protected from deletion, blocking inheritance, with linked GPOs |
-| Contacts | All, without e-mail or phone, recently changed, who are managers |
-| Printers | All published printers, color, black-and-white, recently changed |
-| Security | Accounts without AES encryption, who can copy all passwords (DCSync) |
+| Passwords | Expired, about to end, never expiring and old passwords of all enabled accounts, how many end on each of the next 30 days, and the ones that end next |
+| Admins | Everyone in the built-in admin groups, what to look at for each (old password, no sign-in, service account, no pre-authentication), and who was added or removed in the last 90 days |
+| Domain policy | Each password, lockout and join setting with a suggested value and the date it last changed, fine-grained policies, and Group Policies changed in the last 30 days |
+| OU and GPO map | The OU tree with the policies linked to each OU. Choose an OU to see every policy that reaches it, in winning order, with enforced links and blocked inheritance taken into account |
 
 Good to know:
 
-- *Last sign-in* comes from an attribute that domain controllers share only every 9 to 14 days, so it can be two weeks behind. The object view asks every DC for the exact time.
+- The directory stores when a policy setting changed, but not its old value. AD Doctor remembers the values in its own settings file and shows the difference the next time you open the page.
+- *See who did it* opens **Activity**, because only the event logs know who made a change.
+- The map does not evaluate security filtering or site links for an OU. The *Applied GPOs* view of a user or computer does.
+
+## Reports
+
+**Reports** lists objects from the whole domain, without the 1,000-row limit of the search. Pick a report, filter it by text or by OU, double-click a row to open the object, or choose **Export** for a PDF, HTML or CSV file. The chart beside the list counts the rows by a column of your choice; click a bar to see only those rows. The CSV file, and *Show all columns* in the HTML file, also have what doesn't fit on the screen, such as e-mail, location and distinguished name. Reports are read-only.
+
+| Category | Reports |
+|---|---|
+| Users | All, recently created, about to expire, expired, inactive for 90 days, never signed in, disabled, locked out, without a manager, without an e-mail address, service accounts, recently changed, smart card required, no Kerberos pre-authentication, SID history, exact last sign-in, limited to certain hours or computers |
+| Passwords | Details of all users, about to expire, expired, recently changed, older than 180 days, never expires, not required, reversible encryption, must change, can't change |
+| Admin accounts | All (nested groups included), with old passwords, inactive, recently added or removed |
+| Groups | All, without a manager, empty, security, distribution, recently created or changed, all memberships, nested groups, with a disabled manager |
+| Computers | All, servers, inactive, disabled, unsupported operating systems, recently joined, trusted for delegation, never signed in, old computer passwords, BitLocker keys stored or missing, LAPS coverage |
+| Organizational units | All with their contents, empty, not protected from deletion, blocking inheritance, with linked GPOs |
+| Group Policy | All, all links, not linked, switched off, recently changed, with a WMI filter |
+| Contacts | All, without e-mail or phone, recently changed, who are managers |
+| Printers | All published printers, color, black-and-white, recently changed |
+| Security | Accounts without AES encryption, who can copy all passwords (DCSync), trusts, fine-grained password policies |
+| Deleted objects | All, users, groups, computers, OUs and GPOs |
+
+Good to know:
+
+- *Last sign-in* comes from an attribute that domain controllers share only every 9 to 14 days, so it can be two weeks behind. The object view and the report *Exact last sign-in* ask every DC for the exact time.
+- The BitLocker and LAPS reports show only whether a key or password is stored and its date, never the secret itself.
+- By default only administrators can see deleted objects.
 - Text that Excel would run as a formula gets an apostrophe in front in the CSV file.
 - In a PDF, a text longer than 12 lines is shortened. The report says so when it happens.
 
@@ -375,8 +397,9 @@ Available in *Full access* mode:
 
 | Feature | What's needed |
 |---|---|
-| Dashboard, Reports, object view, Delegation | Any domain user (read access) |
-| LAPS and PSO details | Delegated read rights |
+| Dashboard, Insights, Reports, object view, Delegation | Any domain user (read access) |
+| LAPS and fine-grained policy details, also in Insights and Reports | Delegated read rights |
+| Deleted objects | Domain Admins by default |
 | BitLocker recovery keys | Read access to `msFVE-RecoveryInformation` (Domain Admins by default) |
 | BitLocker live status | Device online, WMI/RPC (port 135) reachable, local admin on the device |
 | Device card (signed-in and last user) | Same as BitLocker live status. If the device can't be reached, the last user comes from Kerberos events (4768) on the DCs, which needs Event Log Readers and "Audit Kerberos Authentication Service" |
@@ -410,7 +433,7 @@ Open an issue with what you clicked, what you expected and what happened. For He
 
 - Each object view tab is a class that implements `IDetailPage` (`src\Ui\Pages.cs`). Write the class and add it to `PageRegistry.Pages`.
 - Dashboard data comes from `DashboardService` and is drawn by `DashboardView`. The charts in `Charts.cs` take any list of `DashItem`.
-- Reports are defined in `src\ReportService.cs`: a title, the columns, an LDAP filter and a rule. `tests\run-report-tests.bat` checks them without a domain.
+- Reports are defined in `src\ReportService.cs` and `src\ReportsMore.cs`: a title, the columns, an LDAP filter and a rule. `tests\run-report-tests.bat` checks them without a domain.
 - Activity: the event log queries are in `src\ActivityService.cs`, and the rules that turn events into lines are in `src\ActivityModel.cs`. `tests\run-activity-tests.bat` checks the rules without a domain.
 - Health checks are collected in `src\Audit` and `src\Network\NetChecks.cs`. Each finding has a stable ID that `src\Compliance\Frameworks.cs` maps to framework controls.
 - Microsoft 365 checks are in `src\Cloud\CloudChecks.cs`. Add the data to `CloudCollector.cs`, an example to `SampleTenant.cs`, and the finding's ID to `tests\CloudTests.cs`; `tests\run-tests.bat` runs the tests.
@@ -447,6 +470,8 @@ src/
     DhcpService.cs      DHCP servers, scopes, leases, reservations, failover, changes
     NetChecks.cs        DNS and DHCP findings
   ActivityService.cs    reads the Security logs of all DCs for the Activity page
+  ReportsMore.cs        more reports: links, trusts, deleted objects, BitLocker, LAPS
+  InsightService.cs     passwords, admins, domain policy and GPO map for the Insights page
   ActivityModel.cs      turns events into sign-ins, lockouts and changes
   Audit/
     AuditCollector.cs   read-only health check over LDAP, WMI and SYSVOL
@@ -476,8 +501,9 @@ src/
     CloudView.cs        Microsoft 365 results
     CloudInsights.cs    Microsoft 365 activity sections
     TrendChart.cs       line chart over days
-    SectionPage.cs      page with a section menu, shared by DNS, DHCP, Activity, Reports and Microsoft 365
+    SectionPage.cs      page with a section menu, shared by DNS, DHCP, Activity, Insights, Reports and Microsoft 365
     ActivityView.cs     Activity page
+    InsightsView.cs     Insights page
     ReportsView.cs      Reports page
     ExportFile.cs       Export button and menu for any table
     NetDialogs.cs       zone/scope picker, new record, new reservation

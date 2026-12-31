@@ -14,7 +14,7 @@ namespace ADDoctor
     /// <summary>GPO inventory, link/precedence simulation, filtering checks and SYSVOL consistency.</summary>
     public static class GpoAnalyzer
     {
-        class LinkHolder
+        public class LinkHolder
         {
             public string Dn;
             public string Name;
@@ -237,24 +237,8 @@ namespace ADDoctor
                 cur = AdDecode.ParentDn(cur);
             }
 
-            List<GpoLink> normal = new List<GpoLink>();          // in processing order (lowest precedence first)
-            List<GpoLink> enforcedPrecedence = new List<GpoLink>(); // highest precedence first
             List<string> blockedAt = new List<string>();
-            foreach (string dn in chain)
-            {
-                LinkHolder h;
-                if (!holders.TryGetValue(dn, out h)) continue;
-                if (h.BlockInheritance) { normal.Clear(); blockedAt.Add(h.Name); }
-                List<GpoLink> enf = new List<GpoLink>();
-                foreach (GpoLink l in h.Links)
-                {
-                    if (l.Enforced) enf.Add(l); else normal.Add(l);
-                }
-                enf.Sort(delegate (GpoLink a, GpoLink b) { return a.LinkOrder.CompareTo(b.LinkOrder); });
-                enforcedPrecedence.AddRange(enf);
-            }
-            List<GpoLink> precedence = new List<GpoLink>(enforcedPrecedence);
-            for (int i = normal.Count - 1; i >= 0; i--) precedence.Add(normal[i]);
+            List<GpoLink> precedence = Precedence(chain, holders, blockedAt);
 
             HashSet<string> sidSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (SecurityIdentifier s in targetSids) sidSet.Add(s.Value);
@@ -464,6 +448,35 @@ namespace ADDoctor
             d.AddSummary("SYSVOL path", g.FileSysPath);
             d.AddSummary("DN", dn);
             return d;
+        }
+
+        /// <summary>The links that reach the last container of the chain (domain first), the winning one first.</summary>
+        public static List<GpoLink> Precedence(List<string> chain, Dictionary<string, LinkHolder> holders, List<string> blockedAt)
+        {
+            List<GpoLink> normal = new List<GpoLink>();          // in processing order (lowest precedence first)
+            List<GpoLink> precedence = new List<GpoLink>();      // highest precedence first; enforced links win
+            foreach (string dn in chain)
+            {
+                LinkHolder h;
+                if (!holders.TryGetValue(dn, out h)) continue;
+                if (h.BlockInheritance) { normal.Clear(); blockedAt.Add(h.Name); }
+                List<GpoLink> enf = new List<GpoLink>();
+                foreach (GpoLink l in h.Links)
+                {
+                    if (l.Enforced) enf.Add(l); else normal.Add(l);
+                }
+                enf.Sort(delegate (GpoLink a, GpoLink b) { return a.LinkOrder.CompareTo(b.LinkOrder); });
+                precedence.AddRange(enf);
+            }
+            for (int i = normal.Count - 1; i >= 0; i--) precedence.Add(normal[i]);
+            return precedence;
+        }
+
+        /// <summary>Every container with a link or blocked inheritance: the domain, OUs and sites.</summary>
+        internal static Dictionary<string, LinkHolder> Holders(AdConnection c)
+        {
+            LoadAll(c, false);
+            lock (CacheLock) return cacheHolders;
         }
 
         /// <summary>Links (on domain, OUs or sites) that point at GPOs which no longer exist.</summary>
