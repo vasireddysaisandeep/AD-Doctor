@@ -20,7 +20,7 @@
     <DisplayName>AD Doctor</DisplayName>
     <PublisherDisplayName>PARITYFOX SERVICES LLP</PublisherDisplayName>
     <Logo>Images\StoreLogo.png</Logo>
-    <Description>Active Directory troubleshooting and health checks.</Description>
+    <Description>Active Directory and Microsoft 365 troubleshooting and health checks.</Description>
   </Properties>
 
   <Dependencies>
@@ -35,7 +35,7 @@
     <Application Id="ADDoctor" Executable="ADDoctor.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="AD Doctor"
-        Description="Active Directory troubleshooting and health checks."
+        Description="Active Directory and Microsoft 365 troubleshooting and health checks."
         BackgroundColor="transparent"
         Square150x150Logo="Images\Square150x150Logo.png"
         Square44x44Logo="Images\Square44x44Logo.png">
