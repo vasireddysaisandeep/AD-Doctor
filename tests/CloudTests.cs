@@ -41,6 +41,26 @@ static class CloudTests
     static Finding Find(CloudData d, string id) { return d.Findings.FirstOrDefault(f => f.Id == "M365-" + id); }
     static CloudUser User(CloudData d, string start) { return d.Users.First(u => u.Upn.StartsWith(start)); }
 
+    /// <summary>The report's own type wins. Without it, only a blocked account with a mailbox and no license counts as shared.</summary>
+    static void SharedMailboxes()
+    {
+        const string report = "/reports/getMailboxUsageDetail(period='D180')";
+        SampleTenant t = new SampleTenant();
+        string[] lines = t.Answers[report].Split(new string[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries);
+        t.Answers[report] = lines[0] + ",Recipient Type\r\n" + string.Join("\r\n", lines.Skip(1).Select(l => l + (l.Contains("isaiah") || l.Contains("grady") ? ",Shared" : ",User")).ToArray()) + "\r\n";
+        CloudData d = Read(t);
+        Check(User(d, "isaiah").Shared && CloudChecks.ForUser(d, User(d, "isaiah")).Count == 0, "licensed shared mailbox");
+        Check(User(d, "grady").Shared && User(d, "grady").Enabled && CloudChecks.ForUser(d, User(d, "grady")).Any(f => f.Id.EndsWith("NO-MFA")), "a shared mailbox that can sign in still needs MFA");
+        List<Finding> info = CloudChecks.ForUser(d, User(d, "info@"));
+        Check(!User(d, "info@").Shared && info.Count(f => f.Id.EndsWith("DISABLED") && f.Severity == "Low") == 1, "the report says it is a person");
+        Check(Find(d, "LICENSE-DISABLED") == null, "a shared mailbox may keep its license");
+
+        t = new SampleTenant(); t.Answers.Remove(report);
+        d = Read(t);
+        Check(!User(d, "info@").Shared && CloudChecks.ForUser(d, User(d, "info@")).First().Severity == "Low", "blocked without a license is not urgent when mailboxes can't be read");
+        Check(User(d, "adele").LastUse.HasValue, "last use comes from the usage reports");
+    }
+
     static int Main()
     {
         if (Environment.GetCommandLineArgs().Contains("/list"))
@@ -215,6 +235,10 @@ static class CloudTests
         CloudData d = Read(new SampleTenant());
         Func<string, string> ids = who => string.Join(",", CloudChecks.ForUser(d, User(d, who)).Select(f => f.Id.Substring(7)));
         Check(ids("isaiah") == "DISABLED", "disabled user: " + ids("isaiah"));
+        Check(User(d, "info@").Shared && ids("info@") == "", "a shared mailbox with blocked sign-in is fine: " + ids("info@"));
+        Check(Names(d, "users-disabled") == "Isaiah Langer" && Names(d, "mailboxes-shared") == "Info", "blocked users and shared mailboxes: " + Names(d, "users-disabled") + " / " + Names(d, "mailboxes-shared"));
+        Check(!d.Users.Any(u => u.Shared && u.Upn != "info@contoso.com"), "nobody else is a shared mailbox");
+        SharedMailboxes();
         Check(ids("adm-megan") == "", "an admin account without a license is fine: " + ids("adm-megan"));
         Check(ids("lee.gu") == "RISK", "risky user: " + ids("lee.gu"));
         Check(ids("megan") == "MAILBOX-FULL", "full mailbox: " + ids("megan"));
@@ -309,7 +333,7 @@ static class CloudTests
             catch (Exception ex) { Check(false, "reports without " + key + ": " + ex.Message); }
         }
 
-        Check(Names(d, "users-nogroup") == "Admin (Megan Bowen),Admin (old MSP)", "in no group: " + Names(d, "users-nogroup"));
+        Check(Names(d, "users-nogroup") == "Admin (Megan Bowen),Admin (old MSP),Info", "in no group: " + Names(d, "users-nogroup"));
         Check(Names(d, "users-badmanager") == "Nestor Wilke", "blocked manager: " + Names(d, "users-badmanager"));
         Check(Names(d, "users-new") == "Nestor Wilke", "new users: " + Names(d, "users-new"));
         Check(Names(d, "admins-nomfa") == "Admin (old MSP)" && Names(d, "mfa-weak") == "Alex Wilber" && Names(d, "mfa-passwordless") == "Lee Gu", "MFA reports");

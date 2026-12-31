@@ -233,7 +233,7 @@ namespace ADDoctor.Cloud
 
             if (d.SignInsRead)
             {
-                List<CloudUser> stale = on.Where(u => !u.Guest && !admins.Contains(u.Id) && Stale(d, u)).ToList();
+                List<CloudUser> stale = on.Where(u => !u.Guest && !u.Shared && !admins.Contains(u.Id) && Stale(d, u)).ToList();
                 if (stale.Count > 0)
                     s.Add("USER-STALE", "Medium", Entra, Count(stale.Count, "active user hasn't", "active users haven't") + " signed in for " + StaleDays + " days",
                         "Unused accounts are easy targets, and their licenses cost money.", Steps("Confirm with the manager or HR that the account isn't needed.", "Block sign-in (for synced users, disable the account in Active Directory).",
@@ -308,7 +308,7 @@ namespace ADDoctor.Cloud
                 s.Add("LICENSE-ERRORS", "High", Licenses, Count(errors.Count, "user has", "users have") + " a license that couldn't be assigned", "Group-based licensing failed for these users, so they are missing apps or services.",
                     Steps("Microsoft 365 admin center > Billing > Licenses shows the errors per product.", LicenseFix("CountViolation") + " (CountViolation)", LicenseFix("MutuallyExclusiveViolation") + " (MutuallyExclusiveViolation)",
                         LicenseFix("ProhibitedInUsageLocationViolation") + " (ProhibitedInUsageLocationViolation)", "Then open the user's Licenses page and choose Reprocess."), errors.Select(u => u.Upn + " (" + u.LicenseErrors[0] + ")"));
-            List<CloudUser> wasted = d.Users.Where(u => !u.Enabled && u.SkuIds.Count > 0).ToList();
+            List<CloudUser> wasted = d.Users.Where(u => !u.Enabled && !u.Shared && u.SkuIds.Count > 0).ToList();
             if (wasted.Count > 0)
                 s.Add("LICENSE-DISABLED", "Low", Licenses, Count(wasted.Count, "disabled user still has", "disabled users still have") + " licenses", "Paid licenses may be going to accounts nobody can use.",
                     "If the mailbox must stay, convert it to a shared mailbox first (no license needed up to 50 GB without archive or litigation hold). Then remove the licenses.",
@@ -524,7 +524,10 @@ namespace ADDoctor.Cloud
         public static List<Finding> ForUser(CloudData d, CloudUser u)
         {
             Sink s = new Sink();
-            if (!u.Enabled)
+            if (!u.Enabled && !u.Shared && !u.Guest && u.SkuIds.Count == 0)
+                s.Add("U-DISABLED", "Low", Entra, "Sign-in is blocked, no license", "This is normal for a shared mailbox, a meeting room or someone who has left.",
+                    "Only if a person should use this account: " + (u.Synced ? "enable it in Active Directory, run a directory sync" : "Microsoft 365 admin center > Users > Active users > the user > Unblock sign-in") + ", then assign a license.", null);
+            else if (!u.Enabled && !u.Shared)
                 s.Add("U-DISABLED", "Critical", Entra, "Sign-in is blocked", "The account is disabled, so the user can't open anything in Microsoft 365.",
                     u.Synced ? "The account is synced: enable it in Active Directory, then run a directory sync." : "Microsoft 365 admin center > Users > Active users > the user > Unblock sign-in.", null);
             UserSignIns(d, u, s);
@@ -535,13 +538,13 @@ namespace ADDoctor.Cloud
                 s.Add("U-SYNC", "High", Entra, "Directory sync reports an error", string.Join("\n", u.SyncErrors.ToArray()), "Find the other object in Active Directory that uses the same value, correct it, and run Start-ADSyncSyncCycle -PolicyType Delta.", null);
             foreach (string e in u.LicenseErrors.Distinct())
                 s.Add("U-LICENSE-ERROR", "High", Licenses, "A license couldn't be assigned (" + e + ")", "The user is missing the services of this license.", LicenseFix(e), null);
-            if (u.SkuIds.Count == 0 && !u.Guest && u.Enabled && u.Roles.Count == 0)   // admin-only accounts need none
+            if (u.SkuIds.Count == 0 && !u.Guest && !u.Shared && u.Enabled && u.Roles.Count == 0)   // admin-only accounts need none
                 s.Add("U-NO-LICENSE", "High", Licenses, "No license is assigned", "Without a license the user has no mailbox, OneDrive, Teams or Office apps. This is normal for service accounts.",
                     (string.IsNullOrEmpty(u.UsageLocation) ? "Set a usage location first; none is set. Then: " : "") + "Microsoft 365 admin center > Users > the user > Licenses and apps.", null);
             if (d.Skus != null)
                 foreach (CloudSku k in d.Skus.Where(x => u.SkuIds.Contains(x.Id) && x.Suspended > 0 && x.Enabled == 0))
                     s.Add("U-SKU", "High", Licenses, k.Name + " is suspended", "The subscription behind this license has expired, so its services are switched off.", "Renew it under Billing > Your products, or give the user another license.", null);
-            if (u.MfaCapable == false && !u.Guest)
+            if (u.MfaCapable == false && !u.Guest && u.Enabled)
                 s.Add("U-NO-MFA", u.Roles.Count > 0 ? "Critical" : "Medium", Entra, "No MFA method that can be used", "If a policy requires MFA, the user can't finish signing in" + (u.Roles.Count > 0 ? ". The account also holds admin roles." : "."),
                     "Entra admin center > Users > the user > Authentication methods > Add Temporary Access Pass. The user signs in with it and registers at https://aka.ms/mfasetup.", null);
             if (u.Mailbox != null)
@@ -558,7 +561,7 @@ namespace ADDoctor.Cloud
                     s.Add("U-DEV", "Medium", Intune, v.Name + " isn't compliant", "Conditional Access may block the user on this device. Last check-in: " + CloudText.Date(v.LastSync) + ".",
                         "Intune admin center > Devices > " + v.Name + " > Device compliance shows the setting that fails. Fix it, then sync from Company Portal.", null);
             }
-            if (d.SignInsRead && u.Enabled && Stale(d, u))
+            if (d.SignInsRead && u.Enabled && !u.Shared && Stale(d, u))
                 s.Add("U-STALE", "Low", Entra, u.LastSignIn.HasValue ? "No sign-in since " + CloudText.Date(u.LastSignIn) : "The user has never signed in", "The account may not be needed any more.", "Confirm with the manager, then block sign-in and remove the licenses.", null);
             return s.List.OrderBy(f => Array.IndexOf(Order, f.Severity)).ToList();
         }

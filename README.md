@@ -333,7 +333,8 @@ New-MgServicePrincipal -AppId 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373
 
 ### Good to know
 
-- Sign-ins, last sign-in dates and MFA registration need Entra ID P1, and risky users need P2. Without the license they are listed under *Not collected*.
+- Sign-ins, last sign-in dates and MFA registration need Entra ID P1, and risky users need P2. Without the license they are listed under *Not collected*, and *Find a user* shows the last use of mail, Teams, OneDrive or SharePoint instead of the last sign-in.
+- Shared mailboxes are not reported for blocked sign-in, because that is normal for them. When Microsoft's mailbox report doesn't say which mailboxes are shared, a blocked account that has a mailbox but no license counts as one.
 - Mailbox, OneDrive, SharePoint and Teams usage comes from Microsoft's reports, which are about two days behind.
 - Large tenants: the newest 20,000 sign-ins, 20,000 audit events and 50,000 messages are read. *Not collected* says when there were more.
 - Mailbox forwarding rules of other people can't be read with a read-only sign-in. New ones show up under *Security alerts* if Defender reports them.
