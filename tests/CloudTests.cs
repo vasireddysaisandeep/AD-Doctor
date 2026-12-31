@@ -389,6 +389,31 @@ static class CloudTests
     static List<CloudReportRow> Rows(CloudData d, string id) { return CloudReports.Find(id).Run(d); }
     static string Names(CloudData d, string id) { return string.Join(",", Rows(d, id).Select(r => r.Text(0)).ToArray()); }
 
+    /// <summary>A click on a number or a part of a chart opens exactly the rows it counted.</summary>
+    static void Dashboards(CloudData d, CloudData empty)
+    {
+        foreach (string s in CloudDashboards.Sections)
+        {
+            Dashboard b = CloudDashboards.Make(d, s);
+            Check(b.Any && b.Readings.Count == 4 && b.Tiles.Count >= 2 && b.Charts.Count >= 2, s + ": " + b.Readings.Count + " readings, " + b.Tiles.Count + " tiles, " + b.Charts.Count + " charts");
+            Check(b.Readings.Concat(b.Tiles).All(n => n.Value != "-" && n.Sub.IndexOf('-') != 0), s + ": every number is known in the sample");
+            Check(!CloudDashboards.Make(empty, s).Any, s + ": nothing read means nothing shown");
+            foreach (DashNumber n in b.Readings.Concat(b.Tiles).Concat(b.Lists).Where(n => n.Pick != null)) Check(Picked(d, n.Pick) >= 0, s + ", " + n.Label);
+            foreach (DashNumber n in b.Lists) Check(n.Value == Picked(d, n.Pick).ToString("N0"), s + ", " + n.Label + " counts its list");
+            foreach (DashChart c in b.Charts)
+            {
+                Check(c.Slices.Count > 0 && c.Slices.Count <= 6 && c.Slices.Select(x => x.Label).Distinct().Count() == c.Slices.Count, s + ", " + c.Title + ": parts");
+                if (!c.Bars) Check(c.Slices.Sum(x => x.Count) == CloudReports.Find(c.Slices[0].Pick.Report).Count(d), s + ", " + c.Title + ": the parts add up");
+                foreach (DashSlice x in c.Slices) if (!c.Bars) Check(Picked(d, x.Pick) == x.Count, s + ", " + c.Title + ", " + x.Label + ": " + x.Count + " counted, " + Picked(d, x.Pick) + " listed");
+                    else Check(Picked(d, x.Pick) > 0, s + ", " + c.Title + ", " + x.Label + ": opens something");
+            }
+        }
+        Dashboard entra = CloudDashboards.Make(d, "Entra ID");
+        Check(entra.Readings[0].Value == "80%" && entra.Tiles[0].Value == "16" && entra.Tiles[0].Sub == "14 can sign in", "Entra ID: " + entra.Readings[0].Value + ", " + entra.Tiles[0].Value + ", " + entra.Tiles[0].Sub);
+    }
+
+    static int Picked(CloudData d, DashPick p) { return CloudReports.Find(p.Report).Items(d).Count(x => p.Only == null || p.Only(d, x)); }
+
     /// <summary>Every report runs on full, partial and empty data, and the ones that need care list the right things.</summary>
     static void Reports()
     {
@@ -414,7 +439,10 @@ static class CloudTests
             CloudData part = Read(t);
             try { foreach (CloudReport r in CloudReports.All) { List<CloudReportRow> rows = r.Run(part); if (rows != null) foreach (CloudReportRow x in rows) for (int i = 0; i < r.Columns.Length; i++) x.Text(i); } CloudReports.BirdsEye(part); }
             catch (Exception ex) { Check(false, "reports without " + key + ": " + ex.Message); }
+            try { foreach (string s in CloudDashboards.Sections) CloudDashboards.Make(part, s); }
+            catch (Exception ex) { Check(false, "dashboards without " + key + ": " + ex.Message); }
         }
+        Dashboards(d, empty);
 
         Check(Names(d, "users-nogroup") == "Admin (Megan Bowen),Admin (old MSP),Info", "in no group: " + Names(d, "users-nogroup"));
         Check(Names(d, "users-badmanager") == "Nestor Wilke", "blocked manager: " + Names(d, "users-badmanager"));

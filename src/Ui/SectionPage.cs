@@ -156,6 +156,20 @@ namespace ADDoctor
             }
         }
 
+        double mark;
+        /// <summary>Remembers how far the page is scrolled, before something on it opens.</summary>
+        public void Mark(string section) { if (host.Content == body && Current == section) mark = body.VerticalOffset; }
+
+        /// <summary>Shows a section where it was left.</summary>
+        public void BackTo(string section)
+        {
+            double y = mark;
+            Show(section);
+            if (host.Content != body) return;
+            body.UpdateLayout();
+            body.ScrollToVerticalOffset(y);
+        }
+
         /// <summary>Re-renders the current section (after a change or a reload).</summary>
         public void Refresh() { if (Current != null) Show(Current); }
 

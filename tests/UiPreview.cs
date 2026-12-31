@@ -103,6 +103,14 @@ namespace ADDoctor
                 SectionPage cloudPage = (SectionPage)typeof(CloudView).GetField("page", Any).GetValue(cloudView);
                 cloudPage.Show("Overview"); Save("m365-overview", 1520, 2100);
                 foreach (string s in CloudInsights.Sections) { cloudPage.Show(s); Save("m365-" + s.ToLowerInvariant().Replace(' ', '-'), 1520, 1700); }
+                foreach (string s in CloudView.Sections)
+                    if (Array.IndexOf(CloudInsights.Sections, s) < 0 && s != "Overview" && s != CloudReportsView.Section) { cloudPage.Show(s); Save("m365-" + s.ToLowerInvariant().Replace(' ', '-'), 1520, 1700); }
+                if (!dark) { cloudPage.Show("Entra ID"); Save("m365-entra-laptop", 1024, 640); }
+                // what a click opens: a part of a chart, a finding, and all of them
+                CloudDash dash = (CloudDash)typeof(CloudView).GetField("dash", Any).GetValue(cloudView);
+                cloudPage.Show("Entra ID");
+                dash.OpenList(ADDoctor.Cloud.CloudDashboards.Make((ADDoctor.Cloud.CloudData)typeof(CloudView).GetField("d", Any).GetValue(cloudView), "Entra ID").Charts[0].Slices[1].Pick); Save("m365-click-chart", 1520, 940);
+                cloudPage.Show("Exchange"); dash.OpenFinding("*"); Save("m365-click-findings", 1520, 940);
                 cloudPage.Show(CloudReportsView.Section); Save("m365-reports", 1520, 1700);
                 object cloudReports = typeof(CloudView).GetField("reports", Any).GetValue(cloudView);
                 foreach (string id in new string[] { "users", "mfa", "groups", "lic-assigned", "audit" })

@@ -13,6 +13,7 @@ namespace ADDoctor
     {
         public string Label;
         public int Count;
+        public string Text;      // shown instead of the number, e.g. a size
         public string Color;     // hex, e.g. #2EA043
         public string ListKey;
         public Severity Severity;

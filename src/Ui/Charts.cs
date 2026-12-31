@@ -165,10 +165,13 @@ namespace ADDoctor
                 DashItem local = i;
                 StackPanel row = new StackPanel();
                 DockPanel top = new DockPanel();
-                TextBlock count = U.Text(i.Count.ToString("N0", CultureInfo.CurrentCulture), 12.5, FontWeights.SemiBold, "Text");
+                TextBlock count = U.Text(i.Text ?? i.Count.ToString("N0", CultureInfo.CurrentCulture), 12.5, FontWeights.SemiBold, "Text");
                 DockPanel.SetDock(count, Dock.Right);
                 top.Children.Add(count);
-                top.Children.Add(U.Trim(U.Text(i.Label, 12.5, FontWeights.Normal, "Text")));
+                TextBlock name = U.Trim(U.Text(i.Label, 12.5, FontWeights.Normal, "Text"));
+                name.Margin = new Thickness(0, 0, 10, 0);
+                name.ToolTip = i.Label;
+                top.Children.Add(name);
                 Grid track = new Grid();
                 track.Height = 8;
                 track.Margin = new Thickness(0, 5, 0, 0);
@@ -333,6 +336,7 @@ namespace ADDoctor
         {
             public string Label, Top, Tip;
             public bool Highlight;
+            public Action Click;
             public List<DashItem> Parts = new List<DashItem>();
             public int Total { get { int t = 0; foreach (DashItem p in Parts) t += p.Count; return t; } }
         }
@@ -394,6 +398,13 @@ namespace ADDoctor
                     for (int k = 0; k < parts.Count; k++) parts[k].Height = Math.Max(2, h * shown[k].Count / Math.Max(1, total));
                 };
                 slot.Children.Add(stack);
+                if (c.Click != null && total > 0)
+                {
+                    slot.Cursor = Cursors.Hand;
+                    slot.MouseEnter += delegate { slot.SetResourceReference(Panel.BackgroundProperty, "Hover"); };
+                    slot.MouseLeave += delegate { slot.Background = Brushes.Transparent; };
+                    slot.MouseLeftButtonUp += delegate { c.Click(); };
+                }
                 g.Children.Add(slot);
 
                 TextBlock lab = U.Dim(c.Label ?? "", 11);
