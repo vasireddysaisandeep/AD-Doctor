@@ -35,13 +35,13 @@ Built by **Parityfox Services LLP**.
 - **Object view.** Full detail for any user, computer, group or GPO: issue cards with one-click fixes, logon data from every DC, nested membership, applied GPOs, lockout sources, change history, BitLocker keys and every attribute decoded.
 - **Delegation.** Who can do what in the domain, decoded into readable permissions, with sensitive rights highlighted and groups expandable to the people in them.
 - **DNS and DHCP.** Servers, zones, records, scavenging and forwarders; DHCP servers, scopes, leases, reservations, failover and options. Read and manage them without RSAT.
-- **Microsoft 365.** A read-only check of Entra ID, Exchange, SharePoint, OneDrive, Teams and Intune. Every finding has the steps to fix it, and *Find a user* shows everything that is wrong with one account. Each service has its own dashboard, and a click on a number or a chart opens the list behind it. It also shows what happens in the tenant: sign-ins, admin changes, usage, mail flow, external sharing and Defender alerts.
+- **Microsoft 365.** A read-only check of Entra ID, Exchange, SharePoint, OneDrive, Teams and Intune. Every finding has the steps to fix it, and *Find a user* shows everything that is wrong with one account. Each service has its own dashboard, and a click on a number or a chart opens the list behind it. It also shows what happens in the tenant: sign-ins, admin changes, usage, mail flow, external sharing and Defender alerts. Save several tenants, for example one per customer, and [switch between them](#more-than-one-tenant); pages stay usable while a tenant is read again.
 - **Safe changes.** Every change asks first and is written to an action log. Switch to **Read-only** with the mode button at the bottom of the sidebar for a view with no fix actions at all, or start it with `/readonly` to lock that in for helpdesk use.
 - **Modern UI.** WPF with Fluent icons, sharp on high-DPI screens, Light and Dark themes that can follow Windows.
 
 ## Download
 
-The current version is **2.8.0**. There are two ways to get it:
+The current version is **2.9.0**. There are two ways to get it:
 
 - **Microsoft Store** (Windows 10 and 11): install it from the [AD Doctor Store page](https://apps.microsoft.com/detail/9N4QHQ8LTT7W). This version is signed by Microsoft, and the Store keeps it up to date. Microsoft checks every update first, so a new version can appear there a few days after the EXE.
 - **Portable EXE** (also for Windows Server): download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it. The EXE isn't code-signed, so Windows may say it is from an unknown publisher. Choose *More info → Run anyway*.
