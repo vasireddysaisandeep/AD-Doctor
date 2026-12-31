@@ -45,6 +45,10 @@ jobs:
         shell: cmd
         run: call tests\run-tests.bat
 
+      - name: Test reading mailbox access in Windows PowerShell
+        shell: powershell
+        run: ./tests/exchange-script-test.ps1
+
       - name: Click through the Microsoft 365 page
         shell: powershell
         run: ./packaging/m365-page-test.ps1

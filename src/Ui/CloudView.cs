@@ -13,7 +13,7 @@ namespace ADDoctor
     public class CloudView
     {
         const string Users = "Find a user", Health = "Service health", Score = "Secure Score", Missing = "Not collected";
-        internal static readonly string[] Sections = { "Overview", "Findings", Users, CloudReportsView.Section, CloudChecks.Entra, CloudChecks.Exchange, CloudChecks.SharePoint, CloudChecks.OneDrive,
+        internal static readonly string[] Sections = { "Overview", "Findings", Users, CloudReportsView.Section, CloudChecks.Entra, CloudChecks.Exchange, CloudAccessView.Mailboxes, CloudChecks.SharePoint, CloudAccessView.Sites, CloudChecks.OneDrive,
             CloudChecks.Teams, CloudChecks.Intune, CloudChecks.Licenses,
             CloudInsights.SignIns, CloudInsights.Audit, CloudInsights.Usage, CloudInsights.Mail, CloudInsights.Sharing, CloudInsights.Alerts, Health, Score, Missing };
 
@@ -23,6 +23,7 @@ namespace ADDoctor
         bool focusFilter;              // put the cursor in the filter of "Find a user" when it opens
         readonly CloudInsights insights;
         readonly CloudReportsView reports;
+        readonly CloudAccessView access;
         bool fromReport;               // the open user was opened from a report
         string userId, userFilter;     // the user that is open in "Find a user", and the filter of the list behind it
 
@@ -30,15 +31,16 @@ namespace ADDoctor
 
         /// <param name="ownMenu">false when the sections are in the app's sidebar (cloud only)</param>
         /// <param name="shown">told which section is open</param>
-        public CloudView(CloudData data, Window owner, Action reload, Action signOut, CloudView before, string start, bool ownMenu, Action<string> shown)
+        public CloudView(CloudData data, Window owner, Action reload, Action signOut, Action readExchange, Action<List<CloudSite>> readSites, CloudView before, string start, bool ownMenu, Action<string> shown)
         {
             d = data; win = owner;
             insights = new CloudInsights(d, Open, delegate (string s) { page.Show(s); });
             reports = new CloudReportsView(d, delegate (string upn) { fromReport = true; OpenUser(upn); }, delegate { page.Show(CloudReportsView.Section); });
+            access = new CloudAccessView(d, Open, reports.Open, readExchange, readSites, delegate { page.Show(CloudAccessView.Sites); });
             List<SectionDef> defs = new List<SectionDef>();
             foreach (string s in Sections)
             {
-                List<DomainAudit.Finding> f = s == "Findings" ? d.Findings : CloudInsights.Sections.Contains(s) ? CloudInsights.Of(d, s) : Of(s);
+                List<DomainAudit.Finding> f = s == "Findings" ? d.Findings : s == CloudAccessView.Mailboxes || s == CloudAccessView.Sites ? CloudAccessView.Of(d, s) : CloudInsights.Sections.Contains(s) ? CloudInsights.Of(d, s) : Of(s);
                 int n = f.Count; string worst = SectionPage.Worst(f);
                 if (s == Missing) { n = d.Errors.Count; worst = "warn"; }
                 else if (s == Health) { n = d.Issues == null ? 0 : d.Issues.Count; worst = "warn"; }
@@ -51,7 +53,7 @@ namespace ADDoctor
             page = new SectionPage("Microsoft 365", (d.TenantName ?? "Tenant") + "   ·   read-only   ·   read " + SectionPage.Ago(d.Collected.ToLocalTime()) +
                 (d.SignedInAs == null ? "" : "   ·   " + d.SignedInAs), btns, defs, "m365-sections", Build, ownMenu, shown);
             ExportFile.SetTenant(page.Root, d.TenantName ?? "Tenant");
-            if (before != null) { userId = before.userId; userFilter = before.userFilter; reports.CopyFrom(before.reports); }
+            if (before != null) { userId = before.userId; userFilter = before.userFilter; reports.CopyFrom(before.reports); access.CopyFrom(before.access); }
             page.Show(start);
         }
 
@@ -74,6 +76,7 @@ namespace ADDoctor
             {
                 case "Overview": case "Findings": case Users: case CloudReportsView.Section: return null;
                 case CloudChecks.Entra: case CloudChecks.Exchange: case CloudChecks.SharePoint: case CloudChecks.OneDrive:
+                case CloudAccessView.Mailboxes: case CloudAccessView.Sites:
                 case CloudChecks.Teams: case CloudChecks.Intune: case CloudChecks.Licenses: return "Services";
                 case Health: case Score: case Missing: return "Status";
                 default: return "Activity";
@@ -91,6 +94,8 @@ namespace ADDoctor
                 case CloudChecks.Entra: return Glyph.Shield;
                 case CloudChecks.Exchange: return Glyph.Mail;
                 case CloudChecks.SharePoint: return Glyph.Globe;
+                case CloudAccessView.Mailboxes: return Glyph.Key;
+                case CloudAccessView.Sites: return Glyph.Link;
                 case CloudChecks.OneDrive: return Glyph.Cloud;
                 case CloudChecks.Teams: return Glyph.Group;
                 case CloudChecks.Intune: return Glyph.Computer;
@@ -121,6 +126,8 @@ namespace ADDoctor
                 case "Findings": SectionPage.Findings(sp, d.Findings, Open, "No findings. Every check that could run passed."); return null;
                 case Users: return FindUser(sp);
                 case CloudReportsView.Section: return reports.Build(sp);
+                case CloudAccessView.Mailboxes: access.BuildMailboxes(sp); return null;
+                case CloudAccessView.Sites: access.BuildSites(sp); return null;
                 case Health: ServiceHealth(sp); return null;
                 case Score: SecureScore(sp); return null;
                 case CloudInsights.SignIns: case CloudInsights.Audit: case CloudInsights.Usage: case CloudInsights.Mail: case CloudInsights.Sharing: case CloudInsights.Alerts:
@@ -234,7 +241,7 @@ namespace ADDoctor
             {
                 List<DomainAudit.Finding> f = CloudChecks.ForUser(d, x);
                 string worst = SectionPage.Worst(f);
-                GridRow r = new GridRow(x.Name + (x.Guest ? " (guest)" : x.Shared ? " (shared mailbox)" : ""), x.Upn, CloudText.Date(d.SignInsRead ? x.LastSignIn : x.LastUse),
+                GridRow r = new GridRow(x.Name + (x.Guest ? " (guest)" : x.Shared ? " (" + x.Kind.ToLowerInvariant() + ")" : ""), x.Upn, CloudText.Date(d.SignInsRead ? x.LastSignIn : x.LastUse),
                     f.Count == 0 ? "None found" : string.Join("; ", f.Select(y => y.Title).ToArray())).WithTag(x);
                 if (worst == "Critical" || worst == "High") r.Sev(Severity.Critical); else if (worst == "Medium") r.Sev(Severity.Warning);
                 rows.Add(r);
@@ -284,6 +291,18 @@ namespace ADDoctor
             sp.Children.Add(SectionPage.Block("Storage", Glyph.Cloud, SectionPage.Kv(
                 "Mailbox", u.Mailbox == null ? NoUse : CloudText.Size(u.Mailbox.Used) + " of " + CloudText.Size(u.Mailbox.StopAllAt) + (u.Mailbox.Archive ? ", archive on" : ", no archive"),
                 "OneDrive", u.Drive == null ? NoUse : CloudText.Size(u.Drive.Used) + " of " + CloudText.Size(u.Drive.Quota) + ", " + u.Drive.Files.ToString("N0", CultureInfo.CurrentCulture) + " files")));
+            if (d.Exchange != null)
+            {
+                ExchangeBox own = d.Exchange.Boxes.FirstOrDefault(b => b.User == u);
+                List<MailAccess> can = d.Exchange.Access.Where(a => a.User == u).ToList();
+                if (own != null)
+                    sp.Children.Add(SectionPage.Block("Who else can use this mailbox", Glyph.Key, SectionPage.TableOrNone(own.Access.Select(a => new GridRow(a.Name, a.Address, a.Right, a.State).WithTag(a.User == null ? null : a.User.Upn)).ToList(), OpenOwner, "Nobody.", "Person or group|*", "Address|1.2*", "Right|140", "State|90")));
+                if (own != null && (own.ForwardTo != null || own.Rules.Count > 0))
+                    sp.Children.Add(SectionPage.Block("Forwarding", Glyph.Link, SectionPage.TableOrNone((own.ForwardTo == null ? new GridRow[0] : new GridRow[] { new GridRow("All mail", own.ForwardTo, own.ForwardOutside ? "Outside" : "Inside", "On") })
+                        .Concat(own.Rules.Select(r => new GridRow("Rule: " + r.Name, string.Join(", ", r.To.ToArray()), r.Outside ? "Outside" : "Inside", r.Enabled ? "On" : "Off"))).ToList(), null, "None.", "What|*", "To|1.4*", "Where|90", "State|70")));
+                if (can.Count > 0)
+                    sp.Children.Add(SectionPage.Block("Mailboxes this person can use", Glyph.Mail, SectionPage.TableOrNone(can.Select(a => new GridRow(a.Box.Name, a.Box.Address, a.Box.Kind, a.Right).WithTag(a.Box.Upn)).ToList(), OpenOwner, "None.", "Mailbox|*", "Address|1.2*", "Type|110", "Right|140")));
+            }
             if (d.MembersRead)
                 sp.Children.Add(SectionPage.Block("Groups and teams", Glyph.Group, SectionPage.TableOrNone(u.Groups.Union(u.Owned).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).Select(x =>
                     new GridRow(x.Name, x.Kind + (x.IsTeam ? ", team" : ""), u.Owned.Contains(x) ? "Owner" : "Member", x.Dynamic ? "By rule" : x.Synced ? "Active Directory" : "Assigned", x.RoleAssignable ? "Can hold admin roles" : x.SkuIds.Count > 0 ? "Gives licenses" : "")).ToList(),

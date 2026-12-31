@@ -37,11 +37,11 @@ namespace ADDoctor
 
         static readonly Dictionary<string, string[]> Related = new Dictionary<string, string[]>
         {
-            { SignIns, new string[] { "SIGNIN-SPRAY", "SIGNIN-GUESSED", "SIGNIN-LEGACY", "SIGNIN-RISKY" } },
+            { SignIns, new string[] { "SIGNIN-SPRAY", "SIGNIN-GUESSED", "SIGNIN-LEGACY", "SIGNIN-RISKY", "SIGNIN-UNUSUAL" } },
             { Audit, new string[] { "ROLE-GRANTED", "SECURITY-CHANGED", "CONSENT-GIVEN" } },
             { Usage, new string[] { "LICENSE-UNUSED" } },
-            { Mail, new string[] { "MAIL-FAILED", "MAIL-BULK" } },
-            { Sharing, new string[] { "EXTERNAL-SHARING", "SPO-ANYONE", "SPO-RESHARE", "GUEST-STALE" } },
+            { Mail, new string[] { "MAIL-FAILED", "MAIL-BULK", "MAIL-SPOOF" } },
+            { Sharing, new string[] { "EXTERNAL-SHARING", "SPO-ANYONE", "SPO-RESHARE", "GUEST-STALE", "LINK-ANYONE" } },
             { Alerts, new string[] { "SEC-ALERTS" } }
         };
 
@@ -172,6 +172,9 @@ namespace ADDoctor
             Cards(sp, U.TitledCard("Per day", Glyph.Clock, chart, null), U.TitledCard("Where sign-ins worked", Glyph.Globe, Charts.Bars(Top(good, s => s.Country == null ? null : CloudText.CountryName(s.Country), 6), null, "Accent"), null));
             Findings(sp, SignIns);
 
+            List<UnusualSignIn> odd = CloudChecks.Unusual(d);
+            if (odd.Count > 0)
+                sp.Children.Add(SectionPage.Block("Unusual sign-ins", Glyph.Warning, Short(odd.Take(MaxRows).Select(x => new GridRow(CloudText.Time(x.SignIn.When), x.SignIn.Upn, x.Why, x.SignIn.App, x.SignIn.Ip).WithTag(x.SignIn.Upn).Sev(Severity.Warning)), "None.", "Time|140", "User|1.3*", "Why|1.8*", "App|*", "IP address|130")));
             sp.Children.Add(SectionPage.Block("Why sign-ins fail, and what to do", Glyph.Warning, Short(l.Where(s => s.Code != 0).GroupBy(s => s.Code).OrderByDescending(g => g.Count())
                 .Select(g => new GridRow(SignInErrors.Reason(g.First()), N(g.Count()), N(g.Select(s => s.Upn).Distinct(StringComparer.OrdinalIgnoreCase).Count()), SignInErrors.Fix(g.Key), g.Key.ToString(CultureInfo.InvariantCulture))), "No sign-in failed.", "Reason|1.3*", "Times|70", "People|70", "What to do|2.4*", "Code|80")));
             sp.Children.Add(SectionPage.Block("People with the most failures", Glyph.User, Short(failed.GroupBy(s => s.Upn, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Take(50)
@@ -234,6 +237,9 @@ namespace ADDoctor
                 Cards(sp, U.TitledCard("Active people per day: mail and Teams", Glyph.User, TrendChart.Make(days, new List<TrendChart.Series> { Line("Exchange", 0, d.UsageByDay.Select(x => x.Exchange)), Line("Teams", 1, d.UsageByDay.Select(x => x.Teams)) }, 190), null),
                     U.TitledCard("Active people per day: files", Glyph.Folder, TrendChart.Make(days, new List<TrendChart.Series> { Line("OneDrive", 0, d.UsageByDay.Select(x => x.OneDrive)), Line("SharePoint", 1, d.UsageByDay.Select(x => x.SharePoint)) }, 190), null));
             }
+            if (d.SiteDays != null && d.SiteDays.Count > 1)
+                Cards(sp, U.TitledCard("SharePoint pages opened per day", Glyph.Globe, TrendChart.Make(d.SiteDays.Select(x => x.Date).ToList(), new List<TrendChart.Series> { Line("Page views", 0, d.SiteDays.Select(x => x.Views)) }, 190), null),
+                    U.TitledCard("SharePoint sites in use per day", Glyph.Folder, TrendChart.Make(d.SiteDays.Select(x => x.Date).ToList(), new List<TrendChart.Series> { Line("Active sites", 1, d.SiteDays.Select(x => x.Active)) }, 190), null));
             Findings(sp, Usage);
             List<CloudUser> unused = CloudChecks.Unused(d);
             if (d.Users != null && d.Services365 != null)

@@ -35,7 +35,7 @@ namespace ADDoctor
         CloudReport parent;             // the list of groups behind the members of one group
         string find = "", filter = "", by, value;
         int sort = -1;
-        bool down;
+        bool down, showTrend;
         readonly Dictionary<string, HashSet<string>> chosen = new Dictionary<string, HashSet<string>>();   // columns the user picked, per report
 
         public CloudReportsView(CloudData data, Action<string> openUser, Action show) { d = data; this.openUser = openUser; this.show = show; }
@@ -129,7 +129,7 @@ namespace ADDoctor
             int? n = r.Count(d);
             DockPanel head = new DockPanel();
             TextBlock count = U.Text(n == null ? "-" : N(n.Value), 12.5, FontWeights.SemiBold, n > 0 ? "Accent" : "TextDim");
-            count.ToolTip = n == null ? "Could not be read. See Not collected." : null;
+            count.ToolTip = n == null ? r.Missing(d) ?? "Could not be read. See Not collected." : null;
             count.Margin = new Thickness(8, 0, 0, 0);
             DockPanel.SetDock(count, Dock.Right);
             head.Children.Add(count);
@@ -172,7 +172,7 @@ namespace ADDoctor
             sp.Children.Add(U.M(U.Wrap(U.Dim(r.Description, 12.5)), 0, 3, 0, 12));
 
             List<CloudReportRow> all = r.Run(d);
-            if (all == null) { sp.Children.Add(U.Banner("This could not be read. Not collected says why.", Glyph.Warning, "WarnBg", "WarnFg")); return null; }
+            if (all == null) { sp.Children.Add(U.Banner(r.Missing(d) ?? "This could not be read. Not collected says why.", Glyph.Warning, "WarnBg", "WarnFg")); return null; }
             if (d.NamesHidden && all.Any(x => x.Values.Any(v => v is string && ((string)v).StartsWith("Name hidden", StringComparison.Ordinal)))) CloudInsights.HiddenNames(sp, d);
 
             HashSet<string> cols;
@@ -228,7 +228,22 @@ namespace ADDoctor
             export.ToolTip = "Save the rows below: PDF and web page with the columns you see, CSV with every column";
             ExportFile.Attach(grid, table);
             Border chip = new Border { VerticalAlignment = VerticalAlignment.Center };
-            sp.Children.Add(SectionPage.Toolbar(box, columns, export, chip));
+            SortedDictionary<DateTime, int> past;
+            Button trend = null;
+            ContentControl line = new ContentControl();
+            if (d.History.TryGetValue(r.Id, out past) && past.Count > 1)
+            {
+                trend = U.Btn("Trend", Glyph.Dashboard, null, "Btn");
+                trend.ToolTip = "How the number of rows changed, from the days on which AD Doctor read this tenant";
+                Action draw = delegate
+                {
+                    line.Content = !showTrend ? null : U.M(U.TitledCard("Rows on the days this tenant was read", Glyph.Dashboard, TrendChart.Make(past.Keys.ToList(), new List<TrendChart.Series> { new TrendChart.Series { Name = r.Title, Color = TrendChart.Color(0), Values = past.Values.Select(v => (double)v).ToList() } }, 150), null), 0, 0, 0, 12);
+                };
+                trend.Click += delegate { showTrend = !showTrend; draw(); };
+                draw();
+            }
+            sp.Children.Add(SectionPage.Toolbar(box, columns, export, trend, chip));
+            sp.Children.Add(line);
             TextBlock info = U.Dim("", 12);
             sp.Children.Add(U.M(info, 0, 0, 0, 8));
 

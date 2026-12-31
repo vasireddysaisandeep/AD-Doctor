@@ -73,7 +73,7 @@ namespace ADDoctor
             else if (data == null) root.Content = Setup();
             else
             {
-                view = new CloudView(data, win, ReadAgain, SignOut, view, Section, OwnMenu, Shown);
+                view = new CloudView(data, win, ReadAgain, SignOut, ReadExchange, ReadSites, view, Section, OwnMenu, Shown);
                 root.Content = view.Root;
             }
             RaiseChanged();
@@ -132,7 +132,7 @@ namespace ADDoctor
 
             StackPanel perms = new StackPanel();
             perms.Children.Add(U.Wrap(U.Dim("These are all the permissions AD Doctor asks for. Each one is read-only, so Microsoft refuses any change made with them. " +
-                "Sites.Read.All would also allow reading files in sites that your account can open; AD Doctor uses it only for the names and addresses of sites.", 12.5)));
+                "Sites.Read.All would also allow reading files in sites that your account can open; AD Doctor uses it for the names, addresses and sharing of sites, never for what is in a file.", 12.5)));
             WrapPanel chips = new WrapPanel();
             chips.Margin = new Thickness(0, 10, 0, 0);
             foreach (string s in CloudSession.Scopes) chips.Children.Add(U.Chip(s, null, "Surface2", "Text"));
@@ -183,6 +183,9 @@ namespace ADDoctor
             if (!ok || s != session) return;
             d.SignedInAs = s.User;
             d.ExtraPermissions = s.ExtraPermissions;
+            Keep(data, d);
+            await Task.Run(delegate { CloudHistory.Update(d, CloudHistory.FileFor(AppPackage.DataDirectory, d.TenantId)); });
+            if (s != session) return;
             Show(d);
         }
 
@@ -190,11 +193,54 @@ namespace ADDoctor
         {
             if (running != null) return;
             CloudData d = null;
-            bool ok = await Run("Preparing the sample...", "", delegate (CancellationToken ct) { SampleTenant t = new SampleTenant(); d = CloudCollector.Collect(t, t, null, ct); });
+            bool ok = await Run("Preparing the sample...", "", delegate (CancellationToken ct) { SampleTenant t = new SampleTenant(); d = CloudCollector.Collect(t, t, null, ct); t.ReadMore(d); });
             if (!ok) return;
             d.Sample = true;
             Show(d);
         }
+
+        /// <summary>What was read on request stays after the tenant is read again.</summary>
+        static void Keep(CloudData old, CloudData d)
+        {
+            if (old == null || old.Sample || old.TenantId != d.TenantId) return;
+            if (d.Sites != null)
+                foreach (CloudSite x in d.Sites)
+                {
+                    SiteAccess a;
+                    if (!old.SiteAccess.TryGetValue(x.Id, out a)) continue;
+                    a.Site = x;
+                    foreach (SitePermission p in a.Permissions) p.Site = x;
+                    d.SiteAccess[x.Id] = a;
+                }
+            if (old.Exchange != null) ExchangeReader.Apply(d, old.Exchange.Lines, old.Exchange.Read);   // works the findings out again too
+            else if (d.SiteAccess.Count > 0) d.Findings = CloudChecks.Run(d);
+        }
+
+        async void ReadExchange()
+        {
+            CloudData d = data;
+            CloudSession s = session;
+            if (running != null || d == null || s == null) return;
+            bool ok = await Run("Reading mailbox access...", "Starting PowerShell", delegate (CancellationToken ct)
+            {
+                string[] lines = ExchangeReader.Run(s.User, d.TenantId, Progressed, ct);
+                Progressed("Putting it together");
+                ExchangeReader.Apply(d, lines, DateTime.UtcNow);
+                CloudHistory.Update(d, CloudHistory.FileFor(AppPackage.DataDirectory, d.TenantId));
+            });
+            if (ok) status("Microsoft 365: read " + d.Exchange.Boxes.Count + " mailbox(es) from Exchange.");
+        }
+
+        async void ReadSites(List<CloudSite> sites)
+        {
+            CloudData d = data;
+            CloudSession s = session;
+            if (running != null || d == null || s == null) return;
+            bool ok = await Run("Reading site access...", "Starting", delegate (CancellationToken ct) { SiteReader.Read(new GraphClient(s.Token, ct), d, sites, Progressed, ct); });
+            if (ok) status("Microsoft 365: read the permissions of " + sites.Count + " site(s).");
+        }
+
+        void Progressed(string text) { win.Dispatcher.BeginInvoke(new Action(delegate { step.Text = text; })); }
 
         void Show(CloudData d)
         {

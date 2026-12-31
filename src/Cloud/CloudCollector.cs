@@ -335,7 +335,7 @@ namespace ADDoctor.Cloud
             d.Sites = Report("getSharePointSiteUsageDetail").Select(r => new CloudSite
             {
                 Id = Col(r, "Site Id"), Url = CloudText.Shown(Col(r, "Site URL")), Owner = CloudText.Shown(Col(r, "Owner Display Name")), OwnerMail = Col(r, "Owner Principal Name"), Template = Col(r, "Root Web Template"),
-                Used = Num(r, "Storage Used (Byte)"), Quota = Num(r, "Storage Allocated (Byte)"), Files = Num(r, "File Count"), LastActivity = JNode.ParseDate(Col(r, "Last Activity Date"))
+                Used = Num(r, "Storage Used (Byte)"), Quota = Num(r, "Storage Allocated (Byte)"), Files = Num(r, "File Count"), Views = Num(r, "Page View Count"), Visited = Num(r, "Visited Page Count"), LastActivity = JNode.ParseDate(Col(r, "Last Activity Date"))
             }).ToList();
             ReadSiteNames();
         }

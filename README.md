@@ -293,17 +293,19 @@ Only explicit entries are listed; an inherited entry is shown once, where it was
 | Overview | The whole tenant at a glance: a card per service with its numbers, findings and what needs attention. Every number opens the list behind it. Also Microsoft outages, Secure Score and what to fix first |
 | Findings | Every finding with why it matters, the steps to fix it, who or what is affected, and a button to the right admin center |
 | Find a user | Search any account and see its problems across all services: blocked or failing sign-in, risk, MFA, licenses, sync errors, full mailbox or OneDrive, non-compliant devices. Also the profile, manager, groups, licenses, sign-ins, activity, changes and undelivered mail of the person |
-| Detailed reports | About 160 lists: users, passwords, MFA, admins, guests, licenses and renewals, groups and members, Teams, mailboxes, sites, devices, apps and their permissions, sign-ins and changes. Each list can be filtered, counted by department, license, country and more, shown with other columns and exported as PDF, HTML or CSV |
+| Detailed reports | About 190 lists: users, passwords, MFA, admins, guests, licenses and renewals, groups and members, Teams, mailboxes, sites, devices, apps and their permissions, sign-ins and changes. Each list can be filtered, counted by department, license, country and more, shown with other columns and exported as PDF, HTML or CSV. *Trend* shows how a number changed over the days on which AD Doctor read the tenant |
 | Entra ID | MFA and legacy authentication policies, admins without MFA, number of Global Administrators, synced or unused admins, inactive users and guests, risky users, consent and guest settings, directory sync, expiring app secrets, app permissions |
 | Exchange | Full mailboxes; SPF, DKIM and DMARC of every mail domain |
+| Mailbox access | Who can open or send from which mailbox (Full Access, Send As, Send on Behalf), shared mailboxes and their members, forwarding, inbox rules that forward, mail flow rules, connectors, POP3 and IMAP4, and who changed permissions. Read on request, see [Mailbox access](#mailbox-access) |
 | SharePoint | Anyone links, resharing, legacy authentication, idle sessions, full and unused sites |
+| Site access | Who can open each SharePoint site, shared files and folders, links that work for anyone, outsiders with access. Read on request, for one site or many |
 | OneDrive | Full OneDrives, files of disabled or deleted users, retention time |
 | Teams | Teams without an active owner, with one owner, public or unused |
 | Intune | Non-compliant, unencrypted, jailbroken, outdated and silent devices, compliance policies, Apple push certificate and app tokens |
 | Licenses | Expired and used-up subscriptions, assignment errors, licenses on disabled users |
-| Sign-ins | The last 7 days: per day, by country and app, why sign-ins fail and what to do, people with the most failures, password spraying, risky and legacy sign-ins |
+| Sign-ins | The last 7 days: per day, by country and app, why sign-ins fail and what to do, people with the most failures, password spraying, risky and legacy sign-ins, sign-ins from unusual places |
 | Audit log | Who changed what in Entra ID over 30 days: admin roles, security settings, app consent, passwords and MFA, users, groups, devices |
-| Usage | Active people per service and day, activity per person (mail, Teams, files), licensed people who use nothing |
+| Usage | Active people per service and day, activity per person (mail, Teams, files), SharePoint page views, licensed people who use nothing |
 | Email traffic | Mail per day, top senders and receivers, failed, quarantined and junk mail, who gets the most spam and where it comes from |
 | External sharing | Who shares files outside, guests with their last sign-in, teams with guests |
 | Security alerts | Alerts from Microsoft Defender and Entra ID Protection with the recommended actions |
@@ -320,7 +322,7 @@ Only explicit entries are listed; an inherited entry is shown once, where it was
 
 Permissions asked for (delegated): `Directory.Read.All`, `Policy.Read.All`, `AuditLog.Read.All`, `IdentityRiskyUser.Read.All`, `Reports.Read.All`, `SecurityEvents.Read.All`, `ServiceHealth.Read.All`, `SharePointTenantSettings.Read.All`, `DeviceManagementManagedDevices.Read.All`, `DeviceManagementConfiguration.Read.All`, `DeviceManagementServiceConfig.Read.All`, `SecurityAlert.Read.All`, `ExchangeMessageTrace.Read.All`, `Sites.Read.All`.
 
-`Sites.Read.All` gives the names and addresses of SharePoint sites, which Microsoft leaves out of its usage report. It would also allow reading the files in sites that the account can open; AD Doctor never does. Sites that the account can't open show their type and ID.
+`Sites.Read.All` gives the names and addresses of SharePoint sites, which Microsoft leaves out of its usage report. It would also allow reading the files in sites that the account can open; AD Doctor never does: *Site access* looks at the names of files and folders and who they are shared with, not at what is in them. Sites that the account can't open show their type and ID.
 
 If you set the app up with an older version, sign in once more as a Global Administrator to approve the last three.
 
@@ -331,13 +333,23 @@ Connect-MgGraph -Scopes "Application.ReadWrite.All"
 New-MgServicePrincipal -AppId 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373
 ```
 
+### Mailbox access
+
+Microsoft Graph has no read-only access to mailbox permissions, so this part uses Microsoft's own Exchange Online PowerShell module. AD Doctor runs a script with `Get-` and `Search-` commands only. The app registration needs no further permission.
+
+1. Install the module once, in Windows PowerShell: `Install-Module -Name ExchangeOnlineManagement -Scope CurrentUser`
+2. Open *Mailbox access* and choose *Read from Exchange*. A PowerShell window opens, and Microsoft asks you to sign in once more.
+
+Global Reader covers most of it. Send As and inbox rules can need the Exchange Administrator role, and changes of permissions the right to search the audit log. What the account may not read is listed under *Not collected*. Every mailbox is asked on its own, so hundreds of mailboxes take several minutes.
+
 ### Good to know
 
 - Sign-ins, last sign-in dates and MFA registration need Entra ID P1, and risky users need P2. Without the license they are listed under *Not collected*, and *Find a user* shows the last use of mail, Teams, OneDrive or SharePoint instead of the last sign-in.
 - Shared mailboxes are not reported for blocked sign-in, because that is normal for them. When Microsoft's mailbox report doesn't say which mailboxes are shared, a blocked account that has a mailbox but no license counts as one.
 - Mailbox, OneDrive, SharePoint and Teams usage comes from Microsoft's reports, which are about two days behind.
 - Large tenants: the newest 20,000 sign-ins, 20,000 audit events and 50,000 messages are read. *Not collected* says when there were more.
-- Mailbox forwarding rules of other people can't be read with a read-only sign-in. New ones show up under *Security alerts* if Defender reports them.
+- *Site access* covers the sites that the signed-in account can open. Microsoft shows every permission only to owners of a site; others see their own.
+- *Unusual sign-ins* compares the countries of the last 7 days. Travel, a VPN or a phone network abroad looks the same as an attacker.
 - Group members are read for every group. A tenant with thousands of large groups takes longer the first time; if some could not be read completely, *Not collected* says so.
 - Microsoft hides the names of people and sites in usage reports by default. AD Doctor then says so instead of listing codes. To show them: Microsoft 365 admin center > Settings > Org settings > Services > Reports, and clear the box that conceals names.
 - Admin roles that are only *eligible* in Privileged Identity Management are not counted.

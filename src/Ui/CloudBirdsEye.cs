@@ -105,12 +105,12 @@ namespace ADDoctor
             head.Children.Add(name);
             all.Children.Add(head);
 
-            foreach (CloudReports.Block b in s.Blocks) all.Children.Add(Block(s, b, hue, openReport));
+            foreach (CloudReports.Block b in s.Blocks) all.Children.Add(Block(d, s, b, hue, openReport));
             Border card = U.Card(all, 0);
             return card;
         }
 
-        static Border Block(CloudReports.Service s, CloudReports.Block b, string hue, Action<string> open)
+        static Border Block(CloudData d, CloudReports.Service s, CloudReports.Block b, string hue, Action<string> open)
         {
             StackPanel p = new StackPanel();
             StackPanel title = new StackPanel();
@@ -125,7 +125,7 @@ namespace ADDoctor
             DockPanel.SetDock(ic, Dock.Right);
             top.Children.Add(ic);
             top.Children.Add(title);
-            p.Children.Add(Row(s, b.Head, top, open));
+            p.Children.Add(Row(d, s, b.Head, top, open));
             if (b.Percent != null)
             {
                 StackPanel share = new StackPanel { Margin = new Thickness(6, 2, 6, 6) };
@@ -159,14 +159,14 @@ namespace ADDoctor
                 }
                 else { v.Margin = new Thickness(6, 0, 0, 0); row.Children.Add(v); }
                 row.Children.Add(U.Trim(U.Text(f.Name, 12.5, FontWeights.Normal, f.Count > 0 ? "Text" : "TextDim")));
-                p.Children.Add(Row(s, f, row, open));
+                p.Children.Add(Row(d, s, f, row, open));
             }
             Border block = new Border { Child = p, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(10, 8, 10, 10) };
             block.SetResourceReference(Border.BorderBrushProperty, "Border");
             return block;
         }
 
-        static Button Row(CloudReports.Service s, CloudReports.Fact f, UIElement content, Action<string> open)
+        static Button Row(CloudData d, CloudReports.Service s, CloudReports.Fact f, UIElement content, Action<string> open)
         {
             Button b = U.Btn(null, null, delegate { open(f.Report); }, "GhostBtn");
             b.Content = content;
@@ -174,7 +174,7 @@ namespace ADDoctor
             b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             b.Padding = new Thickness(6, 3, 6, 3);
             CloudReport r = CloudReports.Find(f.Report);
-            b.ToolTip = f.Count == null ? "Could not be read. See Not collected." : r.Title + ": " + r.Description;
+            b.ToolTip = f.Count == null ? r.Missing(d) ?? "Could not be read. See Not collected." : r.Title + ": " + r.Description;
             AutomationProperties.SetName(b, s.Name + ", " + f.Name + ": " + N(f.Count));
             return b;
         }
