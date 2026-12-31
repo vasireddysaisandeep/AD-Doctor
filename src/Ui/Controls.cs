@@ -553,7 +553,7 @@ namespace ADDoctor
         }
 
         /// <summary>Grid with a live filter box above it.</summary>
-        public static DockPanel FilteredGrid(DataGrid g, List<GridRow> rows, string placeholder)
+        public static DockPanel FilteredGrid(DataGrid g, IList<GridRow> rows, string placeholder)
         {
             DockPanel dp = new DockPanel();
             TextBox f = Input(placeholder, "Input");
@@ -571,9 +571,18 @@ namespace ADDoctor
             f.TextChanged += delegate
             {
                 string t = f.Text.Trim();
+                if (t.Length == 0) { g.ItemsSource = rows; return; }
                 List<GridRow> list = new List<GridRow>();
                 foreach (GridRow r in rows) if (r.Matches(t)) list.Add(r);
-                g.ItemsSource = list;
+                g.ItemsSource = new System.Collections.ObjectModel.ObservableCollection<GridRow>(list);
+            };
+            // rows that are found later join the ones on the screen when they match
+            System.Collections.ObjectModel.ObservableCollection<GridRow> growing = rows as System.Collections.ObjectModel.ObservableCollection<GridRow>;
+            if (growing != null) growing.CollectionChanged += delegate (object o, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+            {
+                System.Collections.ObjectModel.ObservableCollection<GridRow> on = g.ItemsSource as System.Collections.ObjectModel.ObservableCollection<GridRow>;
+                if (on == null || on == growing || e.NewItems == null) return;
+                foreach (GridRow r in e.NewItems) if (r.Matches(f.Text.Trim())) on.Add(r);
             };
             dp.Children.Add(bar);
             dp.Children.Add(g);

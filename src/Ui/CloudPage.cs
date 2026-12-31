@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -20,10 +21,16 @@ namespace ADDoctor
         readonly ContentControl root = new ContentControl();
         readonly TextBlock step = U.Dim("", 13);
 
+        /// <summary>The way to Microsoft Graph. A test puts an invented tenant here.</summary>
+        Func<CloudSession, CancellationToken, IGraph> connect = (s, ct) => new GraphClient(s.Token, ct);
+
         CloudSession session;
         CloudData data;
         CloudView view;
-        CancellationTokenSource running;   // not null while signing in or reading
+        CancellationTokenSource running;   // not null while signing in or reading a tenant for the first time: there is nothing else to show
+        Job job;                           // a read in the background while the results stay usable
+        readonly ContentControl body = new ContentControl();
+        readonly ContentControl strip = new ContentControl();   // above the results: what the job is doing
         string error, title;
 
         public FrameworkElement Root { get { return root; } }
@@ -37,6 +44,16 @@ namespace ADDoctor
         public string Tenant { get { return data == null ? null : data.TenantName ?? "Tenant"; } }
         public string Account { get { return data != null && data.Sample ? "Sample data" : session == null ? null : session.User; } }
         public bool SignedIn { get { return session != null; } }
+
+        /// <summary>A read that runs in the background: the refresh, mailbox access or site access. One at a time.</summary>
+        class Job
+        {
+            public string Title, Section;      // the section that shows the result, null for the whole tenant
+            public readonly CancellationTokenSource Cancel = new CancellationTokenSource();
+            public readonly TextBlock Step = U.Trim(U.Dim("", 12.5));
+            public string Result;              // set when it is over
+            public bool Failed;
+        }
 
         /// <summary>Opens a section. Before the tenant is read, it opens as soon as the data is there.</summary>
         public void Open(string section)
@@ -61,18 +78,23 @@ namespace ADDoctor
             win = owner; status = setStatus;
             Section = "Overview";
             step.HorizontalAlignment = HorizontalAlignment.Center;
+            DockPanel frame = new DockPanel();
+            DockPanel.SetDock(strip, Dock.Top);
+            frame.Children.Add(strip);
+            frame.Children.Add(body);
+            root.Content = frame;
             Render();
         }
 
         /// <summary>Draws the current state again (also after a theme change).</summary>
         public void Render()
         {
-            if (running != null) root.Content = Progress();
-            else if (data == null) root.Content = Setup();
+            if (running != null) body.Content = Progress();
+            else if (data == null) body.Content = Setup();
             else
             {
                 view = new CloudView(data, win, ReadAgain, SignOut, ReadExchange, ReadSites, view, Section, Shown);
-                root.Content = view.Root;
+                body.Content = view.Root;
             }
             RaiseChanged();
         }
@@ -172,19 +194,30 @@ namespace ADDoctor
             if (running != null) return;
             if (session == null) { ShowSample(); return; }
             CloudSession s = session;
-            CloudData d = null;
-            bool ok = await Run("Reading Microsoft 365...", "Starting", delegate (CancellationToken ct)
+            CloudData d = null, old = data;
+            Func<Action<string>, Action<CancellationToken>> read = say => delegate (CancellationToken ct) { d = CloudCollector.Collect(connect(s, ct), new PublicDns(), say, ct); };
+            Func<Task> keep = async delegate
             {
-                d = CloudCollector.Collect(new GraphClient(s.Token, ct), new PublicDns(),
-                    delegate (string p) { win.Dispatcher.BeginInvoke(new Action(delegate { step.Text = p; })); }, ct);
-            });
-            if (!ok || s != session) return;
-            d.SignedInAs = s.User;
-            d.ExtraPermissions = s.ExtraPermissions;
-            Keep(data, d);
-            await Task.Run(delegate { CloudHistory.Update(d, CloudHistory.FileFor(AppPackage.DataDirectory, d.TenantId)); });
-            if (s != session) return;
-            Show(d);
+                d.SignedInAs = s.User;
+                d.ExtraPermissions = s.ExtraPermissions;
+                Keep(old, d);
+                await Task.Run(delegate { CloudHistory.Update(d, CloudHistory.FileFor(AppPackage.DataDirectory, d.TenantId)); });
+            };
+            if (old == null)
+            {
+                if (!await Run("Reading Microsoft 365...", "Starting", read(t => Progressed(step, t))) || s != session) return;
+                await keep();
+                if (s == session) Show(d);
+            }
+            else
+            {
+                Job j = Begin("Reading Microsoft 365 again", null);
+                if (j == null || !await Finish(j, read(t => Progressed(j.Step, t)))) return;
+                await keep();   // the job is still open, so no other read can start on the old data
+                if (job != j) return;
+                Show(d);
+                End(j, null);
+            }
         }
 
         async void ShowSample()
@@ -219,26 +252,45 @@ namespace ADDoctor
             CloudData d = data;
             CloudSession s = session;
             if (running != null || d == null || s == null) return;
-            bool ok = await Run("Reading mailbox access...", "Starting PowerShell", delegate (CancellationToken ct)
-            {
-                string[] lines = ExchangeReader.Run(s.User, d.TenantId, Progressed, ct);
-                Progressed("Putting it together");
-                ExchangeReader.Apply(d, lines, DateTime.UtcNow);
-                CloudHistory.Update(d, CloudHistory.FileFor(AppPackage.DataDirectory, d.TenantId));
-            });
-            if (ok) status("Microsoft 365: read " + d.Exchange.Boxes.Count + " mailbox(es) from Exchange.");
+            Job j = Begin("Reading mailbox access", CloudAccessView.Mailboxes);
+            if (j == null) return;
+            string[] lines = null;
+            Action<string> say = t => Progressed(j.Step, t);
+            say("Starting PowerShell");
+            if (!await Finish(j, ct => lines = ExchangeReader.Run(s.User, d.TenantId, say, ct))) return;
+            ExchangeReader.Apply(d, lines, DateTime.UtcNow);   // here and not in the background, because the page shows this data
+            view.Updated(CloudAccessView.Mailboxes);
+            await Task.Run(delegate { CloudHistory.Update(d, CloudHistory.FileFor(AppPackage.DataDirectory, d.TenantId)); });
+            End(j, "Mailbox access is read: " + d.Exchange.Boxes.Count.ToString("N0") + (d.Exchange.Boxes.Count == 1 ? " mailbox." : " mailboxes."));
         }
 
-        async void ReadSites(List<CloudSite> sites)
+        /// <param name="goOn">go on where an earlier read of these sites stopped</param>
+        async void ReadSites(List<CloudSite> sites, bool goOn)
         {
             CloudData d = data;
             CloudSession s = session;
             if (running != null || d == null || s == null) return;
-            bool ok = await Run("Reading site access...", "Starting", delegate (CancellationToken ct) { SiteReader.Read(new GraphClient(s.Token, ct), d, sites, Progressed, ct); });
-            if (ok) status("Microsoft 365: read the permissions of " + sites.Count + " site(s).");
+            Job j = Begin("Reading site access", CloudAccessView.Sites);
+            if (j == null) return;
+            Dictionary<string, SiteAccess> before = goOn ? new Dictionary<string, SiteAccess>(d.SiteAccess, StringComparer.OrdinalIgnoreCase) : null;
+            HashSet<string> read = new HashSet<string>();
+            Action<SiteAccess> got = a => win.Dispatcher.BeginInvoke(new Action(delegate
+            {
+                if (job != j || data != d) return;   // signed out, or another tenant is open now
+                read.Add(a.Site.Id);
+                if (d.Put(a)) view.Live(a);
+            }));
+            view.Reading = true;
+            bool ok = await Finish(j, ct => SiteReader.Read(connect(s, ct), d, sites, before, got, t => Progressed(j.Step, t), ct));
+            if (data != d) return;
+            view.Reading = false;
+            if (read.Count > 0) d.Findings = await Task.Run(() => CloudChecks.Run(d));   // also after a cancel: what was read so far stays
+            if (data != d) return;
+            view.Updated(CloudAccessView.Sites);
+            if (ok) End(j, "Site access is read: " + (sites.Count == 1 ? sites[0].Label : sites.Count.ToString("N0") + " sites") + "." + (sites.Any(x => d.SiteAccess.ContainsKey(x.Id) && d.SiteAccess[x.Id].More) ? " There is more to read; Continue goes on from there." : ""));
         }
 
-        void Progressed(string text) { win.Dispatcher.BeginInvoke(new Action(delegate { step.Text = text; })); }
+        void Progressed(TextBlock where, string text) { win.Dispatcher.BeginInvoke(new Action(delegate { where.Text = text; where.ToolTip = text; })); }
 
         void Show(CloudData d)
         {
@@ -249,6 +301,7 @@ namespace ADDoctor
 
         void SignOut()
         {
+            StopJob();
             session = null; data = null; view = null; error = null; Section = "Overview";
             Render();
             status("Signed out of Microsoft 365. Nothing that was read is kept.");
@@ -283,6 +336,99 @@ namespace ADDoctor
                 Render();
             }
             return false;
+        }
+
+        /// <summary>Starts a job, or says why not. The menu and the results stay usable while it runs.</summary>
+        Job Begin(string title, string section)
+        {
+            if (job != null && job.Result == null)
+            {
+                ModernDialog.Alert(win, "One read at a time", job.Title + " is not finished yet. Wait for it, or cancel it at the top of the page.", false);
+                return null;
+            }
+            job = new Job { Title = title, Section = section };
+            ShowStrip();
+            return job;
+        }
+
+        /// <summary>Runs the work of a job. False when it was cancelled, failed (the strip says why) or nobody waits for it any more.</summary>
+        async Task<bool> Finish(Job j, Action<CancellationToken> work)
+        {
+            string failed = null;
+            try { await Task.Run(delegate { work(j.Cancel.Token); j.Cancel.Token.ThrowIfCancellationRequested(); }); }
+            catch (OperationCanceledException)
+            {
+                if (job != j) return false;
+                status("Microsoft 365: cancelled.");
+                job = null; ShowStrip();
+                return false;
+            }
+            catch (Exception ex) { failed = ex.GetBaseException().Message; }
+            if (job != j) return false;   // signed out meanwhile: the result belongs to nobody
+            if (failed == null) return true;
+            j.Failed = true;
+            End(j, j.Title + " failed. " + failed);
+            return false;
+        }
+
+        /// <summary>The job is over. The strip says so when the result is on another page than the one that is open.</summary>
+        void End(Job j, string result)
+        {
+            if (job != j) return;
+            if (result != null) status("Microsoft 365: " + result.Split('\n')[0]);
+            j.Result = result ?? "";
+            if (result == null || !j.Failed && Section == j.Section) job = null;
+            ShowStrip();
+        }
+
+        /// <summary>Before another tenant opens or everything is closed: nothing of a read that still runs may arrive after this.</summary>
+        void StopJob()
+        {
+            if (job != null) job.Cancel.Cancel();
+            job = null;
+            ShowStrip();
+        }
+
+        void ShowStrip()
+        {
+            Job j = job;
+            if (j == null) { strip.Content = null; return; }
+            DockPanel p = new DockPanel();
+            StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(buttons, Dock.Right);
+            p.Children.Add(buttons);
+            TextBlock icon = U.Icon(j.Result == null ? Glyph.Clock : j.Failed ? Glyph.Error : Glyph.Check, 16, j.Result == null ? "Accent" : j.Failed ? "CritFg" : "OkFg");
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            icon.Margin = new Thickness(0, 0, 12, 0);
+            DockPanel.SetDock(icon, Dock.Left);
+            p.Children.Add(icon);
+            StackPanel text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            p.Children.Add(text);
+            if (j.Result == null)
+            {
+                Panel old = j.Step.Parent as Panel;
+                if (old != null) old.Children.Remove(j.Step);
+                text.Children.Add(U.Text(j.Title + ". You can use the other pages meanwhile.", 13, FontWeights.SemiBold, "Text"));
+                text.Children.Add(j.Step);
+                ProgressBar bar = new ProgressBar { IsIndeterminate = true, Height = 3, Margin = new Thickness(0, 6, 16, 0), BorderThickness = new Thickness(0) };
+                bar.SetResourceReference(Control.ForegroundProperty, "Accent");
+                bar.SetResourceReference(Control.BackgroundProperty, "Surface2");
+                text.Children.Add(bar);
+                if (j.Section != null) buttons.Children.Add(U.Btn("Show", null, delegate { Open(j.Section); }, "Btn"));
+                buttons.Children.Add(U.Btn("Cancel", null, delegate { j.Cancel.Cancel(); Progressed(j.Step, "Cancelling"); }, "Btn"));
+            }
+            else
+            {
+                text.Children.Add(U.Wrap(U.Text(j.Result, 13, FontWeights.Normal, "Text")));
+                Action close = delegate { if (job == j) { job = null; ShowStrip(); } };
+                if (j.Section != null) buttons.Children.Add(U.Btn("Show", null, delegate { close(); Open(j.Section); }, "Btn"));
+                buttons.Children.Add(U.Btn("Close", null, close, "Btn"));
+            }
+            foreach (FrameworkElement b in buttons.Children) b.Margin = new Thickness(8, 0, 0, 0);
+            Border box = new Border { Child = p, Padding = new Thickness(24, 10, 28, 10), BorderThickness = new Thickness(0, 0, 0, 1) };
+            box.SetResourceReference(Border.BackgroundProperty, j.Failed ? "CritBg" : j.Result != null ? "OkBg" : "InfoBg");
+            box.SetResourceReference(Border.BorderBrushProperty, "Border");
+            strip.Content = box;
         }
 
         FrameworkElement Progress()

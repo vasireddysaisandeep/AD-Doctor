@@ -114,6 +114,71 @@ static class CloudTests
         Check(Find(d, "LINK-ANYONE").Severity == "High" && Find(d, "SITE-EVERYONE").Affected.Count == 1, "findings of site access");
     }
 
+    /// <summary>A site with lakhs of files: complete, in a fair time, and able to stop and go on.</summary>
+    static void LargeSite()
+    {
+        CloudSite site = new CloudSite { Id = BigSite.Id, Name = "Archive" };
+        List<CloudSite> one = new List<CloudSite> { site };
+        Func<CloudData> tenant = () => new CloudData { Collected = DateTime.UtcNow, Sites = one };
+
+        BigSite g = new BigSite();
+        CloudData d = tenant();
+        List<SiteAccess> told = new List<SiteAccess>();
+        System.Diagnostics.Stopwatch w = System.Diagnostics.Stopwatch.StartNew();
+        SiteReader.Read(g, d, one, null, delegate (SiteAccess x) { told.Add(x); d.Put(x); }, delegate { }, CancellationToken.None);
+        SiteAccess a = d.SiteAccess[BigSite.Id];
+        Console.WriteLine("3 lakh files: " + w.Elapsed.TotalSeconds.ToString("0.0") + " s, " + GC.GetTotalMemory(true) / 1048576 + " MB afterwards");
+        Check(a.Items == g.Files && a.Shared == g.SharedFiles && a.Permissions.Count == g.SharedFiles + 2 && !a.More && a.Missing == null && a.Ended, "a very large site is read completely: " + a.Permissions.Count);
+        Check(told[0].Permissions.Count == 2 && told[0].Unlisted && told[0].Items == 0, "who can open the libraries comes before the files");
+        Check(g.Order.Take(300).All(x => int.Parse(x.Substring(1)) % 1000 == 0), "links for anyone are asked about first");
+        Check(g.Most > 1 && g.Most <= 4, "a few requests at the same time: " + g.Most);
+
+        // cancelled on the way: what was read stays, and the next read goes on from there
+        g = new BigSite { StopAt = 100, StopAfterPage = new CancellationTokenSource() };
+        d = tenant();
+        try { SiteReader.Read(g, d, one, delegate { }, g.StopAfterPage.Token); Check(false, "a cancelled read ends"); } catch (OperationCanceledException) { }
+        a = d.SiteAccess[BigSite.Id];
+        Check(a.Items == 100000 && a.Permissions.Count > 90 && a.More && !a.Ended && a.Missing.Contains("there are more"), "a cancelled read keeps what it has: " + a.Items + ", " + a.Permissions.Count);
+        g.StopAfterPage = null;
+        SiteReader.Read(g, d, one, d.SiteAccess, delegate (SiteAccess x) { d.Put(x); }, delegate { }, CancellationToken.None);
+        a = d.SiteAccess[BigSite.Id];
+        Check(g.Pages == 300 && a.Items == g.Files && !a.More && a.Permissions.Count(p => p.Item != null) == g.SharedFiles && a.Permissions.Select(p => p.Item).Where(x => x != null).Distinct().Count() == g.SharedFiles, "going on reads the rest once: " + g.Pages + " pages, " + a.Permissions.Count);
+
+        // a cancelled second read doesn't replace a complete one
+        g = new BigSite { StopAt = 1, StopAfterPage = new CancellationTokenSource() };
+        try { SiteReader.Read(g, d, one, delegate { }, g.StopAfterPage.Token); } catch (OperationCanceledException) { }
+        Check(d.SiteAccess[BigSite.Id] == a, "a cancelled second read leaves the complete one");
+
+        // more shared files than one read asks about
+        g = new BigSite { Files = 600000, PageSize = 5000 };
+        d = tenant();
+        SiteReader.Read(g, d, one, delegate { }, CancellationToken.None);
+        a = d.SiteAccess[BigSite.Id];
+        Check(a.Permissions.Count == SiteReader.SharedOfOne + 2 && a.Left == 1000 && a.More && !a.Unlisted && a.Missing.Contains("not read yet") && a.Count("Anyone") == 600, "the page says how many shared files are left: " + a.Missing);
+        SiteReader.Read(g, d, one, d.SiteAccess, delegate (SiteAccess x) { d.Put(x); }, delegate { }, CancellationToken.None);
+        Check(!d.SiteAccess[BigSite.Id].More && g.Asked == g.SharedFiles, "going on asks about the others: " + g.Asked);
+
+        // Microsoft forgets the place, or refuses for a while
+        g = new BigSite { Files = 20000, FailAt = 10, FailWith = 410 };
+        d = tenant();
+        SiteReader.Read(g, d, one, delegate { }, CancellationToken.None);
+        a = d.SiteAccess[BigSite.Id];
+        Check(a.Items == 20000 && a.Permissions.Count == g.SharedFiles + 2 && !a.More, "a lost place starts over without doubles: " + a.Permissions.Count);
+        g = new BigSite { Files = 20000, FailAt = 10 };
+        d = tenant();
+        SiteReader.Read(g, d, one, delegate { }, CancellationToken.None);
+        a = d.SiteAccess[BigSite.Id];
+        Check(a.Error != null && a.Items == 10000 && a.More, "a refused page keeps the rest and says why");
+        SiteReader.Read(g, d, one, d.SiteAccess, delegate (SiteAccess x) { d.Put(x); }, delegate { }, CancellationToken.None);
+        Check(d.SiteAccess[BigSite.Id].Error == null && d.SiteAccess[BigSite.Id].Permissions.Count == g.SharedFiles + 2, "and going on completes it");
+
+        // with several sites, a huge one stops after its share
+        g = new BigSite();
+        d = tenant();
+        SiteReader.Read(g, d, new List<CloudSite> { site, new CloudSite { Id = "big2", Name = "Second" } }, delegate { }, CancellationToken.None);
+        Check(d.SiteAccess.Count == 2 && d.SiteAccess.Values.All(x => x.Items == SiteReader.FilesOfMany && x.More && x.Permissions.Count > 100), "a huge site doesn't hold up the others");
+    }
+
     static void Patterns()
     {
         CloudData d = new CloudData { Collected = DateTime.UtcNow, SignIns = new List<SignIn>() };
@@ -147,7 +212,7 @@ static class CloudTests
         if (Environment.GetCommandLineArgs().Contains("/list"))
             foreach (Finding f in Read(new SampleTenant()).Findings) Console.WriteLine(f.Severity + " / " + f.Category + " / " + f.Title + " / " + string.Join("; ", f.Affected));
         if (Environment.GetCommandLineArgs().Contains("/live")) Live();
-        Permissions(); Parsing(); Sample(); Gaps(); Rules(); Healthy(); OneUser(); Activity(); Reports(); Access(); Sites(); Patterns(); Callback();
+        Permissions(); Parsing(); Sample(); Gaps(); Rules(); Healthy(); OneUser(); Activity(); Reports(); Access(); Sites(); LargeSite(); Patterns(); Callback();
         Console.WriteLine(passed + " passed, " + failed + " failed");
         return failed == 0 ? 0 : 1;
     }
@@ -170,7 +235,7 @@ static class CloudTests
         foreach (string s in new string[] { "User.ReadWrite.All", "Mail.Send", "https://graph.microsoft.com/Directory.AccessAsUser.All", "Sites.FullControl.All" })
             Check(CloudSession.CanWrite(s), "recognised as more than reading: " + s);
         foreach (MethodInfo m in typeof(IGraph).GetMethods())
-            Check(m.Name == "Get" || m.Name == "All" || m.Name == "Text", "IGraph only reads, but has " + m.Name);
+            Check(m.Name == "Get" || m.Name == "All" || m.Name == "Page" || m.Name == "Text", "IGraph only reads, but has " + m.Name);
         Check(GraphClient.Absolute("/users") == "https://graph.microsoft.com/v1.0/users", "path");
         Throws(delegate { GraphClient.Absolute("https://evil.example/v1.0/users"); }, "Unexpected address", "token stays on graph.microsoft.com");
         Throws(delegate { GraphClient.Absolute("http://graph.microsoft.com/v1.0/users"); }, "Unexpected address", "token is never sent without TLS");
