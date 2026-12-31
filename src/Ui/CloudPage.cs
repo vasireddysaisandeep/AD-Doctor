@@ -214,7 +214,11 @@ namespace ADDoctor
             Button add = U.Btn("Add tenant", null, delegate { Edit(null); }, "Btn");
             StackPanel more = U.Row(add);
             add.Margin = new Thickness(0, 0, 8, 0);
-            if (sample != null) more.Children.Add(sample);
+            if (sample != null)
+            {
+                sample.Margin = add.Margin;
+                more.Children.Add(sample);
+            }
             sp.Children.Add(U.M(more, 0, 14, 0, 0));
             sp.Children.Add(U.M(U.Wrap(U.Dim(SignInHelp + " One tenant is open at a time: signing in to another one closes the first, and nothing that was read is kept.", 12.5)), 0, 12, 0, 0));
             return sp;
