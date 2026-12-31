@@ -115,6 +115,15 @@ namespace ADDoctor.Cloud
         public int Enabled, Used, Warning, Suspended;
         public List<string> Plans = new List<string>();
         public string Name { get { return SkuNames.Of(Part); } }
+        /// <summary>Costs nothing and comes in thousands, so it would hide how many of the bought licenses are in use.</summary>
+        public bool Free
+        {
+            get
+            {
+                string p = (Part ?? "").ToUpperInvariant();
+                return p.Contains("FREE") || p.Contains("VIRAL") || p.Contains("ADHOC") || p.Contains("EXPLORATORY") || p == "POWER_BI_STANDARD" || p == "WINDOWS_STORE" || p == "POWERAPPS_DEV" || p == "PHONESYSTEM_VIRTUALUSER";
+            }
+        }
     }
 
     public class MailDomain

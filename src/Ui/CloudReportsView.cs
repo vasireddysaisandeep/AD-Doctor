@@ -27,44 +27,67 @@ namespace ADDoctor
 
         readonly CloudData d;
         readonly Action<string> openUser;
-        readonly Action show;           // shows this section again
+        readonly Action<string> show;   // shows a section again
         bool keep;                      // set while the section is shown to open a report; a click on the menu goes back to the list
 
         // what is open, so a change of theme or coming back from a user returns to the same place
         CloudReport open;
         CloudReport parent;             // the list of groups behind the members of one group
+        string origin = Section;        // the section the report was opened from. It opens there, so the menu and the way back stay the same
+        DashPick part, parentPart;      // the part of the rows that a number or a chart stands for; null for all of them
         string find = "", filter = "", by, value;
         int sort = -1;
         bool down, showTrend;
         readonly Dictionary<string, HashSet<string>> chosen = new Dictionary<string, HashSet<string>>();   // columns the user picked, per report
 
-        public CloudReportsView(CloudData data, Action<string> openUser, Action show) { d = data; this.openUser = openUser; this.show = show; }
+        public CloudReportsView(CloudData data, Action<string> openUser, Action<string> show) { d = data; this.openUser = openUser; this.show = show; }
 
         public string OpenTitle { get { return open == null ? null : open.Title; } }
 
         /// <summary>After a refresh or a change of theme: the same report over the new data. The members of one group are left, because the group may be gone.</summary>
         public void CopyFrom(CloudReportsView o)
         {
-            open = o.parent ?? o.open; find = o.find;
+            open = o.parent ?? o.open; find = o.find; origin = o.origin; part = o.parent == null ? o.part : o.parentPart;
             if (o.parent == null) { filter = o.filter; by = o.by; value = o.value; sort = o.sort; down = o.down; }
             foreach (KeyValuePair<string, HashSet<string>> x in o.chosen) chosen[x.Key] = x.Value;
             keep = open != null;
         }
 
         /// <summary>Shows the section with the report that was open last.</summary>
-        public void Return() { keep = true; show(); }
+        public void Return() { keep = true; show(origin); }
 
-        public void Open(string id) { Go(CloudReports.Find(id), null); }
+        /// <summary>True when the section has to show a report instead of its own page. A click on the menu goes back to the page.</summary>
+        public bool Shows(string section)
+        {
+            if (!keep || origin != section) { if (section != Section) { keep = false; open = null; parent = null; part = null; } return false; }
+            return open != null;
+        }
+
+        public void Open(string id) { OpenPart(new DashPick { Report = id }, Section); }
+
+        /// <summary>Opens a report, or a part of it, inside the section it was clicked in.</summary>
+        public void OpenPart(DashPick p, string section)
+        {
+            origin = section; part = p.Only == null ? null : p; parentPart = null;
+            Go(CloudReports.Find(p.Report), null);
+        }
 
         void Go(CloudReport r, CloudReport from)
         {
             open = r; parent = from; filter = ""; by = null; value = null; sort = -1; down = false; keep = true;
-            show();
+            show(origin);
+        }
+
+        void Back()
+        {
+            if (parent != null) { CloudReport p = parent; part = parentPart; parentPart = null; Go(p, null); return; }
+            open = null; part = null;
+            show(origin);
         }
 
         public FrameworkElement Build(StackPanel sp)
         {
-            if (!keep) { open = null; parent = null; }
+            if (!keep) { open = null; parent = null; part = null; origin = Section; }
             keep = false;
             if (open != null) return OneReport(sp);
             List(sp);
@@ -88,6 +111,7 @@ namespace ADDoctor
                 case CloudReports.Files: return Glyph.Folder;
                 case CloudReports.Devices: return Glyph.Computer;
                 case CloudReports.Apps: return Glyph.Link;
+                case CloudReports.Security: return Glyph.Shield;
                 default: return Glyph.Clock;
             }
         }
@@ -136,7 +160,7 @@ namespace ADDoctor
             head.Children.Add(U.Trim(U.Text(r.Title, 13.5, FontWeights.SemiBold, "Text")));
             t.Children.Add(head);
             t.Children.Add(U.M(U.Wrap(U.Dim(r.Description, 12)), 0, 2, 0, 0));
-            Button b = U.Btn(null, null, delegate { Go(r, null); }, "GhostBtn");
+            Button b = U.Btn(null, null, delegate { Open(r.Id); }, "GhostBtn");
             b.Content = t;
             b.Width = 340;
             b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
@@ -154,7 +178,7 @@ namespace ADDoctor
         {
             ExportTable t = new ExportTable { Title = "Microsoft 365 " + r.Title, Subtitle = r.Description, SourceLabel = "Tenant", Source = d.TenantName ?? "Tenant", Read = d.Collected.ToLocalTime(),
                 Headers = r.Columns.Select(c => c.Name).ToArray(), DocColumns = Enumerable.Range(0, r.Columns.Length).Where(i => cols.Contains(r.Columns[i].Name)).ToArray(),
-                Filter = string.Join(", ", new[] { filter, value == null ? "" : by + ": " + (value == "-" ? "empty" : value) }.Where(s => s.Length > 0).ToArray()) };
+                Filter = string.Join(", ", new[] { part == null ? "" : "only " + part.Label, filter, value == null ? "" : by + ": " + (value == "-" ? "empty" : value) }.Where(s => s.Length > 0).ToArray()) };
             if (d.Sample) t.Notes.Add("This is invented sample data, not a real tenant.");
             foreach (GridRow x in grid.ItemsSource.Cast<GridRow>()) t.Add(x.Cells(r.Columns.Length), x.Mark);
             return t;
@@ -164,8 +188,8 @@ namespace ADDoctor
         {
             CloudReport r = open;
             for (int i = sp.Children.Count - 1; i >= 0; i--)   // the report's own title replaces the section's
-                if (sp.Children[i] is TextBlock && ((TextBlock)sp.Children[i]).Text == Section) sp.Children.RemoveAt(i);
-            Button back = U.Btn(parent == null ? Section : parent.Title, Glyph.Back, delegate { Go(parent, null); }, "GhostBtn");
+                if (sp.Children[i] is TextBlock && ((TextBlock)sp.Children[i]).Text == origin) sp.Children.RemoveAt(i);
+            Button back = U.Btn(parent == null ? origin : parent.Title, Glyph.Back, Back, "GhostBtn");
             back.HorizontalAlignment = HorizontalAlignment.Left;
             sp.Children.Add(U.M(back, 0, 0, 0, 6));
             sp.Children.Add(U.Text(r.Title, 18, FontWeights.SemiBold, "Text"));
@@ -173,6 +197,8 @@ namespace ADDoctor
 
             List<CloudReportRow> all = r.Run(d);
             if (all == null) { sp.Children.Add(U.Banner(r.Missing(d) ?? "This could not be read. Not collected says why.", Glyph.Warning, "WarnBg", "WarnFg")); return null; }
+            int total = all.Count;
+            if (part != null) all = all.Where(x => part.Only(d, x.Item)).ToList();
             if (d.NamesHidden && all.Any(x => x.Values.Any(v => v is string && ((string)v).StartsWith("Name hidden", StringComparison.Ordinal)))) CloudInsights.HiddenNames(sp, d);
 
             HashSet<string> cols;
@@ -198,7 +224,7 @@ namespace ADDoctor
             {
                 CloudReportRow x = (CloudReportRow)row.Tag;
                 CloudGroup g = x.Item as CloudGroup ?? (x.Item is CloudTeam ? ((CloudTeam)x.Item).Group : null);
-                if (g != null) Go(CloudReports.MembersOf(g), r);
+                if (g != null) { parentPart = part; part = null; Go(CloudReports.MembersOf(g), r); }
                 else if (x.User != null) openUser(x.User);
             });
 
@@ -242,7 +268,9 @@ namespace ADDoctor
                 trend.Click += delegate { showTrend = !showTrend; draw(); };
                 draw();
             }
-            sp.Children.Add(SectionPage.Toolbar(box, columns, export, trend, chip));
+            Button only = part == null ? null : U.Btn("Only: " + part.Label + "   \u2715", null, delegate { part = null; Go(r, null); }, "Btn");
+            if (only != null) only.ToolTip = "Show all " + N(total) + " rows of this report";
+            sp.Children.Add(SectionPage.Toolbar(box, columns, export, trend, only, chip));
             sp.Children.Add(line);
             TextBlock info = U.Dim("", 12);
             sp.Children.Add(U.M(info, 0, 0, 0, 8));

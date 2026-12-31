@@ -11,7 +11,7 @@ namespace ADDoctor
     /// </summary>
     public class FillPanel : Panel
     {
-        /// <summary>Also stretch a last row with fewer items. For a few cards that need no lining up.</summary>
+        /// <summary>Also stretch a last row with fewer items, and never leave one item alone below a row of three or more. For cards that need no lining up.</summary>
         public bool FillLast;
 
         readonly Dictionary<UIElement, double> basis = new Dictionary<UIElement, double>();
@@ -34,6 +34,7 @@ namespace ADDoctor
                 int end = start;
                 double sum = 0;
                 while (end < Children.Count && (end == start || sum + basis[Children[end]] <= available)) sum += basis[Children[end++]];
+                if (FillLast && end == Children.Count - 1 && end - start >= 3) sum -= basis[Children[--end]];
                 double fill = sum > 0 && !double.IsInfinity(available) ? available / sum : 1;
                 scale = end == Children.Count && !FillLast ? Math.Min(fill, scale) : fill;
                 double x = 0;

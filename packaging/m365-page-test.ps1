@@ -106,6 +106,23 @@ function Test-Sections([string]$mode) {
     Click-Text 'Grady Archie' -Twice
     if (-not (Find-Text 'Groups and teams')) { Save-Picture 'report'; throw 'The person did not open from the report' }
     Write-Host "OK  $mode  one report"
+    # on a service page a tile opens its list and the menu leads back; the summary opens the worst finding with its fix
+    function Press([string]$name, [string]$opens) {
+        $button = Find-Text $name
+        if (-not $button) { Save-Picture 'tile'; throw "The page does not show '$name'" }
+        $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 900
+        if (-not (Find-Text $opens)) { Save-Picture 'tile'; throw "'$name' did not open '$opens'" }
+    }
+    Click-Text 'Entra ID'
+    Press 'Users: 16' 'All users'
+    if (Find-Text 'Groups: 10' 1) { throw 'The list opened on top of the page' }
+    Click-Text 'Entra ID'
+    Press 'Risky users: 1' 'Risky users'
+    Click-Text 'Entra ID'
+    Press 'Start with: 1 account is marked as at risk' 'Recommended fix'
+    Save-Picture "$mode-finding"
+    Write-Host "OK  $mode  tiles and findings of a service"
     $sections = 'Findings', 'Find a user', 'Detailed reports', 'Entra ID', 'Exchange', 'SharePoint', 'OneDrive', 'Teams', 'Intune', 'Licenses', 'Sign-ins', 'Audit log', 'Usage', 'Email traffic', 'External sharing', 'Security alerts', 'Service health', 'Secure Score', 'Not collected'
     foreach ($s in $sections) {
         Click-Text $s

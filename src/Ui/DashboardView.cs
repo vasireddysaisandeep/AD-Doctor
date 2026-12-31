@@ -141,45 +141,65 @@ namespace ADDoctor
             }
             int dcDown = d.Dcs.Count - d.DcOnline;
 
-            FillPanel row = new FillPanel();       // verdict and readings side by side, or stacked when the window is narrow
-            System.Windows.Controls.Primitives.UniformGrid readings = new System.Windows.Controls.Primitives.UniformGrid();
-            readings.Rows = 1;
-            readings.Width = 620;
-            readings.VerticalAlignment = VerticalAlignment.Center;
-            StackPanel verdict = new StackPanel();
-            verdict.Width = 300;
-            verdict.Margin = new Thickness(10, 2, 14, 6);
-            verdict.VerticalAlignment = VerticalAlignment.Center;
             string title = crit > 0 ? crit + (crit == 1 ? " urgent problem" : " urgent problems") : warn > 0 ? warn + (warn == 1 ? " thing to look at" : " things to look at") : "The domain looks well";
-            verdict.Children.Add(U.Trim(U.Text(title, 20, FontWeights.SemiBold, "HeroText")));
-            verdict.Children.Add(U.Trim(U.Text(worst != null ? "Start with " + worst.Label + " (" + N(worst.Count) + ")" : "No urgent problems or warnings", 12.5, FontWeights.Normal, "HeroDim")));
-            verdict.Children.Add(Heartbeat(crit > 0 ? DashboardService.Red : warn > 0 ? DashboardService.Amber : DashboardService.Green));
-            row.Add(verdict);
-
-            readings.Children.Add(Reading(health == null ? "-" : health.Score.ToString(CultureInfo.CurrentCulture), "Health score",
+            List<Button> readings = new List<Button>();
+            readings.Add(Reading(health == null ? "-" : health.Score.ToString(CultureInfo.CurrentCulture), "Health score",
                 health == null ? "run the first check" : "grade " + AuditService.Grade(health.Score) + ", " + health.Run.ToLocalTime().ToString("dd MMM", CultureInfo.CurrentCulture),
                 health == null ? DashboardService.Gray : AuditService.ScoreColor(health.Score), openHealth));
-            readings.Children.Add(Reading(d.DcOnline + " / " + d.Dcs.Count, "DCs online", dcDown > 0 ? dcDown + " unreachable" : "all reachable", dcDown > 0 ? DashboardService.Red : DashboardService.Green, delegate
+            readings.Add(Reading(d.DcOnline + " / " + d.Dcs.Count, "DCs online", dcDown > 0 ? dcDown + " unreachable" : "all reachable", dcDown > 0 ? DashboardService.Red : DashboardService.Green, delegate
             {
                 if (dcDown > 0) showList("dc.down");
                 else if (d.Dcs.Count == 1 && !string.IsNullOrEmpty(d.Dcs[0].ComputerDn)) openDn(d.Dcs[0].ComputerDn);
                 else showList("dc.all");
             }));
-            readings.Children.Add(Reading(N(d.LockedNow), "Locked out now", d.LockedNow > 0 ? "review and unlock" : "nobody", d.LockedNow > 0 ? DashboardService.Red : DashboardService.Green, delegate { showList("users.locked"); }));
-            readings.Children.Add(Reading(N(d.PwdExpired), "Expired passwords", "enabled accounts", d.PwdExpired > 0 ? DashboardService.Amber : DashboardService.Green, delegate { showList("pwd.expired"); }));
+            readings.Add(Reading(N(d.LockedNow), "Locked out now", d.LockedNow > 0 ? "review and unlock" : "nobody", d.LockedNow > 0 ? DashboardService.Red : DashboardService.Green, delegate { showList("users.locked"); }));
+            readings.Add(Reading(N(d.PwdExpired), "Expired passwords", "enabled accounts", d.PwdExpired > 0 ? DashboardService.Amber : DashboardService.Green, delegate { showList("pwd.expired"); }));
 
-            row.Add(readings);
-
-            Border b = new Border();
-            b.CornerRadius = new CornerRadius(12);
-            b.Padding = new Thickness(12, 14, 8, 14);
-            b.Margin = new Thickness(0, 0, 12, 12);
-            b.SetResourceReference(Border.BackgroundProperty, "Hero");
-            b.Child = row;
-            return b;
+            return Hero(title, worst != null ? "Start with " + worst.Label + " (" + N(worst.Count) + ")" : "No urgent problems or warnings",
+                crit > 0 ? DashboardService.Red : warn > 0 ? DashboardService.Amber : DashboardService.Green, null, readings);
         }
 
-        static Button Reading(string value, string label, string sub, string color, Action click)
+        /// <summary>The dark strip on top of a dashboard: a verdict with its heartbeat, and the readings to look at first.</summary>
+        /// <param name="click">what a click on the verdict opens, or null</param>
+        internal static Border Hero(string title, string text, string color, Action click, List<Button> numbers)
+        {
+            FillPanel row = new FillPanel();       // verdict and readings side by side, or stacked when the window is narrow
+            System.Windows.Controls.Primitives.UniformGrid readings = new System.Windows.Controls.Primitives.UniformGrid();
+            readings.Rows = 1;
+            readings.Width = 620;
+            readings.VerticalAlignment = VerticalAlignment.Center;
+            foreach (Button b in numbers) readings.Children.Add(b);
+            StackPanel verdict = new StackPanel();
+            verdict.VerticalAlignment = VerticalAlignment.Center;
+            verdict.Children.Add(U.Trim(U.Text(title, 20, FontWeights.SemiBold, "HeroText")));
+            verdict.Children.Add(U.Trim(U.Text(text, 12.5, FontWeights.Normal, "HeroDim")));
+            verdict.Children.Add(Heartbeat(color));
+            FrameworkElement first = verdict;
+            if (click != null)
+            {
+                Button b = new Button { Content = verdict, ToolTip = text };
+                Style st = U.S("HeroBtn");
+                if (st != null) b.Style = st;
+                b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+                b.Click += delegate { click(); };
+                System.Windows.Automation.AutomationProperties.SetName(b, text);
+                first = b;
+            }
+            first.Width = 300;
+            first.Margin = click != null ? new Thickness(0, 0, 8, 0) : new Thickness(10, 2, 14, 6);
+            row.Add(first);
+            if (numbers.Count > 0) row.Add(readings);
+
+            Border strip = new Border();
+            strip.CornerRadius = new CornerRadius(12);
+            strip.Padding = new Thickness(12, 14, 8, 14);
+            strip.Margin = new Thickness(0, 0, 12, 12);
+            strip.SetResourceReference(Border.BackgroundProperty, "Hero");
+            strip.Child = row;
+            return strip;
+        }
+
+        internal static Button Reading(string value, string label, string sub, string color, Action click)
         {
             Button b = new Button();
             Style st = U.S("HeroBtn");
@@ -201,7 +221,8 @@ namespace ADDoctor
             sp.Children.Add(line);
             b.Content = sp;
             b.ToolTip = label + ": " + value + "  (" + sub + ")";
-            b.Click += delegate { click(); };
+            if (click != null) b.Click += delegate { click(); };
+            else { b.IsHitTestVisible = false; b.Focusable = false; }
             return b;
         }
 

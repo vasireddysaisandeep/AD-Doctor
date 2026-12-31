@@ -39,6 +39,8 @@ namespace ADDoctor.Cloud
         public CloudColumn[] Columns;
         internal Func<CloudData, List<CloudReportRow>> Make;
         internal Func<CloudData, int?> Size;
+        internal Func<CloudData, IEnumerable<object>> Things;
+        internal Func<CloudData, object, int, object> Cell;
         internal Func<CloudData, string> Needs;
         /// <summary>False when the number depends on what the user chose to read, so a trend would mislead.</summary>
         public bool Tracked = true;
@@ -50,6 +52,10 @@ namespace ADDoctor.Cloud
         public List<CloudReportRow> Run(CloudData d) { return Make(d); }
         /// <summary>The number of rows, without making them. Null when the data could not be read.</summary>
         public int? Count(CloudData d) { return Size(d); }
+        /// <summary>What the rows are about (CloudUser, Mailbox, ...), without making the rows. Null when the data could not be read.</summary>
+        public IEnumerable<object> Items(CloudData d) { return Things(d); }
+        /// <summary>The values one item has in a column, as the breakdown counts them; "-" when it is empty.</summary>
+        public IEnumerable<string> KeysOf(CloudData d, object item, int column) { return CloudReports.Keys(Cell(d, item, column)); }
         public int Column(string name) { return Array.FindIndex(Columns, c => c.Name == name); }
     }
 
@@ -58,8 +64,8 @@ namespace ADDoctor.Cloud
     {
         public const int RecentDays = 30, InactiveDays = 90, SoonDays = 30;
         public const string Users = "Users", Passwords = "Passwords", Mfa = "MFA and password reset", Admins = "Admins", Guests = "Guests", Licenses = "Licenses", Groups = "Groups", Teams = "Teams",
-            Mail = "Exchange", Files = "SharePoint and OneDrive", Devices = "Devices", Apps = "Apps", Activity = "Sign-ins and changes";
-        public static readonly string[] Categories = { Users, Passwords, Mfa, Admins, Guests, Licenses, Groups, Teams, Mail, Files, Devices, Apps, Activity };
+            Mail = "Exchange", Files = "SharePoint and OneDrive", Devices = "Devices", Apps = "Apps", Activity = "Sign-ins and changes", Security = "Security and service health";
+        public static readonly string[] Categories = { Users, Passwords, Mfa, Admins, Guests, Licenses, Groups, Teams, Mail, Files, Devices, Apps, Activity, Security };
 
         public static readonly List<CloudReport> All = new List<CloudReport>();
         public static CloudReport Find(string id) { return All.FirstOrDefault(r => r.Id == id); }
@@ -102,8 +108,13 @@ namespace ADDoctor.Cloud
 
         public static IEnumerable<string> Keys(CloudReportRow r, int column)
         {
-            IEnumerable<string> l = r.Values[column] is string ? null : r.Values[column] as IEnumerable<string>;
-            string[] keys = l == null ? new string[] { r.Text(column) } : l.Distinct().ToArray();
+            return Keys(r.Values[column]);
+        }
+
+        internal static IEnumerable<string> Keys(object value)
+        {
+            IEnumerable<string> l = value is string ? null : value as IEnumerable<string>;
+            string[] keys = l == null ? new string[] { Text(value) } : l.Distinct().ToArray();
             return keys.Length == 0 ? new string[] { "-" } : keys;
         }
 
@@ -138,6 +149,8 @@ namespace ADDoctor.Cloud
                 IEnumerable<T> items = rows(d);
                 return items == null ? null : items.Select(x => new CloudReportRow { Item = x, User = user == null ? null : user(x), Values = order.Select(c => c.Get(d, x)).ToArray() }).ToList();
             };
+            r.Things = delegate (CloudData d) { IEnumerable<T> items = rows(d); return items == null ? null : items.Select(x => (object)x); };
+            r.Cell = delegate (CloudData d, object x, int c) { return order[c].Get(d, (T)x); };
             r.Size = delegate (CloudData d) { IEnumerable<T> items = rows(d); return items == null ? null : (int?)items.Count(); };
             return r;
         }
@@ -151,18 +164,18 @@ namespace ADDoctor.Cloud
         static object B(bool? b) { return b.HasValue ? (object)b.Value : null; }
         static object DaysAgo(CloudData d, DateTime? t) { return t.HasValue ? (object)Math.Max(0, (int)(d.Collected - t.Value).TotalDays) : null; }
         static object DaysLeft(CloudData d, DateTime? t) { return t.HasValue ? (object)(int)Math.Ceiling((t.Value - d.Collected).TotalDays) : null; }
-        static bool Within(CloudData d, DateTime? t, int days) { return t.HasValue && t.Value >= d.Collected.AddDays(-days); }
-        static bool Soon(CloudData d, DateTime? t, int days) { return t.HasValue && t.Value >= d.Collected && t.Value <= d.Collected.AddDays(days); }
-        static bool Older(CloudData d, DateTime? t, int days) { return t.HasValue && t.Value < d.Collected.AddDays(-days); }
+        internal static bool Within(CloudData d, DateTime? t, int days) { return t.HasValue && t.Value >= d.Collected.AddDays(-days); }
+        internal static bool Soon(CloudData d, DateTime? t, int days) { return t.HasValue && t.Value >= d.Collected && t.Value <= d.Collected.AddDays(days); }
+        internal static bool Older(CloudData d, DateTime? t, int days) { return t.HasValue && t.Value < d.Collected.AddDays(-days); }
         static string Mails(string s) { return s != null && s.IndexOf('@') > 0 ? s : null; }
 
         // ------------------------------------------------------------ users
 
         static readonly string[] WeakMethods = { "mobilePhone", "alternateMobilePhone", "officePhone", "email", "securityQuestion" };
         /// <summary>MFA, but only by text message or call, which can be taken over or phished.</summary>
-        static bool PhoneOnly(CloudUser u) { return u.Methods.Count > 0 && u.Methods.All(WeakMethods.Contains) && u.Methods.Any(m => m.EndsWith("Phone", StringComparison.Ordinal)); }
+        internal static bool PhoneOnly(CloudUser u) { return u.Methods.Count > 0 && u.Methods.All(WeakMethods.Contains) && u.Methods.Any(m => m.EndsWith("Phone", StringComparison.Ordinal)); }
         static bool Global(CloudData d, CloudUser u) { return d.Roles != null && d.Roles.Any(r => r.GlobalAdmin && r.UserIds.Contains(u.Id)); }
-        static bool NotUsed(CloudData d, CloudUser u) { return u.LastSignIn.HasValue ? Older(d, u.LastSignIn, InactiveDays) : Older(d, u.Created, InactiveDays); }
+        internal static bool NotUsed(CloudData d, CloudUser u) { return u.LastSignIn.HasValue ? Older(d, u.LastSignIn, InactiveDays) : Older(d, u.Created, InactiveDays); }
         static string Mfa1(CloudUser u) { return u.MfaCapable == null ? null : u.MfaCapable.Value ? "Set up" : "Not set up"; }
 
         static string Method(string m)
@@ -290,6 +303,11 @@ namespace ADDoctor.Cloud
             const string sspr = Who + "Password reset allowed,Password reset set up,MFA methods,Sign-in,Department,Source";
             People(Mfa, "sspr", "Self-service password reset", "Who may reset a forgotten password, and who is ready to", sspr, reg, (d, u) => u.SsprEnabled != null && !u.Guest);
             People(Mfa, "sspr-missing", "Password reset not set up", "Allowed to reset their own password, but not registered, so they call the help desk", sspr, reg, (d, u) => u.SsprEnabled == true && u.SsprRegistered == false && u.Enabled);
+
+            Add(Mfa, "ca-policies", "Conditional Access policies", "The rules a sign-in has to meet. A policy in report-only mode blocks nothing", new Col<CaPolicy>[] {
+                new Col<CaPolicy>("Policy", 280, false, (d, p) => p.Name), new Col<CaPolicy>("State", 100, true, (d, p) => p.StateText), new Col<CaPolicy>("Users", 120, true, (d, p) => p.AllUsers ? "All users" : "Selected users"),
+                new Col<CaPolicy>("Apps", 120, true, (d, p) => p.AllApps ? "All apps" : "Selected apps"), new Col<CaPolicy>("Action", 120, true, (d, p) => p.Blocks ? "Block" : p.RequiresMfa ? "Require MFA" : "Other"),
+                new Col<CaPolicy>("Excluded users", 110, false, (d, p) => p.ExcludedUsers), new Col<CaPolicy>("Excluded groups or roles", 170, false, (d, p) => p.ExcludedGroups) }, null, null, d => d.Policies);
 
             Func<CloudData, bool> roles = d => d.Roles != null;
             const string adm = Who + "Admin roles,MFA,Sign-in,Last sign-in,Source,Licenses";
@@ -575,11 +593,15 @@ namespace ADDoctor.Cloud
             Action<string, string, string, string, Func<CloudData, CloudDevice, bool>> m = (id, title, text, shown, keep) =>
                 Add(Devices, id, title, text, mdm, shown ?? "Device,User,System,Version,Compliance,Encrypted,Last sync,Model", x => Mails(x.Owner), d => d.Devices == null ? null : d.Devices.Where(x => keep(d, x)).OrderBy(x => x.Name));
             m("intune", "All Intune devices", "Every managed device with compliance, encryption and last sync", null, (d, x) => true);
+            m("intune-windows", "Windows PCs", "With their version. Windows 10 no longer gets security updates", "Device,User,Version,Compliance,Encrypted,Last sync,Model", (d, x) => x.IsWindows);
             m("intune-bad", "Devices that are not compliant", "Break at least one compliance policy", null, (d, x) => x.Compliance == "noncompliant" || x.Compliance == "inGracePeriod");
             m("intune-plain", "Devices that are not encrypted", "A lost device gives its files away", null, (d, x) => x.Encrypted == false);
             m("intune-silent", "Devices that stopped syncing", "No contact with Intune for " + RecentDays + " days", null, (d, x) => Older(d, x.LastSync, RecentDays));
             m("intune-new", "Recently enrolled devices", "In the last " + RecentDays + " days", "Device,User,System,Enrolled,Compliance,Maker,Model,Serial number", (d, x) => Within(d, x.Enrolled, RecentDays));
             m("intune-disk", "Devices short of disk space", "Less than 10% free", "Device,User,System,Disk,Free,Model,Last sync", (d, x) => x.Disk > 0 && x.Free * 10 < x.Disk);
+            Add(Devices, "intune-policies", "Compliance policies", "What a device must meet to count as compliant. A policy that isn't assigned does nothing", new Col<CompliancePolicy>[] {
+                new Col<CompliancePolicy>("Policy", 280, false, (d, x) => x.Name), new Col<CompliancePolicy>("Platform", 160, true, (d, x) => x.Platform), new Col<CompliancePolicy>("Assignments", 110, false, (d, x) => x.Assignments),
+                new Col<CompliancePolicy>("Assigned", 90, true, (d, x) => x.Assignments > 0) }, null, null, d => d.CompliancePolicies);
             m("intune-inventory", "Hardware inventory", "Maker, model, serial number and disk of each device", "Device,User,Maker,Model,Serial number,System,Version,Disk,Free", (d, x) => true);
         }
 
@@ -648,9 +670,9 @@ namespace ADDoctor.Cloud
         {
             Col<SignIn>[] sign = {
                 new Col<SignIn>("Time", 140, false, (d, s) => new Moment(s.When)), new Col<SignIn>("User", 230, true, (d, s) => s.Upn), new Col<SignIn>("Result", 100, true, (d, s) => s.Result.ToString()), new Col<SignIn>("Reason", 260, true, (d, s) => s.Code == 0 ? null : SignInErrors.Reason(s)),
-                new Col<SignIn>("App", 200, true, (d, s) => s.App), new Col<SignIn>("Place", 180, true, (d, s) => s.Place), new Col<SignIn>("IP address", 130, true, (d, s) => s.Ip), new Col<SignIn>("Client", 160, true, (d, s) => s.Client), new Col<SignIn>("Risk", 80, true, (d, s) => s.Risk == null || s.Risk == "none" || s.Risk == "hidden" ? null : CloudText.Words(s.Risk)),
+                new Col<SignIn>("What to do", 330, false, (d, s) => s.Code == 0 ? null : SignInErrors.Fix(s.Code)), new Col<SignIn>("App", 200, true, (d, s) => s.App), new Col<SignIn>("Place", 180, true, (d, s) => s.Place), new Col<SignIn>("IP address", 130, true, (d, s) => s.Ip), new Col<SignIn>("Client", 160, true, (d, s) => s.Client), new Col<SignIn>("Risk", 80, true, (d, s) => s.Risk == null || s.Risk == "none" || s.Risk == "hidden" ? null : CloudText.Words(s.Risk)),
                 new Col<SignIn>("Error code", 90, true, (d, s) => s.Code == 0 ? null : s.Code.ToString(CultureInfo.InvariantCulture)) };
-            Action<string, string, string, Func<SignIn, bool>> a = (id, title, text, keep) => Add(Activity, id, title, text + " in the last " + CloudData.SignInDays + " days", sign, "Time,User,Result,Reason,App,Place,IP address,Client", s => Mails(s.Upn), d => d.SignIns == null ? null : d.SignIns.Where(keep));
+            Action<string, string, string, Func<SignIn, bool>> a = (id, title, text, keep) => Add(Activity, id, title, text + " in the last " + CloudData.SignInDays + " days", sign, id == "signins-failed" ? "Time,User,Reason,What to do,App,Place,IP address" : "Time,User,Result,Reason,App,Place,IP address,Client", s => Mails(s.Upn), d => d.SignIns == null ? null : d.SignIns.Where(keep));
             a("signins", "All sign-ins", "Every sign-in by a person", s => true);
             a("signins-failed", "Failed sign-ins", "Sign-ins that Microsoft refused, with the reason", s => s.Result == SignInResult.Failed);
             a("signins-risky", "Risky sign-ins", "Marked as risky by Microsoft", s => s.Risk != null && s.Risk != "none" && s.Risk != "hidden");
@@ -668,7 +690,7 @@ namespace ADDoctor.Cloud
 
         static CloudReports()
         {
-            AddUsers(); AddLicenses(); AddGroups(); AddServices(); AddExchange(); AddSiteAccess(); AddDevices(); AddApps(); AddActivity(); AddPatterns();
+            AddUsers(); AddLicenses(); AddGroups(); AddServices(); AddExchange(); AddSiteAccess(); AddDevices(); AddApps(); AddActivity(); AddPatterns(); AddSecurity();
             List<CloudReport> l = Categories.SelectMany(c => All.Where(r => r.Category == c)).ToList();
             All.Clear();
             All.AddRange(l);
@@ -740,7 +762,7 @@ namespace ADDoctor.Cloud
                     Block x = new Block { Head = fact(f[0]) };
                     x.Facts.AddRange(f.Skip(1).Select(fact));
                     if (x.Head.Report == "mfa-ready") Share(x, x.Head.Count, fact("mfa:x").Count, "of all accounts");
-                    if (x.Head.Report == "lic-users" && d.Skus != null) Share(x, d.Skus.Sum(k => k.Used), d.Skus.Sum(k => k.Enabled + k.Warning), "of all licenses assigned");
+                    if (x.Head.Report == "lic-users" && d.Skus != null) Share(x, d.Skus.Where(k => !k.Free).Sum(k => k.Used), d.Skus.Where(k => !k.Free).Sum(k => k.Enabled + k.Warning), "of all paid licenses assigned");
                     if (x.Head.Report == "intune" && d.Devices != null) Share(x, d.Devices.Count(k => k.Compliance == "compliant"), d.Devices.Count, "compliant");
                     s.Blocks.Add(x);
                 }
