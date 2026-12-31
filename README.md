@@ -28,7 +28,7 @@ Built by **Parityfox Services LLP**.
 - **Object view.** Full detail for any user, computer, group or GPO: issue cards with one-click fixes, logon data from every DC, nested membership, applied GPOs, lockout sources, change history, BitLocker keys and every attribute decoded.
 - **Delegation.** Who can do what in the domain, decoded into readable permissions, with sensitive rights highlighted and groups expandable to the people in them.
 - **DNS and DHCP.** Servers, zones, records, scavenging and forwarders; DHCP servers, scopes, leases, reservations, failover and options. Read and manage them without RSAT.
-- **Microsoft 365.** A read-only check of Entra ID, Exchange, SharePoint, OneDrive, Teams and Intune. Every finding has the steps to fix it, and *Find a user* shows everything that is wrong with one account. It also shows what happens in the tenant: sign-ins, admin changes, usage, mail flow, external sharing and Defender alerts.
+- **Microsoft 365.** A read-only check of Entra ID, Exchange, SharePoint, OneDrive, Teams and Intune. Every finding has the steps to fix it, and *Find a user* shows everything that is wrong with one account. Each service has its own dashboard, and a click on a number or a chart opens the list behind it. It also shows what happens in the tenant: sign-ins, admin changes, usage, mail flow, external sharing and Defender alerts.
 - **Safe changes.** Every change asks first and is written to an action log. Switch to **Read-only** with the mode button at the bottom of the sidebar for a view with no fix actions at all, or start it with `/readonly` to lock that in for helpdesk use.
 - **Modern UI.** WPF with Fluent icons, sharp on high-DPI screens, Light and Dark themes that can follow Windows.
 
@@ -312,10 +312,12 @@ Only explicit entries are listed; an inherited entry is shown once, where it was
 
 **Microsoft 365** reads a tenant through Microsoft Graph, points out problems and explains how to fix each one. It is always read-only, also in *Full access* mode: AD Doctor asks only for read permissions, so Microsoft refuses any change made with them. Choose **View sample data** to look around before you set anything up.
 
+Every service opens as a dashboard: how many problems are urgent and which one to start with, the main numbers, charts, and what needs attention. Click a tile or a part of a chart to see exactly the people, mailboxes, sites or devices it counts, and click a finding to see how to fix it. *Back* returns to the dashboard.
+
 | Section | What it checks and shows |
 |---|---|
 | Overview | The whole tenant at a glance: a card per service with its numbers, findings and what needs attention. Every number opens the list behind it. Also Microsoft outages, Secure Score and what to fix first |
-| Findings | Every finding with why it matters, the steps to fix it, who or what is affected, and a button to the right admin center |
+| Findings | Every finding, grouped by service and filtered by severity, with why it matters, the steps to fix it, who or what is affected, and a button to the right admin center |
 | Find a user | Search any account and see its problems across all services: blocked or failing sign-in, risk, MFA, licenses, sync errors, full mailbox or OneDrive, non-compliant devices. Also the profile, manager, groups, licenses, sign-ins, activity, changes and undelivered mail of the person |
 | Detailed reports | About 190 lists: users, passwords, MFA, admins, guests, licenses and renewals, groups and members, Teams, mailboxes, sites, devices, apps and their permissions, sign-ins and changes. Each list can be filtered, counted by department, license, country and more, shown with other columns and exported as PDF, HTML or CSV. *Trend* shows how a number changed over the days on which AD Doctor read the tenant |
 | Entra ID | MFA and legacy authentication policies, admins without MFA, number of Global Administrators, synced or unused admins, inactive users and guests, risky users, consent and guest settings, directory sync, expiring app secrets, app permissions |
@@ -488,6 +490,8 @@ src/
     CloudCollector.cs   reads the tenant part by part
     CloudChecks.cs      Microsoft 365 findings, and the checks for one user
     CloudActivity.cs    sign-ins, audit log, usage, mail flow and alerts: data, reading and checks
+    CloudDashboards.cs  the numbers and charts of each dashboard
+    CloudSecurity.cs    lists of alerts, Secure Score and service health
     CloudModel.cs       data model
     PublicDns.cs        SPF, DKIM and DMARC lookups
     SampleTenant.cs     invented tenant for the sample view and the tests
@@ -501,7 +505,8 @@ src/
     DhcpView.cs         DHCP page
     CloudPage.cs        Microsoft 365 setup, sign-in and progress
     CloudView.cs        Microsoft 365 results
-    CloudInsights.cs    Microsoft 365 activity sections
+    CloudDash.cs        draws a Microsoft 365 dashboard
+    CloudInsights.cs    trends, alerts and one user's activity in Microsoft 365
     TrendChart.cs       line chart over days
     SectionPage.cs      page with a section menu, shared by DNS, DHCP, Activity, Insights, Reports and Microsoft 365
     ActivityView.cs     Activity page

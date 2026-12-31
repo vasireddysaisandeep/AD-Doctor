@@ -123,6 +123,8 @@ namespace ADDoctor
                 dot.Background = Theme.Solid(i.Color);
                 dot.HorizontalAlignment = HorizontalAlignment.Left;
                 TextBlock label = U.Trim(U.Text(i.Label, 12.5, FontWeights.Normal, "Text"));
+                label.Margin = new Thickness(0, 0, 8, 0);
+                label.ToolTip = i.Label;
                 TextBlock count = U.Text(i.Count.ToString("N0", CultureInfo.CurrentCulture), 12.5, FontWeights.SemiBold, "Text");
                 TextBlock pct = U.Dim(Pct(i.Count, total), 11.5);
                 pct.HorizontalAlignment = HorizontalAlignment.Right;

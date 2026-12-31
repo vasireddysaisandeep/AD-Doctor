@@ -65,7 +65,7 @@ namespace ADDoctor
         Action Click(DashPick p) { return p == null ? (Action)null : delegate { OpenList(p); }; }
 
         /// <summary>The space between cards is on their right and bottom, so the panel reaches past the edge by that much.</summary>
-        static FillPanel Panel(bool fillLast) { return new FillPanel { FillLast = fillLast, Margin = new Thickness(0, 0, -12, 0) }; }
+        static FillPanel Panel() { return new FillPanel { FillLast = true, Margin = new Thickness(0, 0, -12, 0) }; }
 
         // ------------------------------------------------------------ the parts
 
@@ -87,7 +87,7 @@ namespace ADDoctor
 
         public FrameworkElement Tiles(List<DashNumber> tiles)
         {
-            FillPanel p = Panel(true);
+            FillPanel p = Panel();
             foreach (DashNumber t in tiles)
             {
                 Button b = DashboardView.Tile(GlyphOf(t.Icon), t.Value, t.Label, t.Sub, t.Tone == Tone.Bad ? Severity.Critical : t.Tone == Tone.Warn ? (Severity?)Severity.Warning : null, Click(t.Pick));
@@ -196,10 +196,10 @@ namespace ADDoctor
         {
             sp.Children.Add(Hero(f, b.Readings, "Everything looks well"));
             if (b.Tiles.Count > 0) sp.Children.Add(Tiles(b.Tiles));
-            FillPanel wide = Panel(true);
+            FillPanel wide = Panel();
             foreach (Border x in over.Where(x => x != null)) { x.Width = 460; x.Margin = new Thickness(0, 0, 12, 12); x.VerticalAlignment = VerticalAlignment.Stretch; wide.Add(x); }
             if (wide.Children.Count > 0) sp.Children.Add(wide);
-            FillPanel cards = Panel(false);
+            FillPanel cards = Panel();
             foreach (DashChart c in b.Charts.Where(c => !c.Bars)) cards.Add(Chart(c));
             if (f.Count > 0 || tips > 0) cards.Add(DashboardView.Card("Needs attention", Glyph.Warning, Findings(f, Rows, tips), CardWidth));
             foreach (DashChart c in b.Charts.Where(c => c.Bars)) cards.Add(Chart(c));

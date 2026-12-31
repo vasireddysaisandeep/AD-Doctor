@@ -152,12 +152,13 @@ namespace ADDoctor.Cloud
             Dictionary<string, string[]> means = known.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Split('=')).ToDictionary(p => p[0].Split('>')[0], p => new[] { p[0].Split('>').Last(), p[1] });
             DashChart chart = new DashChart { Title = title, Icon = icon, Unit = unit };
             int next = 0, show = groups.Count > 5 ? 4 : 5;
+            List<Tone> free = Kinds.Where(t => !groups.Take(show).Any(g => means.ContainsKey(g.Key) && means[g.Key][1] == t.ToString())).ToList();   // no colour twice
             foreach (IGrouping<string, object> g in groups.Take(show))
             {
                 string k = g.Key; string[] m;
                 means.TryGetValue(k, out m);
                 string label = m != null ? m[0] : k == "-" ? "Not known" : k;
-                chart.Slices.Add(new DashSlice { Label = label, Count = g.Count(), Tone = m != null ? (Tone)Enum.Parse(typeof(Tone), m[1]) : k == "-" ? Tone.Off : next < Kinds.Length ? Kinds[next++] : Tone.Rest,
+                chart.Slices.Add(new DashSlice { Label = label, Count = g.Count(), Tone = m != null ? (Tone)Enum.Parse(typeof(Tone), m[1]) : k == "-" ? Tone.Off : next < free.Count ? free[next++] : Tone.Rest,
                     Pick = new DashPick { Report = report, Label = label, Only = (data, x) => key(data, x) == k } });
             }
             if (groups.Count > show)
@@ -267,7 +268,7 @@ namespace ADDoctor.Cloud
             Reading("Not delivered", N(Count("mail-stopped")), Count("mail-all") > 0 ? Pct(Count("mail-stopped").Value, Count("mail-all").Value) + " of 7 days' mail" : "last 7 days", Count("mail-stopped") > 0 ? Tone.Warn : Tone.Good, All("mail-stopped"));
             int? all = Count("domains");
             int good = d.Domains == null ? 0 : d.Domains.Count(m => Protection(m) == "Protected");
-            Reading("Protected domains", all == null ? "-" : N(good) + " / " + N(all), good == all ? "SPF, DKIM and DMARC" : "SPF, DKIM or DMARC missing", good == all ? Tone.Good : Tone.Bad, All("domains"));
+            Reading("Protected domains", all == null ? "-" : N(good) + " / " + N(all), good == all ? "SPF, DKIM and DMARC" : "mail can be forged", good == all ? Tone.Good : Tone.Bad, All("domains"));
             if (d.Exchange != null)
             {
                 int n = d.Exchange.Boxes.Count(x => x.ForwardOutside);

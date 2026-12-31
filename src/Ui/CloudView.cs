@@ -226,9 +226,19 @@ namespace ADDoctor
                 tiles.Add(b);
             }
             sp.Children.Add(tiles);
+            // two columns of about the same length: the next longest card goes to the shorter one
+            StackPanel[] cols = { new StackPanel { Width = 480 }, new StackPanel { Width = 480 } };
+            int[] length = { 0, 0 };
+            foreach (IGrouping<string, DomainAudit.Finding> g in d.Findings.Where(f => severity == null || f.Severity == severity).GroupBy(f => f.Category).OrderByDescending(g => g.Count()))
+            {
+                int to = length[0] <= length[1] ? 0 : 1;
+                Border card = DashboardView.Card(g.Key + "  (" + N(g.Count()) + ")", GlyphOf(g.Key), dash.Findings(g.ToList(), int.MaxValue, 0), 480);
+                card.Width = double.NaN;
+                cols[to].Children.Add(card);
+                length[to] += g.Count() + 3;   // the header and the space around it take about three lines
+            }
             FillPanel cards = new FillPanel { FillLast = true, Margin = new Thickness(0, 0, -12, 0) };
-            foreach (IGrouping<string, DomainAudit.Finding> g in d.Findings.Where(f => severity == null || f.Severity == severity).GroupBy(f => f.Category))
-                cards.Add(DashboardView.Card(g.Key + "  (" + N(g.Count()) + ")", GlyphOf(g.Key), dash.Findings(g.ToList(), int.MaxValue, 0), 480));
+            foreach (StackPanel c in cols) if (c.Children.Count > 0) cards.Add(c);
             sp.Children.Add(cards);
         }
 
