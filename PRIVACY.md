@@ -11,7 +11,7 @@ AD Doctor is published by Parityfox Services LLP.
 What it does on your computer:
 
 - **Reads your directory.** It reads Active Directory, DNS and DHCP on the domain you connect to, with the Windows account you run it as (or the account you type in). That data is shown in the app and stays inside your network.
-- **Stores settings locally.** Your theme, your choice of on-premises, cloud or hybrid, read-only choice, last server, the ID of your Microsoft 365 app registration, your tenant name the Health check history (finding counts per run) and how many rows each Microsoft 365 report had per day (numbers only, no names) are saved in `%LOCALAPPDATA%\ADDoctor` on your computer.
+- **Stores settings locally.** Your theme, your choice of on-premises, cloud or hybrid, read-only choice, last server, the ID of your Microsoft 365 app registration, your tenant name, the Health check history (finding counts per run) and how many rows each Microsoft 365 report had per day (numbers only, no names) are saved in `%LOCALAPPDATA%\ADDoctor` on your computer.
 - **Logs your changes locally.** Every change you make in Full access mode is written to an action log on your computer, so you have a record of what was changed.
 - **Saves files only when you ask.** PDF, HTML and CSV exports are written where you choose.
 
