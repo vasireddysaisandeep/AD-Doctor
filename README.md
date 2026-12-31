@@ -20,7 +20,7 @@ Built by **Parityfox Services LLP**.
   <img src="docs/images/dashboard.jpg" alt="AD Doctor dashboard: urgent problems, health score, tiles and charts for the whole domain">
 </picture>
 
-<sub>All pictures show AD Doctor 2.8.0 with invented sample data.</sub>
+<sub>Pictures show AD Doctor 2.8.0 and 2.9.0 with invented sample data.</sub>
 
 **Contents:** [Download](#download) · [First start](#first-start) · [Dashboard](#dashboard) · [Health](#health) · [Compliance](#compliance) · [Activity](#activity) · [Insights](#insights) · [Reports](#reports) · [Object view](#object-view) · [Delegation](#delegation) · [DNS](#dns) · [DHCP](#dhcp) · [Microsoft 365](#microsoft-365) · [Fix actions](#fix-actions) · [Permissions](#permissions) · [Build from source](#build-from-source)
 
@@ -388,6 +388,8 @@ New-MgServicePrincipal -AppId 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373
 ### More than one tenant
 
 AD Doctor keeps a list of tenants, for example one per customer. Each tenant needs its own app registration, set up once as described above.
+
+![Microsoft 365, the list of saved tenants](docs/images/m365-tenants.jpg)
 
 - **Add tenant** on the Microsoft 365 page saves a name, the tenant and its application ID. *Edit* changes them, and *Remove* forgets the tenant and the numbers behind its trends on this computer.
 - **Switch** with the button that shows the tenant's name, at the top of the results. AD Doctor asks you to sign in to the other tenant, then closes the first one and reads the new one.
