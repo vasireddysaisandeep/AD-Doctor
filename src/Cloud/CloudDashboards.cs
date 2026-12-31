@@ -78,6 +78,7 @@ namespace ADDoctor.Cloud
         // ------------------------------------------------------------ building blocks
 
         static string N(long n) { return n.ToString("N0", CultureInfo.CurrentCulture); }
+        static string N(int n) { return N((long)n); }
         static string N(int? n) { return n == null ? "-" : N((long)n.Value); }
         static string Pct(long part, long all) { return all <= 0 ? "-" : (part > 0 && part * 100 < all ? "<1" : part < all ? N(Math.Min(99, (long)Math.Round(100.0 * part / all))) : "100") + "%"; }
         static string YesNo(bool? v) { return v == null ? "-" : v.Value ? "Yes" : "No"; }
