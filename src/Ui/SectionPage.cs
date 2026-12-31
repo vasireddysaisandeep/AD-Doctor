@@ -156,6 +156,9 @@ namespace ADDoctor
             }
         }
 
+        /// <summary>The numbers in the menu changed, but not the section that is open.</summary>
+        public void Tell() { if (shown != null) shown(Current); }
+
         double mark;
         /// <summary>Remembers how far the page is scrolled, before something on it opens.</summary>
         public void Mark(string section) { if (host.Content == body && Current == section) mark = body.VerticalOffset; }

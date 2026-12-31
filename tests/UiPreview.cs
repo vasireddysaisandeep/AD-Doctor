@@ -147,6 +147,7 @@ namespace ADDoctor
                 ((RadioButton)Get("navDelegation")).IsChecked = false;
                 Call("LeaveDashboard");
             }
+            ReadInBackground();
             Console.WriteLine(failures == 0 ? "All pages were drawn." : failures + " page(s) failed.");
             return failures == 0 ? 0 : 1;
         }
@@ -178,6 +179,120 @@ namespace ADDoctor
                 Call("ShowDashboard", false); Save("onprem-dashboard", 1520, 940);
                 Set("model", AppModel.Hybrid); Call("ApplyModel");
             }
+        }
+
+        /// <summary>While a very large site is read, the menu and the other pages work, the open site grows, and nothing arrives after signing out.</summary>
+        static void ReadInBackground()
+        {
+            theme = "light";
+            typeof(Theme).GetMethod("Switch", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { false });
+            Call("SetSide", true);
+            object cloud = Get("cloud");
+            Action<string, object> put = (f, v) => typeof(CloudPage).GetField(f, Any).SetValue(cloud, v);
+            Func<string, object> field = f => typeof(CloudPage).GetField(f, Any).GetValue(cloud);
+            typeof(CloudPage).GetMethod("ShowSample", Any).Invoke(cloud, null);
+            WaitForSample();
+            // the sample, as if it were a real tenant with one more site
+            ADDoctor.Cloud.CloudData d = (ADDoctor.Cloud.CloudData)field("data");
+            ADDoctor.Cloud.CloudSite site = new ADDoctor.Cloud.CloudSite { Id = ADDoctor.Cloud.BigSite.Id, Name = "Archive" };
+            d.Sample = false; d.Sites.Add(site);
+            ADDoctor.Cloud.BigSite big = new ADDoctor.Cloud.BigSite { Delay = 30 };
+            put("session", System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(ADDoctor.Cloud.CloudSession)));
+            put("connect", new Func<ADDoctor.Cloud.CloudSession, CancellationToken, ADDoctor.Cloud.IGraph>((s, ct) => big));
+            Call("OpenCloud", CloudAccessView.Sites);
+            typeof(CloudPage).GetMethod("Render").Invoke(cloud, null);
+            Pump(100);
+
+            object access = typeof(CloudView).GetField("access", Any).GetValue(field("view"));
+            typeof(CloudAccessView).GetField("site", Any).SetValue(access, site.Id);   // what a double-click on the site does
+            MethodInfo read = typeof(CloudPage).GetMethod("ReadSites", Any);
+            Func<ADDoctor.Cloud.SiteAccess> got = delegate { ADDoctor.Cloud.SiteAccess a; return d.SiteAccess.TryGetValue(site.Id, out a) ? a : null; };
+            Action<bool> start = on => read.Invoke(cloud, new object[] { new List<ADDoctor.Cloud.CloudSite> { site }, on });
+            start(false);
+            Until(() => got() != null, 20);
+            Must(Shows("Who can open the libraries") && Shows("Archive Owners"), "the libraries show before the files are read");
+            Pump(5000);
+            int early = got().Permissions.Count;
+            Must(early > 2 && got().More && Shows("Scan 0.pdf"), "shared files show while the read goes on: " + early);
+            Save("m365-large-site-reading", 1520, 940);
+            foreach (string s in new string[] { "Detailed reports", "Exchange", "Findings", "Overview" })
+            {
+                Call("OpenCloud", s); Pump(150);
+                Must(((CloudPage)cloud).Section == s && Shows("Reading site access") && !Shows("Who can open the libraries"), "the menu opens " + s + " during the read");
+                if (s == "Detailed reports") Must(Shows("Find a report") || Shows("Shared files and folders"), "the reports are on the page");
+                if (s == "Exchange") Save("m365-menu-while-reading", 1520, 940);
+            }
+            Call("OpenCloud", CloudAccessView.Sites); Pump(200);
+            Must(Shows("Scan 0.pdf"), "coming back shows the site");
+            Longest = 0;
+            Pump(4000);
+            Must(Longest < 700, "the window answers while the site is read; longest wait " + Longest + " ms");
+
+            object job = field("job");
+            ((CancellationTokenSource)job.GetType().GetField("Cancel").GetValue(job)).Cancel();
+            Until(() => field("job") == null, 20); Pump(500);
+            Must(got().More && got().Permissions.Count >= early && Shows("This list is not complete") && Shows("Continue"), "a cancelled read stays, with a button to go on");
+            Save("m365-large-site-stopped", 1520, 940);
+
+            // go on, and end on another page
+            big.Delay = 0;
+            Call("OpenCloud", "Teams");
+            start(true);
+            Until(() => !got().More && Shows("Site access is read"), 120);
+            Must(((CloudPage)cloud).Section == "Teams" && got().Items == big.Files && got().Permissions.Count == big.SharedFiles + 2, "the rest was read without leaving the page: " + got().Permissions.Count);
+            Save("m365-read-finished", 1520, 940);
+            System.Diagnostics.Stopwatch w = System.Diagnostics.Stopwatch.StartNew();
+            Call("OpenCloud", CloudAccessView.Sites); Pump(1);
+            Must(w.ElapsedMilliseconds < 3000 && Shows("Scan 0.pdf") && !Shows("not complete"), "the complete site opens in " + w.ElapsedMilliseconds + " ms");
+            Save("m365-large-site", 1520, 940);
+
+            // signing out during a read: nothing of it may arrive afterwards
+            big.Delay = 30;
+            start(false);
+            Pump(1500);
+            typeof(CloudPage).GetMethod("SignOut", Any).Invoke(cloud, null);
+            int before = d.SiteAccess[site.Id].Permissions.Count;
+            Pump(3000);
+            Must(field("data") == null && field("job") == null && !Shows("Reading site access") && d.SiteAccess[site.Id].Permissions.Count == before && Shows("Set up once per tenant"), "signing out ends the read");
+            Call("SetSide", false);
+        }
+
+        static long Longest;
+
+        /// <summary>Lets the page work for a while and measures the longest time it didn't answer.</summary>
+        static void Pump(int ms)
+        {
+            System.Diagnostics.Stopwatch all = System.Diagnostics.Stopwatch.StartNew();
+            do
+            {
+                System.Diagnostics.Stopwatch one = System.Diagnostics.Stopwatch.StartNew();
+                host.Dispatcher.Invoke(new Action(delegate { }), DispatcherPriority.ApplicationIdle);
+                Longest = Math.Max(Longest, one.ElapsedMilliseconds);
+                Thread.Sleep(10);
+            }
+            while (all.ElapsedMilliseconds < ms);
+        }
+
+        static void Until(Func<bool> done, int seconds)
+        {
+            for (int i = 0; i < seconds * 10 && !done(); i++) Pump(100);
+        }
+
+        static void Must(bool ok, string what)
+        {
+            if (!ok) failures++;
+            Console.WriteLine((ok ? "OK      " : "FAILED  ") + what);
+        }
+
+        static bool Shows(string text) { return Has(ui, text); }
+        static bool Has(DependencyObject o, string text)
+        {
+            UIElement e = o as UIElement;
+            if (e != null && !e.IsVisible) return false;
+            TextBlock t = o as TextBlock;
+            if (t != null && t.Text.Contains(text)) return true;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++) if (Has(VisualTreeHelper.GetChild(o, i), text)) return true;
+            return false;
         }
 
         /// <summary>The sample tenant is read in the background.</summary>

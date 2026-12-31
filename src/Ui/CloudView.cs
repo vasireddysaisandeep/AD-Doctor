@@ -26,6 +26,7 @@ namespace ADDoctor
         readonly CloudAccessView access;
         readonly CloudDash dash;
         string detail;                 // the finding that is open in a section: its key, "*" for all, "+" for the tips from Secure Score; null for the page itself
+        bool plain;                    // the section shows its own page, not a list or a finding that was opened on it
         bool keepDetail;               // set while the section is shown to open a finding; a click on the menu goes back to the page
         string severity;               // the filter of "Findings"
         Action back; string backTo;    // from the open user back to the report or finding it was opened from
@@ -34,7 +35,7 @@ namespace ADDoctor
         public FrameworkElement Root { get { return page.Root; } }
 
         /// <param name="shown">told which section is open</param>
-        public CloudView(CloudData data, Window owner, Action reload, Action signOut, Action readExchange, Action<List<CloudSite>> readSites, CloudView before, string start, Action<string> shown)
+        public CloudView(CloudData data, Window owner, Action reload, Action signOut, Action readExchange, Action<List<CloudSite>, bool> readSites, CloudView before, string start, Action<string> shown)
         {
             d = data; win = owner;
             reports = new CloudReportsView(d, delegate (string upn) { back = reports.Return; backTo = reports.OpenTitle; OpenUser(upn); }, delegate (string s)
@@ -47,6 +48,20 @@ namespace ADDoctor
             dash = new CloudDash { OpenList = list, OpenFinding = delegate (string key) { ShowDetail(page.Current, key); } };
             insights = new CloudInsights(d, Open, list);
             access = new CloudAccessView(d, Open, dash, readExchange, readSites, delegate { page.Show(CloudAccessView.Sites); });
+            Count();
+            StackPanel btns = U.Row(ExportFile.Button(Export, "Btn"), U.Btn(d.Sample ? "Close sample" : "Sign out", Glyph.Power, signOut, "Btn"));
+            if (!d.Sample) btns.Children.Insert(1, U.Btn("Refresh", Glyph.Refresh, reload, "Btn"));
+            foreach (FrameworkElement b in btns.Children) b.Margin = new Thickness(8, 0, 0, 0);
+            page = new SectionPage("Microsoft 365", (d.TenantName ?? "Tenant") + "   ·   read-only   ·   read " + SectionPage.Ago(d.Collected.ToLocalTime()) +
+                (d.SignedInAs == null ? "" : "   ·   " + d.SignedInAs), btns, Defs, "m365-sections", Build, false, shown);   // the sections are in the app's sidebar
+            ExportFile.SetTenant(page.Root, d.TenantName ?? "Tenant");
+            if (before != null) { userId = before.userId; userFilter = before.userFilter; detail = before.detail; keepDetail = detail != null; severity = before.severity; reports.CopyFrom(before.reports); access.CopyFrom(before.access); }
+            page.Show(start);
+        }
+
+        /// <summary>Counts the findings of each section for the menu.</summary>
+        void Count()
+        {
             List<SectionDef> defs = new List<SectionDef>();
             foreach (string s in Sections)
             {
@@ -57,20 +72,32 @@ namespace ADDoctor
                 defs.Add(new SectionDef(s, GlyphOf(s), n, worst));
             }
             Defs = defs;
-            StackPanel btns = U.Row(ExportFile.Button(Export, "Btn"), U.Btn(d.Sample ? "Close sample" : "Sign out", Glyph.Power, signOut, "Btn"));
-            if (!d.Sample) btns.Children.Insert(1, U.Btn("Refresh", Glyph.Refresh, reload, "Btn"));
-            foreach (FrameworkElement b in btns.Children) b.Margin = new Thickness(8, 0, 0, 0);
-            page = new SectionPage("Microsoft 365", (d.TenantName ?? "Tenant") + "   ·   read-only   ·   read " + SectionPage.Ago(d.Collected.ToLocalTime()) +
-                (d.SignedInAs == null ? "" : "   ·   " + d.SignedInAs), btns, defs, "m365-sections", Build, false, shown);   // the sections are in the app's sidebar
-            ExportFile.SetTenant(page.Root, d.TenantName ?? "Tenant");
-            if (before != null) { userId = before.userId; userFilter = before.userFilter; detail = before.detail; keepDetail = detail != null; severity = before.severity; reports.CopyFrom(before.reports); access.CopyFrom(before.access); }
-            page.Show(start);
         }
 
         /// <summary>The sections with the number of findings in each, for the menu.</summary>
         public List<SectionDef> Defs { get; private set; }
 
         public void Show(string section) { page.Show(section); }
+
+        /// <summary>The sites are being read in the background.</summary>
+        public bool Reading { set { access.Reading = value; if (value && plain && page.Current == CloudAccessView.Sites) { page.Mark(page.Current); page.BackTo(page.Current); } } }
+
+        /// <summary>More of a site is known, while it is being read. An open site grows in place; other pages show it when they open.</summary>
+        public void Live(SiteAccess a)
+        {
+            if (plain && page.Current == CloudAccessView.Sites) access.Live(a);
+        }
+
+        /// <summary>A read in the background put its results into the data. The page that is open is drawn again only when it shows them, so nobody is interrupted elsewhere.</summary>
+        public void Updated(string section)
+        {
+            Count();
+            string s = page.Current;
+            if (!plain || s != section && s != "Overview" && s != "Findings") { page.Tell(); return; }
+            if (s == CloudAccessView.Sites && access.Ended()) { page.Tell(); return; }
+            page.Mark(s);
+            page.BackTo(s);
+        }
 
         /// <summary>Opens the list of users with the cursor in its filter.</summary>
         public void Search()
@@ -132,8 +159,10 @@ namespace ADDoctor
             if (d.Sample) sp.Children.Add(U.Banner("Sample data from an invented tenant. Close the sample to sign in to your own.", Glyph.Info, "InfoBg", "InfoFg"));
             string open = keepDetail ? detail : null;
             detail = open; keepDetail = false;
+            plain = false;
             if (reports.Shows(section)) { detail = null; return reports.Build(sp); }
             if (open != null) { Detail(sp, section, open); return null; }
+            plain = true;
             switch (section)
             {
                 case "Overview": Overview(sp); return null;
