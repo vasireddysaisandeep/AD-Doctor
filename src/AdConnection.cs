@@ -261,6 +261,26 @@ namespace ADDoctor
             return rows;
         }
 
+        /// <summary>Deleted objects that the directory still holds. Only administrators may see them by default.</summary>
+        public List<AdRow> SearchDeleted(string filter, string[] props)
+        {
+            List<AdRow> rows = new List<AdRow>();
+            using (DirectoryEntry e = Entry(DomainDn))
+            using (DirectorySearcher s = new DirectorySearcher(e))
+            {
+                s.Filter = "(&(isDeleted=TRUE)" + filter + ")";
+                s.SearchScope = SearchScope.Subtree;
+                s.PageSize = 500;
+                s.Tombstone = true;
+                s.ServerTimeLimit = TimeSpan.FromSeconds(60);
+                s.ClientTimeout = TimeSpan.FromSeconds(120);
+                foreach (string p in props) s.PropertiesToLoad.Add(p);
+                using (SearchResultCollection res = s.FindAll())
+                    foreach (SearchResult r in res) rows.Add(AdRow.From(r));
+            }
+            return rows;
+        }
+
         /// <summary>
         /// Like Search, but each row also carries nTSecurityDescriptor. Only the DACL is requested, so ordinary read access is enough
         /// (asking for the full descriptor would need the right to read the audit list and return nothing for most accounts).
