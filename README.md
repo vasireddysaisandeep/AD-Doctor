@@ -2,7 +2,7 @@
 
 **Active Directory, DNS, DHCP and Microsoft 365 troubleshooting in one portable Windows app.**
 
-AD Doctor shows the state of a whole domain on one dashboard, runs a read-only health check with a score and a list of findings, maps those findings to compliance frameworks, and opens any user, computer, group or GPO with everything you need to find a problem and fix it. It is a single EXE: no install, no RSAT, no PowerShell modules and no third-party libraries.
+AD Doctor shows the state of a whole domain on one dashboard, runs a read-only health check with a score and a list of findings, maps those findings to compliance frameworks, and opens any user, computer, group or GPO with everything you need to find a problem and fix it. For Microsoft 365, it reads the whole tenant, shows what is wrong and explains how to fix it, without ever changing anything. It is a single EXE: no install, no RSAT and no third-party libraries. Only the optional [mailbox access](#mailbox-access) check needs a PowerShell module, which comes from Microsoft.
 
 Built by **Parityfox Services LLP**.
 
@@ -15,7 +15,14 @@ Built by **Parityfox Services LLP**.
 </a>
 </p>
 
-![AD Doctor dashboard on a test domain](docs/images/dashboard.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.jpg">
+  <img src="docs/images/dashboard.jpg" alt="AD Doctor dashboard: urgent problems, health score, tiles and charts for the whole domain">
+</picture>
+
+<sub>All pictures show AD Doctor 2.8.0 with invented sample data.</sub>
+
+**Contents:** [Download](#download) · [First start](#first-start) · [Dashboard](#dashboard) · [Health](#health) · [Compliance](#compliance) · [Activity](#activity) · [Insights](#insights) · [Reports](#reports) · [Object view](#object-view) · [Delegation](#delegation) · [DNS](#dns) · [DHCP](#dhcp) · [Microsoft 365](#microsoft-365) · [Fix actions](#fix-actions) · [Permissions](#permissions) · [Build from source](#build-from-source)
 
 ## Features at a glance
 
@@ -36,7 +43,7 @@ Built by **Parityfox Services LLP**.
 
 The current version is **2.8.0**. There are two ways to get it:
 
-- **Microsoft Store** (Windows 10 and 11): install it from the [AD Doctor Store page](https://apps.microsoft.com/detail/9N4QHQ8LTT7W). This version is signed by Microsoft, and the Store keeps it up to date.
+- **Microsoft Store** (Windows 10 and 11): install it from the [AD Doctor Store page](https://apps.microsoft.com/detail/9N4QHQ8LTT7W). This version is signed by Microsoft, and the Store keeps it up to date. Microsoft checks every update first, so a new version can appear there a few days after the EXE.
 - **Portable EXE** (also for Windows Server): download **ADDoctor.exe** from the [latest release](https://github.com/vasireddysaisandeep/AD-Doctor/releases/latest) and run it. The EXE isn't code-signed, so Windows may say it is from an unknown publisher. Choose *More info → Run anyway*.
 
 ## Requirements
@@ -49,6 +56,8 @@ The current version is **2.8.0**. There are two ways to get it:
 ## First start
 
 AD Doctor asks once what you manage, and shows the menu that fits:
+
+![First start: On-premises, Cloud or Hybrid](docs/images/first-start.jpg)
 
 | Choice | Menu |
 |---|---|
@@ -102,7 +111,8 @@ Double-click a row in any table to open that object. **Export** saves a list the
 
 The home page summarises the domain. Every number, chart and row is clickable and lists the matching objects.
 
-- **Tiles:** users, locked out now, expired passwords, computers, groups, GPOs, DCs online and Domain Admins.
+- **At the top:** how many problems are urgent and which one to start with, the score of the last Health check, DCs online, accounts locked out now and expired passwords.
+- **Tiles:** users, computers, groups, GPOs and Domain Admins.
 - **Donuts:**
   - User accounts: active, inactive 90+ days, locked, disabled
   - Password health: valid, expiring in 14 days, expired, must change, never expires
@@ -121,13 +131,11 @@ Locked out · Disabled users · Password never expires · Must change password �
 
 ## Health
 
-![Health page, Overview section](docs/images/health.png)
+![Health page, Overview section](docs/images/health.jpg)
 
 **Health** runs a read-only check of the connected domain with the credentials AD Doctor is connected with. It runs in the background, so you can keep working, and it never changes anything in the directory.
 
-![Health page, Findings section](docs/images/findings.png)
-
-<sub>A run on the test domain: 25 findings, score 37.</sub>
+![Health page, Findings section](docs/images/findings.jpg)
 
 - **Score** from 0 to 100 with a grade from A to F. It starts at 100 and drops with each finding (Critical weighs 10, High 5, Medium 2, Low 0.5, on a curve that flattens so large domains still see progress). Any Critical finding keeps the score under 75. Checks that could not run don't count.
 - **Overview:** a score gauge, findings by severity, the trend of the last 10 runs of this domain on this PC, a tile per area, findings by area, DC status, a compliance summary and the critical and high findings to fix first. Every chart opens the findings or section behind it.
@@ -152,6 +160,8 @@ Each area has its own section with its findings and the data behind them:
 
 ### Compliance
 
+![Health page, Compliance section with ISO/IEC 27001](docs/images/compliance.jpg)
+
 **Health > Compliance** shows the same results through the controls of a framework. Pick a framework at the top. Each control shows **Pass**, **Fail** or **Not assessed**, the checks that give evidence for it and the findings behind a failure. **Export** writes the result control by control: PDF or HTML for an auditor, CSV for a GRC tool.
 
 | Framework | Edition mapped |
@@ -171,6 +181,8 @@ Each area has its own section with its findings and the data behind them:
 - **Not a certification.** The results are evidence for the Active Directory, DNS and DHCP part of each control, not an audit opinion. GDPR and DPDP name no technical settings, so the checks are mapped to their security-safeguard obligations.
 
 ## Activity
+
+![Activity page: failed sign-ins and changes per day](docs/images/activity.jpg)
 
 **Activity** shows what happened in the whole domain, read from the Security logs of all domain controllers. Choose the last 24 hours, 7 days or 30 days at the top. It is read-only. Double-click a row to open the object.
 
@@ -194,6 +206,8 @@ Good to know:
 
 ## Insights
 
+![Insights page, Passwords section](docs/images/insights-passwords.jpg)
+
 **Insights** reads the directory, not the event logs, so it works without auditing. It is read-only. Click a number to open the matching report, or a row to open the object.
 
 | Section | What's on it |
@@ -203,6 +217,8 @@ Good to know:
 | Domain policy | Each password, lockout and join setting with a suggested value and the date it last changed, fine-grained policies, and Group Policies changed in the last 30 days |
 | OU and GPO map | The OU tree with the policies linked to each OU. Choose an OU to see every policy that reaches it, in winning order, with enforced links and blocked inheritance taken into account |
 
+![Insights page, OU and GPO map](docs/images/insights-gpo-map.jpg)
+
 Good to know:
 
 - The directory stores when a policy setting changed, but not its old value. AD Doctor remembers the values in its own settings file and shows the difference the next time you open the page.
@@ -210,6 +226,8 @@ Good to know:
 - The map does not evaluate security filtering or site links for an OU. The *Applied GPOs* view of a user or computer does.
 
 ## Reports
+
+![A report of all users with a chart beside it](docs/images/report.jpg)
 
 **Reports** lists objects from the whole domain, without the 1,000-row limit of the search. Pick a report, filter it by text or by OU, double-click a row to open the object, or choose **Export** for a PDF, HTML or CSV file. The chart beside the list counts the rows by a column of your choice; click a bar to see only those rows. The CSV file, and *Show all columns* in the HTML file, also have what doesn't fit on the screen, such as e-mail, location and distinguished name. Reports are read-only.
 
@@ -237,14 +255,14 @@ Good to know:
 
 ## Object view
 
-![Object view for a service account](docs/images/object-view.png)
+![Object view of a locked-out user](docs/images/object-view.jpg)
 
 Open any user, computer, group or GPO from search, a list, a chart or a finding.
 
 - **Header:** status chips (enabled or disabled, locked out, critical and warning counts), number tiles and the fix actions, with the most urgent one highlighted. Every object has *Refresh*, *Copy DN* and *Export* (an HTML report of the object). A GPO also has *Settings report* (needs RSAT) and *Open SYSVOL folder*.
 - **Issue cards:** every critical or warning finding explains the problem and, where a fix exists, has the button for it, such as *Unlock now*, *Enable account*, *Reset password* or *Find lockout source*.
 
-![Object view of a domain controller, with the Device card](docs/images/computer-view.png)
+![Object view of a computer, with the Device card](docs/images/computer-view.jpg)
 
 | Tab | Shown for | What's on it |
 |---|---|---|
@@ -263,7 +281,7 @@ Open any user, computer, group or GPO from search, a list, a chart or a finding.
 
 ## Delegation
 
-![Delegation page with "By user" ticked](docs/images/delegation.png)
+![Delegation page with sensitive rights highlighted](docs/images/delegation.jpg)
 
 **Delegation** lists every permission granted on the domain root, OUs, containers and AdminSDHolder: the trustee, the permission, what it applies to and where it was granted.
 
@@ -278,6 +296,8 @@ Open any user, computer, group or GPO from search, a list, a chart or a finding.
 Only explicit entries are listed; an inherited entry is shown once, where it was granted. The same data appears on the *Delegated rights* and *Delegation* tabs of the object view.
 
 ## DNS
+
+![DNS page, Overview section](docs/images/dns.jpg)
 
 **DNS** reads the Microsoft DNS servers on the domain controllers over WMI.
 
@@ -310,9 +330,15 @@ Only explicit entries are listed; an inherited entry is shown once, where it was
 
 ## Microsoft 365
 
+![Microsoft 365: the tenant at a glance](docs/images/m365-overview.jpg)
+
 **Microsoft 365** reads a tenant through Microsoft Graph, points out problems and explains how to fix each one. It is always read-only, also in *Full access* mode: AD Doctor asks only for read permissions, so Microsoft refuses any change made with them. Choose **View sample data** to look around before you set anything up.
 
 Every service opens as a dashboard: how many problems are urgent and which one to start with, the main numbers, charts, and what needs attention. Click a tile or a part of a chart to see exactly the people, mailboxes, sites or devices it counts, and click a finding to see how to fix it. *Back* returns to the dashboard.
+
+![Microsoft 365, Exchange dashboard](docs/images/m365-exchange.jpg)
+
+![Microsoft 365, detailed report of all users](docs/images/m365-report.jpg)
 
 | Section | What it checks and shows |
 |---|---|
@@ -425,7 +451,7 @@ You can also open `ADDoctor.csproj` in Visual Studio 2019 or later, or run `dotn
 
 ### Releases
 
-Releases are built by GitHub Actions. Set `AssemblyVersion` and `AssemblyFileVersion` in `src\Program.cs` to the new number (for example `2.6.0.0`), then run **Build and release** from the Actions tab with that version, or push a tag such as `v2.6.0`. The workflow stops if the numbers don't match, so the EXE always reports the version it was released as. It compiles the app on Windows and attaches `ADDoctor.exe` to the release.
+Releases are built by GitHub Actions. Set `AssemblyVersion` and `AssemblyFileVersion` in `src\Program.cs` to the new number (for example `2.8.0.0`), then run **Build and release** from the Actions tab with that version, or push a tag such as `v2.8.0`. The workflow stops if the numbers don't match, so the EXE always reports the version it was released as. It compiles the app on Windows and attaches `ADDoctor.exe` to the release.
 
 The branding text (company name, copyright) lives in the `Brand` class in `src\Program.cs`. The company name appears at the bottom right of the window; the title bar shows the version and the update status.
 
@@ -441,6 +467,7 @@ Open an issue with what you clicked, what you expected and what happened. For He
 - Activity: the event log queries are in `src\ActivityService.cs`, and the rules that turn events into lines are in `src\ActivityModel.cs`. `tests\run-activity-tests.bat` checks the rules without a domain.
 - Health checks are collected in `src\Audit` and `src\Network\NetChecks.cs`. Each finding has a stable ID that `src\Compliance\Frameworks.cs` maps to framework controls.
 - Microsoft 365 checks are in `src\Cloud\CloudChecks.cs`. Add the data to `CloudCollector.cs`, an example to `SampleTenant.cs`, and the finding's ID to `tests\CloudTests.cs`; `tests\run-tests.bat` runs the tests.
+- Pictures: `tests\ui-preview.bat` draws the main pages from sample data into `bin\preview`, light and dark, without a domain. The pictures in `docs\images` come from there.
 - Colours are named theme brushes in `Theme.cs`.
 
 ## Project layout
@@ -493,8 +520,15 @@ src/
     CloudDashboards.cs  the numbers and charts of each dashboard
     CloudSecurity.cs    lists of alerts, Secure Score and service health
     CloudModel.cs       data model
+    CloudReports.cs     the detailed reports and the cards of the Overview
+    CloudDirectory.cs   groups, devices, apps and their permissions
+    CloudPatterns.cs    unusual sign-ins and the daily counts behind the trends
+    CloudExchange.cs    mailbox access: findings and rules
+    ExchangeReader.cs   reads mailbox access with Microsoft's Exchange Online PowerShell module
+    SiteAccess.cs       who can open SharePoint sites, files and folders
     PublicDns.cs        SPF, DKIM and DMARC lookups
     SampleTenant.cs     invented tenant for the sample view and the tests
+    SampleAccess.cs     mailbox access, site access and trends of the sample
   Ui/
     MainWindow.cs       shell: sidebar, results, object view, actions
     ModelPage.cs        first-start question: on-premises, cloud or hybrid
@@ -506,6 +540,9 @@ src/
     CloudPage.cs        Microsoft 365 setup, sign-in and progress
     CloudView.cs        Microsoft 365 results
     CloudDash.cs        draws a Microsoft 365 dashboard
+    CloudBirdsEye.cs    the tenant at a glance
+    CloudReportsView.cs Microsoft 365 detailed reports
+    CloudAccessView.cs  mailbox access and site access
     CloudInsights.cs    trends, alerts and one user's activity in Microsoft 365
     TrendChart.cs       line chart over days
     SectionPage.cs      page with a section menu, shared by DNS, DHCP, Activity, Insights, Reports and Microsoft 365
@@ -519,8 +556,9 @@ src/
     DelegationView.cs   Delegation page and tabs
     Charts.cs           donut, legend and bar charts
     Controls.cs         UI helpers, data grid rows
+    FillPanel.cs, MasonryPanel.cs, WindowFit.cs  layout of cards, window size on small screens
     Dialogs.cs          themed dialogs: confirm, connect, password, pickers
     Theme.cs, Styles.cs themes, control templates, settings
     HtmlReport.cs       object HTML export
-tests/                  tests of the reports, their export and the Microsoft 365 checks
+tests/                  tests of the reports, their export, Activity and the Microsoft 365 checks, and the page pictures
 ```

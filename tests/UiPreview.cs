@@ -68,6 +68,7 @@ namespace ADDoctor
             {
                 theme = dark ? "dark" : "light";
                 typeof(Theme).GetMethod("Switch", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { dark });
+                app.SetStatus("Sample data");
                 ((RadioButton)Get("navDashboard")).IsChecked = true;
                 Call("ShowDashboard", false); Save("dashboard", 1520, 940);
                 if (!dark) Save("dashboard-laptop", 1024, 640);
@@ -105,6 +106,7 @@ namespace ADDoctor
                 foreach (string s in CloudInsights.Sections) { cloudPage.Show(s); Save("m365-" + s.ToLowerInvariant().Replace(' ', '-'), 1520, 1700); }
                 foreach (string s in CloudView.Sections)
                     if (Array.IndexOf(CloudInsights.Sections, s) < 0 && s != "Overview" && s != CloudReportsView.Section) { cloudPage.Show(s); Save("m365-" + s.ToLowerInvariant().Replace(' ', '-'), 1520, 1700); }
+                cloudPage.Show("Exchange"); Save("m365-dashboard", 1520, 1180);
                 if (!dark) { cloudPage.Show("Entra ID"); Save("m365-entra-laptop", 1024, 640); }
                 // what a click opens: a part of a chart, a finding, and all of them
                 CloudDash dash = (CloudDash)typeof(CloudView).GetField("dash", Any).GetValue(cloudView);
@@ -131,8 +133,19 @@ namespace ADDoctor
                     Call("SetResultsWidth", 290.0);   // what a window this small gets
                     Save("user-laptop", 1024, 640);
                 }
+                ((RadioButton)Get("navComputers")).IsChecked = true;
+                Call("ShowResults", Computers(), "All computers");
+                Call("ShowDetails", Computer()); Save("computer", 1700, 1050);
                 Set("current", null);
                 Call("ShowResultsColumn", false);
+                // the page takes a recent scan from memory instead of asking the domain
+                typeof(DelegationAnalyzer).GetField("cacheConn", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, c);
+                typeof(DelegationAnalyzer).GetField("cacheStd", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, Delegations());
+                ((RadioButton)Get("navComputers")).IsChecked = false;
+                ((RadioButton)Get("navDelegation")).IsChecked = true;
+                Call("ShowDelegation"); WaitForSample(); Save("delegation", 1520, 940);
+                ((RadioButton)Get("navDelegation")).IsChecked = false;
+                Call("LeaveDashboard");
             }
             Console.WriteLine(failures == 0 ? "All pages were drawn." : failures + " page(s) failed.");
             return failures == 0 ? 0 : 1;
@@ -530,6 +543,62 @@ namespace ADDoctor
             d.Add(Severity.Info, "Group membership", "5 security groups. Estimated Kerberos token: about 1320 bytes.", "");
             d.Add(Severity.OK, "Kerberos pre-authentication is on", "", "");
             return d;
+        }
+
+        static List<SearchHit> Computers()
+        {
+            List<SearchHit> l = new List<SearchHit>();
+            foreach (string n in new string[] { "DC01", "DC02", "DC03", "FILE01", "LAP-0187", "LAP-0203", "LAP-0212", "LAP-0240", "PC-1021", "PC-1044", "PRINT01", "SQL01" })
+                l.Add(new SearchHit { Kind = AdObjectKind.Computer, Name = n, SamAccountName = n + "$", Disabled = n == "PC-1044",
+                    DistinguishedName = "CN=" + n + ",OU=" + (n.StartsWith("DC") ? "Domain Controllers" : n.EndsWith("01") ? "Servers" : "Workstations") + "," + Dn });
+            return l;
+        }
+
+        static ObjectDetails Computer()
+        {
+            ObjectDetails d = new ObjectDetails();
+            DateTime now = DateTime.Now;
+            d.Kind = AdObjectKind.Computer; d.Name = "LAP-0212"; d.Sam = "LAP-0212$"; d.Dn = "CN=LAP-0212,OU=Workstations," + Dn;
+            d.Row = new AdRow();
+            Prop(d.Row, "userAccountControl", 4096); Prop(d.Row, "dNSHostName", "LAP-0212.corp.contoso.com");
+            Prop(d.Row, "operatingSystem", "Windows 11 Enterprise"); Prop(d.Row, "operatingSystemVersion", "10.0 (26100)");
+            Prop(d.Row, "lastLogonTimestamp", now.AddHours(-3).ToFileTimeUtc()); Prop(d.Row, "pwdLastSet", now.AddDays(-12).ToFileTimeUtc());
+            d.FillAttributes();
+            foreach (DcInfo i in Connection().Dcs)
+                d.DcLogons.Add(new DcLogonInfo { DcName = i.Name, Site = i.Site, IsPdc = i.IsPdc, Reachable = true, LastLogon = now.AddHours(-3) });
+            d.EffectiveGroups.Add(new MemberRow { Name = "Domain Computers", Sam = "Domain Computers", Kind = "Global", DistinguishedName = "CN=Domain Computers,CN=Users," + Dn, Direct = true });
+            d.BitLockerKeys.Add(new BitLockerKey { Created = now.AddDays(-140), PasswordId = "{7C1E52A0-0000-0000-0000-000000000000}" });
+            d.Device = new DeviceLive { Host = "LAP-0212.corp.contoso.com", Reachable = true, CurrentUser = "CORP\\ananya.rao", LastUser = "CORP\\ananya.rao", LastUserName = "Ananya Rao", LastBoot = now.AddDays(-2) };
+            d.Device.LiveIps.Add("10.20.4.112");
+            d.AddSummary("DNS name", "LAP-0212.corp.contoso.com"); d.AddSummary("Operating system", "Windows 11 Enterprise 10.0 (26100)"); d.AddSummary("Status", "Enabled");
+            d.AddSummary("Password last set", now.AddDays(-12).ToString("yyyy-MM-dd HH:mm")); d.AddSummary("Location", "corp.contoso.com/Workstations");
+            d.Add(Severity.Warning, "LAPS password not stored", "No local administrator password of this computer is stored in AD.", "Check that the LAPS policy is linked to the computer's OU.");
+            d.Add(Severity.OK, "BitLocker recovery key is in AD", "1 key, saved 140 days ago.", "");
+            d.Add(Severity.OK, "Computer account is active", "Last sign-in 3 hours ago, password changed 12 days ago.", "");
+            return d;
+        }
+
+        static DelegationScan Delegations()
+        {
+            DelegationScan s = new DelegationScan { ObjectsScanned = 86 };
+            foreach (string[] e in new string[][] {
+                new string[] { "Helpdesk", "Group", "Reset Password", "Descendant user objects", "Sales", "S" },
+                new string[] { "Helpdesk", "Group", "Reset Password", "Descendant user objects", "Finance", "S" },
+                new string[] { "Helpdesk", "Group", "Write lockoutTime", "Descendant user objects", "Sales", "" },
+                new string[] { "Helpdesk", "Group", "Write pwdLastSet", "Descendant user objects", "Sales", "" },
+                new string[] { "HR Onboarding", "Group", "Create/delete user objects", "This object and all descendants", "Finance", "" },
+                new string[] { "HR Onboarding", "Group", "Write department", "Descendant user objects", "Finance", "" },
+                new string[] { "Workstation Admins", "Group", "Create/delete computer objects", "This object and all descendants", "Workstations", "" },
+                new string[] { "Workstation Admins", "Group", "Full control", "Descendant computer objects", "Workstations", "S" },
+                new string[] { "Team Leads", "Group", "Write member", "Descendant group objects", "Engineering", "S" },
+                new string[] { "Karan Shah", "User", "Full control", "This object and all descendants", "Servers", "S" },
+                new string[] { "svc-sync", "User", "Replicating Directory Changes", "This object only", "corp.contoso.com", "S" },
+                new string[] { "svc-sync", "User", "Replicating Directory Changes All", "This object only", "corp.contoso.com", "S" },
+                new string[] { "svc-backup", "User", "Modify permissions", "This object and all descendants", "Servers", "S" },
+                new string[] { "Print Operators EMEA", "Group", "Create/delete printQueue objects", "This object and all descendants", "Servers", "" } })
+                s.Entries.Add(new DelegationEntry { Trustee = "CORP\\" + e[0], TrusteeSid = "S-1-5-21-1-" + e[0], TrusteeKind = e[1], Allow = true, Permission = e[2], AppliesTo = e[3],
+                    TargetName = e[4], TargetKind = e[4].Contains(".") ? "Domain" : "OU", TargetDn = e[4].Contains(".") ? Dn : "OU=" + e[4] + "," + Dn, Sensitive = e[5] == "S", Inherits = true });
+            return s;
         }
 
         static void Prop(AdRow r, string name, object value) { r.Props[name] = new List<object> { value }; }
