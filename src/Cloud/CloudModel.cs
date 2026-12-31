@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace ADDoctor.Cloud
 {
@@ -76,6 +77,11 @@ namespace ADDoctor.Cloud
         public bool? MfaCapable;                // null: not in the registration report, or the report could not be read
         public List<string> Methods = new List<string>();
         public Mailbox Mailbox;
+        /// <summary>The account behind a shared mailbox, not a person.</summary>
+        public bool Shared { get { return Mailbox != null && Mailbox.Shared; } }
+        public string Kind { get { return Guest ? "Guest" : Shared ? "Shared mailbox" : "Member"; } }
+        /// <summary>The last use of mail, OneDrive, SharePoint or Teams. It needs no Entra ID license, unlike the last sign-in.</summary>
+        public DateTime? LastUse { get { return new DateTime?[] { Activity == null ? null : Activity.Last, Mailbox == null ? null : Mailbox.LastActivity, Drive == null ? null : Drive.LastActivity }.Max(); } }
         public CloudDrive Drive;
         public List<CloudDevice> Devices = new List<CloudDevice>();
         public UserActivity Activity;           // null: not in the usage reports
@@ -116,7 +122,12 @@ namespace ADDoctor.Cloud
         public int SpfCount;
     }
 
-    public class Mailbox { public string Owner, Name; public long Used, WarnAt, StopSendAt, StopAllAt; public DateTime? LastActivity; public bool Archive; }
+    public class Mailbox
+    {
+        public string Owner, Name; public long Used, WarnAt, StopSendAt, StopAllAt; public DateTime? LastActivity; public bool Archive;
+        public string Type;                     // "Shared" or "User"; null when Microsoft leaves the column out
+        public bool Shared;                     // several people open it with their own accounts, so nobody signs in to it
+    }
     public class CloudDrive { public string Owner, Name, Url; public long Used, Quota, Files; public DateTime? LastActivity; }
     public class CloudSite
     {

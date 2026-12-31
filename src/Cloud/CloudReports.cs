@@ -200,7 +200,8 @@ namespace ADDoctor.Cloud
             new Col<CloudUser>("Hired", 100, false, (d, u) => D(u.Hired)),
             new Col<CloudUser>("Mobile", 130, false, (d, u) => u.Mobile),
             new Col<CloudUser>("Mail address", 200, false, (d, u) => u.Mail),
-            new Col<CloudUser>("Type", 80, true, (d, u) => u.Guest ? "Guest" : "Member"),
+            new Col<CloudUser>("Type", 110, true, (d, u) => u.Kind),
+            new Col<CloudUser>("Last use of a service", 140, false, (d, u) => D(u.LastUse)),
             new Col<CloudUser>("Source", 120, true, (d, u) => u.Synced ? "Active Directory" : "Cloud"),
             new Col<CloudUser>("Created", 100, false, (d, u) => D(u.Created)),
             new Col<CloudUser>("Admin roles", 200, true, (d, u) => u.Roles),
@@ -244,11 +245,11 @@ namespace ADDoctor.Cloud
             Func<CloudData, bool> signIns = d => d.SignInsRead, members = d => d.MembersRead, managers = d => d.ManagersRead;
             People(Users, "users", "All users", "Every account with its profile, licenses and last sign-in", Profile, null, (d, u) => true);
             People(Users, "users-enabled", "Users who can sign in", "Accounts that are not blocked", Profile, null, (d, u) => u.Enabled);
-            People(Users, "users-disabled", "Blocked users", "Accounts whose sign-in is blocked, with the licenses they still hold", Who + "Last sign-in,Licenses,Department,Manager,Mailbox,OneDrive", null, (d, u) => !u.Enabled);
+            People(Users, "users-disabled", "Blocked users", "Accounts whose sign-in is blocked, with the licenses they still hold. Shared mailboxes are left out, because blocked is normal for them", Who + "Last sign-in,Licenses,Department,Manager,Mailbox,OneDrive", null, (d, u) => !u.Enabled && !u.Shared);
             People(Users, "users-new", "New users", "Accounts created in the last " + RecentDays + " days", Who + "Created,Type,Sign-in,Last sign-in,Licenses,Department,Manager", null, (d, u) => Within(d, u.Created, RecentDays));
             Add(Users, "users-deleted", "Deleted users", "Accounts deleted in the last 30 days. They can still be restored in the Entra admin center", Del, "Name,Address,Type,Deleted,Days left to restore", null, d => d.DeletedUsers);
-            People(Users, "users-inactive", "Inactive users", "No sign-in for " + InactiveDays + " days, or never since the account was created", Who + "Last sign-in,Days since sign-in,Sign-in,Licenses,Department,Manager", signIns, (d, u) => NotUsed(d, u));
-            People(Users, "users-never", "Users who never signed in", "Accounts without any sign-in that Microsoft has on record", Who + "Created,Sign-in,Type,Licenses,Department,Manager", signIns, (d, u) => !u.LastSignIn.HasValue);
+            People(Users, "users-inactive", "Inactive users", "No sign-in for " + InactiveDays + " days, or never since the account was created", Who + "Last sign-in,Days since sign-in,Sign-in,Licenses,Department,Manager", signIns, (d, u) => !u.Shared && NotUsed(d, u));
+            People(Users, "users-never", "Users who never signed in", "Accounts without any sign-in that Microsoft has on record", Who + "Created,Sign-in,Type,Licenses,Department,Manager", signIns, (d, u) => !u.Shared && !u.LastSignIn.HasValue);
             People(Users, "users-cloud", "Cloud users", "Accounts that exist only in Microsoft 365", Profile, null, (d, u) => !u.Synced);
             People(Users, "users-synced", "Synced users", "Accounts that come from the on-premises Active Directory", Profile, null, (d, u) => u.Synced);
             People(Users, "users-syncerrors", "Users with sync errors", "Accounts where directory sync could not write everything", Who + "Sync errors,Source,Department", null, (d, u) => u.SyncErrors.Count > 0);
@@ -256,10 +257,10 @@ namespace ADDoctor.Cloud
             People(Users, "users-nogroup", "Users in no group", "Accounts that are not a direct member of any group", Who + "Sign-in,Type,Last sign-in,Licenses,Department", members, (d, u) => u.Groups.Count == 0);
             People(Users, "users-groups", "Group membership of users", "The groups each person is a direct member of", Who + "Groups,Member of,Owner of,Department", members, (d, u) => u.Groups.Count > 0);
             People(Users, "users-managers", "Managers and their direct reports", "Everyone who is set as the manager of somebody", Who + "Direct reports,Names of direct reports,Department,Job title,Sign-in", managers, (d, u) => u.Team.Count > 0);
-            People(Users, "users-nomanager", "Users without a manager", "Members with no manager in their profile", Who + "Department,Job title,Sign-in,Created", managers, (d, u) => u.Manager == null && !u.Guest);
+            People(Users, "users-nomanager", "Users without a manager", "Members with no manager in their profile", Who + "Department,Job title,Sign-in,Created", managers, (d, u) => u.Manager == null && !u.Guest && !u.Shared);
             People(Users, "users-badmanager", "Users whose manager is blocked", "The manager's account can't sign in any more", Who + "Manager,Department,Job title,Sign-in", managers, (d, u) => u.Manager != null && !u.Manager.Enabled);
-            People(Users, "users-profile", "Users with an incomplete profile", "Members without a department, job title or usage location. A license can't be assigned without a usage location", Who + "Department,Job title,Usage location,Office,Country,Source", null, (d, u) => !u.Guest && (string.IsNullOrEmpty(u.Department) || string.IsNullOrEmpty(u.JobTitle) || string.IsNullOrEmpty(u.UsageLocation)));
-            People(Users, "users-employee", "Employee details", "Employee ID, type, hire date, office and phone", Who + "Employee ID,Employee type,Hired,Company,Office,City,Mobile", null, (d, u) => !u.Guest);
+            People(Users, "users-profile", "Users with an incomplete profile", "Members without a department, job title or usage location. A license can't be assigned without a usage location", Who + "Department,Job title,Usage location,Office,Country,Source", null, (d, u) => !u.Guest && !u.Shared && (string.IsNullOrEmpty(u.Department) || string.IsNullOrEmpty(u.JobTitle) || string.IsNullOrEmpty(u.UsageLocation)));
+            People(Users, "users-employee", "Employee details", "Employee ID, type, hire date, office and phone", Who + "Employee ID,Employee type,Hired,Company,Office,City,Mobile", null, (d, u) => !u.Guest && !u.Shared);
             Add(Users, "contacts", "Mail contacts", "People outside the organization in the address book", new Col<CloudContact>[] {
                 new Col<CloudContact>("Name", 200, false, (d, c) => c.Name), new Col<CloudContact>("Mail address", 240, false, (d, c) => c.Mail), new Col<CloudContact>("Company", 160, true, (d, c) => c.Company),
                 new Col<CloudContact>("Job title", 140, true, (d, c) => c.JobTitle), new Col<CloudContact>("Department", 140, true, (d, c) => c.Department), new Col<CloudContact>("Phone", 140, false, (d, c) => c.Phone),
@@ -275,11 +276,11 @@ namespace ADDoctor.Cloud
 
             Func<CloudData, bool> reg = d => d.Users.Any(u => u.MfaCapable != null) || d.Users.Count == 0;
             const string mfa = Who + "MFA,MFA methods,Default MFA method,Sign-in,Last sign-in,Department";
-            People(Mfa, "mfa", "MFA status of all users", "Who has set up MFA, and with which methods", mfa, reg, (d, u) => u.MfaCapable != null);
+            People(Mfa, "mfa", "MFA status of all users", "Who has set up MFA, and with which methods", mfa, reg, (d, u) => u.MfaCapable != null && (u.Enabled || !u.Shared));
             People(Mfa, "mfa-none", "Users without MFA", "Can sign in, but have no MFA method", Who + "MFA methods,Last sign-in,Licenses,Admin roles,Department,Manager", reg, (d, u) => u.MfaCapable == false && u.Enabled);
             People(Mfa, "mfa-weak", "Phone is the only MFA method", "Text messages and calls can be taken over. The Authenticator app or a passkey is safer", mfa, reg, (d, u) => PhoneOnly(u));
             People(Mfa, "mfa-passwordless", "Passwordless users", "Can sign in without a password: security key, Windows Hello or the Authenticator app", mfa, reg, (d, u) => u.Passwordless == true);
-            People(Mfa, "mfa-ready", "Users with MFA", "Have at least one method that Microsoft accepts for MFA", mfa, reg, (d, u) => u.MfaCapable == true);
+            People(Mfa, "mfa-ready", "Users with MFA", "Have at least one method that Microsoft accepts for MFA", mfa, reg, (d, u) => u.MfaCapable == true && (u.Enabled || !u.Shared));
             const string sspr = Who + "Password reset allowed,Password reset set up,MFA methods,Sign-in,Department,Source";
             People(Mfa, "sspr", "Self-service password reset", "Who may reset a forgotten password, and who is ready to", sspr, reg, (d, u) => u.SsprEnabled != null && !u.Guest);
             People(Mfa, "sspr-missing", "Password reset not set up", "Allowed to reset their own password, but not registered, so they call the help desk", sspr, reg, (d, u) => u.SsprEnabled == true && u.SsprRegistered == false && u.Enabled);
@@ -345,9 +346,9 @@ namespace ADDoctor.Cloud
                 new Col<Assigned>("Assigned", 140, true, (d, x) => x.User.GroupSkus.Contains(x.Sku) ? x.User.DirectSkus.Contains(x.Sku) ? "Directly and by group" : "By group" : "Directly"),
                 new Col<Assigned>("Sign-in", 80, true, (d, x) => x.User.Enabled ? "Allowed" : "Blocked"), new Col<Assigned>("Last sign-in", 110, false, (d, x) => D(x.User.LastSignIn)), new Col<Assigned>("Department", 140, true, (d, x) => x.User.Department) },
                 null, x => x.User.Upn, d => d.Users == null ? null : d.Users.SelectMany(u => u.SkuIds.Select(s => new Assigned { User = u, Sku = s })).OrderBy(x => d.SkuName(x.Sku)).ThenBy(x => x.User.Name));
-            People(Licenses, "lic-none", "Users without a license", "Members who can sign in but have no license", Who + "Last sign-in,Admin roles,Department,Created,Source", null, (d, u) => u.SkuIds.Count == 0 && !u.Guest && u.Enabled);
-            People(Licenses, "lic-disabled", "Licenses on blocked users", "Paid for, but nobody can use them", Who + "Licenses,Last sign-in,Mailbox,OneDrive,Department", null, (d, u) => u.SkuIds.Count > 0 && !u.Enabled);
-            People(Licenses, "lic-inactive", "Licenses on inactive users", "No sign-in for " + InactiveDays + " days", Who + "Licenses,Last sign-in,Days since sign-in,Department,Manager", d => d.SignInsRead, (d, u) => u.SkuIds.Count > 0 && u.Enabled && NotUsed(d, u));
+            People(Licenses, "lic-none", "Users without a license", "Members who can sign in but have no license", Who + "Last sign-in,Admin roles,Department,Created,Source", null, (d, u) => u.SkuIds.Count == 0 && !u.Guest && !u.Shared && u.Enabled);
+            People(Licenses, "lic-disabled", "Licenses on blocked users", "Paid for, but nobody can use them", Who + "Licenses,Last sign-in,Mailbox,OneDrive,Department", null, (d, u) => u.SkuIds.Count > 0 && !u.Enabled && !u.Shared);
+            People(Licenses, "lic-inactive", "Licenses on inactive users", "No sign-in for " + InactiveDays + " days", Who + "Licenses,Last sign-in,Days since sign-in,Department,Manager", d => d.SignInsRead, (d, u) => u.SkuIds.Count > 0 && u.Enabled && !u.Shared && NotUsed(d, u));
             People(Licenses, "lic-errors", "License errors", "Assignments that Microsoft could not complete", Who + "License errors,Licenses,Usage location", null, (d, u) => u.LicenseErrors.Count > 0);
             GroupList(Licenses, "lic-groups", "Groups that give licenses", "Members of these groups get the listed products", "Name,Licenses,Members,Type,Owners", null, (d, g) => g.SkuIds.Count > 0);
             Col<OfficeInstall>[] inst = {
@@ -368,7 +369,7 @@ namespace ADDoctor.Cloud
             new Col<CloudGroup>("Mail address", 220, false, (d, g) => g.Mail),
             new Col<CloudGroup>("Members", 80, false, (d, g) => MemberCount(g)),
             new Col<CloudGroup>("Guests", 70, false, (d, g) => d.MembersRead ? (object)g.Guests : null),
-            new Col<CloudGroup>("Blocked members", 120, false, (d, g) => d.MembersRead ? (object)g.Members.Count(m => !m.Enabled) : null),
+            new Col<CloudGroup>("Blocked members", 120, false, (d, g) => d.MembersRead ? (object)g.Members.Count(m => !m.Enabled && !m.Shared) : null),
             new Col<CloudGroup>("Nested groups", 110, false, (d, g) => g.MemberIds == null ? null : (object)g.NestedGroups),
             new Col<CloudGroup>("Owners", 200, true, (d, g) => g.OwnerIds.Select(d.NameOf).ToList()),
             new Col<CloudGroup>("Team", 70, true, (d, g) => g.IsTeam),
@@ -397,7 +398,7 @@ namespace ADDoctor.Cloud
         {
             return new Col<Member>[] {
                 new Col<Member>(group, 220, true, (d, x) => x.Group.Name), new Col<Member>("Name", 180, true, (d, x) => x.User.Name), new Col<Member>("Sign-in name", 240, false, (d, x) => x.User.Upn),
-                new Col<Member>("Role", 90, true, (d, x) => x.Owner ? "Owner" : "Member"), new Col<Member>("Type", 80, true, (d, x) => x.User.Guest ? "Guest" : "Member"), new Col<Member>("Sign-in", 80, true, (d, x) => x.User.Enabled ? "Allowed" : "Blocked"),
+                new Col<Member>("Role", 90, true, (d, x) => x.Owner ? "Owner" : "Member"), new Col<Member>("Type", 110, true, (d, x) => x.User.Kind), new Col<Member>("Sign-in", 80, true, (d, x) => x.User.Enabled ? "Allowed" : "Blocked"),
                 new Col<Member>("Department", 140, true, (d, x) => x.User.Department), new Col<Member>("Last sign-in", 110, false, (d, x) => D(x.User.LastSignIn)), new Col<Member>("Group type", 140, true, (d, x) => x.Group.Kind) };
         }
 
@@ -473,7 +474,7 @@ namespace ADDoctor.Cloud
             GroupList(Groups, "groups-badowner", "Groups whose owners are all blocked", "Every owner's account is blocked", std, people, (d, g) => g.Owners.Count > 0 && g.Owners.Count == g.OwnerIds.Count && g.Owners.All(o => !o.Enabled));
             GroupList(Groups, "groups-empty", "Empty groups", "No members at all", std, d => d.MembersRead, (d, g) => g.MemberIds != null && g.MemberIds.Count == 0);
             GroupList(Groups, "groups-guests", "Groups with guests", "People from outside get what these groups give", std, members, (d, g) => g.Guests > 0);
-            GroupList(Groups, "groups-blocked", "Groups with blocked users", "Members who can't sign in any more", "Name,Type,Blocked members,Members,Owners,Source", members, (d, g) => g.Members.Any(m => !m.Enabled));
+            GroupList(Groups, "groups-blocked", "Groups with blocked users", "Members who can't sign in any more", "Name,Type,Blocked members,Members,Owners,Source", members, (d, g) => g.Members.Any(m => !m.Enabled && !m.Shared));
             GroupList(Groups, "groups-nested", "Groups that contain groups", "Members of the inner group get the access too", "Name,Type,Nested groups,Members,Owners,Source", members, (d, g) => g.NestedGroups > 0);
             GroupList(Groups, "groups-rule", "Groups filled by a rule", "Dynamic membership with the rule", "Name,Type,Rule,Rule paused,Members,Owners", null, (d, g) => g.Dynamic);
             GroupList(Groups, "groups-role", "Groups that can hold admin roles", "Their members can become admins", "Name,Members,Owners,Blocked members,Created", null, (d, g) => g.RoleAssignable);
@@ -502,14 +503,15 @@ namespace ADDoctor.Cloud
         static void AddServices()
         {
             Col<Mailbox>[] box = {
-                new Col<Mailbox>("Name", 200, false, (d, m) => m.Name), new Col<Mailbox>("Address", 240, false, (d, m) => m.Owner), new Col<Mailbox>("Size", 90, false, (d, m) => new ByteSize(m.Used)), new Col<Mailbox>("Limit", 90, false, (d, m) => new ByteSize(m.StopAllAt)),
+                new Col<Mailbox>("Name", 200, false, (d, m) => m.Name), new Col<Mailbox>("Address", 240, false, (d, m) => m.Owner), new Col<Mailbox>("Type", 80, true, (d, m) => m.Shared ? "Shared" : "User"), new Col<Mailbox>("Size", 90, false, (d, m) => new ByteSize(m.Used)), new Col<Mailbox>("Limit", 90, false, (d, m) => new ByteSize(m.StopAllAt)),
                 new Col<Mailbox>("Used %", 80, false, (d, m) => CloudText.Percent(m.Used, m.StopAllAt)), new Col<Mailbox>("Archive", 80, true, (d, m) => m.Archive ? "On" : "Off"), new Col<Mailbox>("Last activity", 110, false, (d, m) => m.LastActivity.HasValue ? (object)m.LastActivity.Value : "Never"),
                 new Col<Mailbox>("Warning at", 90, false, (d, m) => new ByteSize(m.WarnAt)), new Col<Mailbox>("Sending stops at", 120, false, (d, m) => new ByteSize(m.StopSendAt)) };
             Action<string, string, string, Func<CloudData, Mailbox, bool>> mail = (id, title, text, keep) =>
-                Add(Mail, id, title, text, box, "Name,Address,Size,Limit,Used %,Archive,Last activity", m => Mails(m.Owner), d => d.Mailboxes == null ? null : d.Mailboxes.Where(m => keep(d, m)).OrderByDescending(m => m.Used));
+                Add(Mail, id, title, text, box, "Name,Address,Type,Size,Limit,Used %,Archive,Last activity", m => Mails(m.Owner), d => d.Mailboxes == null ? null : d.Mailboxes.Where(m => keep(d, m)).OrderByDescending(m => m.Used));
             mail("mailboxes", "All mailboxes", "Size, limit, archive and last activity", (d, m) => true);
+            People(Mail, "mailboxes-shared", "Shared mailboxes", "People open them with their own accounts, so blocked sign-in is normal here. Up to 50 GB they need no license", Who + "Sign-in,Licenses,Mailbox,Groups,Created", d => d.Mailboxes != null && !d.NamesHidden, (d, u) => u.Shared);
             mail("mailboxes-full", "Nearly full mailboxes", "More than 80% used", (d, m) => CloudText.Percent(m.Used, m.StopAllAt) >= 80);
-            mail("mailboxes-unused", "Unused mailboxes", "Nothing sent, read or received by the owner for " + InactiveDays + " days", (d, m) => !m.LastActivity.HasValue || Older(d, m.LastActivity, InactiveDays));
+            mail("mailboxes-unused", "Unused mailboxes", "Nothing sent, read or received by the owner for " + InactiveDays + " days", (d, m) => !m.Shared && (!m.LastActivity.HasValue || Older(d, m.LastActivity, InactiveDays)));
             mail("mailboxes-noarchive", "Large mailboxes without an archive", "Larger than 50 GB with the archive off", (d, m) => !m.Archive && m.Used > 50L << 30);
             Use(Mail, "mail-use", "Mail activity by person", "Sent, received and read in the last 30 days", "Sign-in name,Mails sent,Mails received,Mails read,Exchange", (d, a) => a.Exchange.HasValue || a.Sent + a.Received > 0, a => a.Sent + a.Received);
             Add(Mail, "mail-apps", "Mail programs", "Which programs each person used in the last 30 days", C, null, x => Mails(x.Owner), d => d.MailApps);
@@ -689,7 +691,7 @@ namespace ADDoctor.Cloud
                 "/pw-never:Passwords never expire>admins-pw:!Of admins>pw-old:Older than 90 days" +
                 "/audit:Changes in 30 days>audit-admin-roles:Admin roles>audit-security-settings:Security settings>audit-passwords-and-mfa:Passwords and MFA",
             "Exchange=Exchange" +
-                "/mailboxes:Mailboxes>mailboxes-full:!Nearly full>mailboxes-unused:Unused 90 days>mailboxes-noarchive:Large, no archive" +
+                "/mailboxes:Mailboxes>mailboxes-shared:Shared>mailboxes-full:!Nearly full>mailboxes-unused:Unused 90 days>mailboxes-noarchive:Large, no archive" +
                 "/mail-all:Messages in 7 days>mail-stopped:Not delivered or junk" +
                 "/mail-apps:People using mail>mail-old:!Old protocols",
             "Teams=Teams" +

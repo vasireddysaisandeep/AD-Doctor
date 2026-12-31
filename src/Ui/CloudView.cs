@@ -217,6 +217,8 @@ namespace ADDoctor
 
         void OpenOwner(GridRow r) { if (r.Tag is string && ((string)r.Tag).IndexOf('@') > 0) Open(null, (string)r.Tag); }
 
+        string NoSignIns { get { return d.HasP1 ? "The last sign-in dates could not be read. See Not collected." : "Microsoft gives last sign-in dates only to tenants with Entra ID P1 or P2."; } }
+
         FrameworkElement FindUser(StackPanel sp)
         {
             if (d.Users == null) { sp.Children.Add(U.Dim("The users could not be read. See Not collected.", 12.5)); return null; }
@@ -224,6 +226,7 @@ namespace ADDoctor
             if (u != null) { OneUser(sp, u); return null; }
 
             sp.Children.Add(U.M(U.Wrap(U.Dim("Type a name or address, then double-click the user to see what is wrong and how to fix it.", 12.5)), 0, 0, 0, 10));
+            if (!d.SignInsRead) sp.Children.Add(U.M(U.Wrap(U.Dim(NoSignIns + " Last activity shows the last use of mail, Teams, OneDrive or SharePoint instead.", 12.5)), 0, 0, 0, 10));
             TextBox filter = SectionPage.Filter("Name, address or problem...");
             sp.Children.Add(SectionPage.Toolbar(filter));
             List<GridRow> rows = new List<GridRow>();
@@ -231,12 +234,12 @@ namespace ADDoctor
             {
                 List<DomainAudit.Finding> f = CloudChecks.ForUser(d, x);
                 string worst = SectionPage.Worst(f);
-                GridRow r = new GridRow(x.Name + (x.Guest ? " (guest)" : ""), x.Upn, d.SignInsRead ? CloudText.Date(x.LastSignIn) : "-",
+                GridRow r = new GridRow(x.Name + (x.Guest ? " (guest)" : x.Shared ? " (shared mailbox)" : ""), x.Upn, CloudText.Date(d.SignInsRead ? x.LastSignIn : x.LastUse),
                     f.Count == 0 ? "None found" : string.Join("; ", f.Select(y => y.Title).ToArray())).WithTag(x);
                 if (worst == "Critical" || worst == "High") r.Sev(Severity.Critical); else if (worst == "Medium") r.Sev(Severity.Warning);
                 rows.Add(r);
             }
-            DataGrid g = SectionPage.Table(rows, delegate (GridRow r) { userId = ((CloudUser)r.Tag).Id; page.Show(Users); }, 0, "Name|*", "Sign-in name|1.2*", "Last sign-in|100", "Problems|1.8*");
+            DataGrid g = SectionPage.Table(rows, delegate (GridRow r) { userId = ((CloudUser)r.Tag).Id; page.Show(Users); }, 0, "Name|*", "Sign-in name|1.2*", (d.SignInsRead ? "Last sign-in" : "Last activity") + "|100", "Problems|1.8*");
             Action apply = delegate { userFilter = filter.Text.Trim(); g.ItemsSource = rows.Where(r => r.Matches(userFilter)).ToList(); };
             filter.TextChanged += delegate { apply(); };
             if (!string.IsNullOrEmpty(userFilter)) filter.Text = userFilter;
@@ -266,10 +269,11 @@ namespace ADDoctor
                 "Place", Join(", ", u.Office, u.City, u.State, u.Country), "Contact", Join(", ", u.Mail, u.Mobile),
                 "Employee", Join(", ", u.EmployeeId == null ? null : "ID " + u.EmployeeId, u.EmployeeType, u.Hired.HasValue ? "since " + CloudText.Date(u.Hired) : null))));
             sp.Children.Add(SectionPage.Block("Account", Glyph.Key, SectionPage.Kv(
-                "Sign-in", u.Enabled ? "Allowed" : "Blocked",
-                "Type", (u.Guest ? "Guest" : "Member") + (u.Synced ? ", synced from Active Directory" : ", cloud only"),
+                "Sign-in", u.Enabled ? "Allowed" : u.Shared ? "Blocked, which is normal for a shared mailbox" : "Blocked",
+                "Type", u.Kind + (u.Synced ? ", synced from Active Directory" : ", cloud only"),
                 "Created", CloudText.Date(u.Created),
-                "Last sign-in", !d.SignInsRead ? "Could not be read" : u.LastSignIn.HasValue ? CloudText.Date(u.LastSignIn) : "Never",
+                "Last use of a service", CloudText.Date(u.LastUse),
+                "Last sign-in", !d.SignInsRead ? NoSignIns : u.LastSignIn.HasValue ? CloudText.Date(u.LastSignIn) : "Never",
                 "Password", (u.PasswordChanged.HasValue ? "Changed " + CloudText.Date(u.PasswordChanged) : "Change date not known") + (u.NeverExpires ? ", never expires" : "") + (u.WeakAllowed ? ", weak passwords allowed" : ""),
                 "Password reset", u.SsprEnabled == null ? "Could not be read" : !u.SsprEnabled.Value ? "Not allowed by themselves" : u.SsprRegistered == true ? "Set up" : "Allowed, but not set up",
                 "Invitation", !u.Guest ? null : u.Invitation == "PendingAcceptance" ? "Not accepted yet" : u.Invitation,

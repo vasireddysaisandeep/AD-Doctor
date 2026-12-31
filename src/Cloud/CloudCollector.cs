@@ -303,11 +303,19 @@ namespace ADDoctor.Cloud
             return long.TryParse(Col(r, name), NumberStyles.Integer, CultureInfo.InvariantCulture, out v) ? v : 0;
         }
 
+        static string MailboxType(Dictionary<string, string> r) { string t = Col(r, "Recipient Type").Trim(); return t.Length == 0 ? null : t; }
+
+        /// <summary>Microsoft's report says which mailboxes are shared. When it doesn't, a blocked account without a license that still has a mailbox is one: a personal mailbox needs a license.</summary>
+        static bool IsShared(CloudUser u, Mailbox m)
+        {
+            return m.Type != null ? m.Type.StartsWith("Shared", StringComparison.OrdinalIgnoreCase) : u != null && !u.Enabled && !u.Guest && u.SkuIds.Count == 0;
+        }
+
         void ReadMailboxes()
         {
             d.Mailboxes = Report("getMailboxUsageDetail").Select(r => new Mailbox
             {
-                Owner = CloudText.Shown(Col(r, "User Principal Name")), Name = CloudText.Shown(Col(r, "Display Name")), Used = Num(r, "Storage Used (Byte)"), WarnAt = Num(r, "Issue Warning Quota (Byte)"),
+                Type = MailboxType(r), Owner = CloudText.Shown(Col(r, "User Principal Name")), Name = CloudText.Shown(Col(r, "Display Name")), Used = Num(r, "Storage Used (Byte)"), WarnAt = Num(r, "Issue Warning Quota (Byte)"),
                 StopSendAt = Num(r, "Prohibit Send Quota (Byte)"), StopAllAt = Num(r, "Prohibit Send/Receive Quota (Byte)"),
                 LastActivity = JNode.ParseDate(Col(r, "Last Activity Date")), Archive = Col(r, "Has Archive").Equals("True", StringComparison.OrdinalIgnoreCase)
             }).ToList();
@@ -498,6 +506,7 @@ namespace ADDoctor.Cloud
             if (d.NamesHidden)
                 d.Error("Names in usage reports", "The tenant hides user, group and site names in reports, so mailbox, OneDrive and site problems can't be tied to a name. To show them: " + CloudText.ShowNames);
             if (d.Teams != null) foreach (CloudTeam t in d.Teams) t.ActiveOwners = t.OwnerIds.Count;
+            if (d.Mailboxes != null) foreach (Mailbox m in d.Mailboxes) m.Shared = IsShared(null, m);
             JoinDirectory();
             if (d.Users == null) { JoinActivity(null); return; }
 
@@ -515,7 +524,7 @@ namespace ADDoctor.Cloud
                 foreach (CloudRole r in d.Roles)
                     foreach (string id in r.UserIds)
                         if (byId.TryGetValue(id ?? "", out x1)) x1.Roles.Add(r.Name);
-            if (d.Mailboxes != null) foreach (Mailbox m in d.Mailboxes) if (byUpn.TryGetValue(m.Owner, out x1)) x1.Mailbox = m;
+            if (d.Mailboxes != null) foreach (Mailbox m in d.Mailboxes) if (byUpn.TryGetValue(m.Owner, out x1)) { x1.Mailbox = m; m.Shared = IsShared(x1, m); }
             if (d.Drives != null) foreach (CloudDrive m in d.Drives) if (byUpn.TryGetValue(m.Owner, out x1)) x1.Drive = m;
             if (d.Devices != null) foreach (CloudDevice m in d.Devices) if (byUpn.TryGetValue(m.Owner, out x1)) x1.Devices.Add(m);
             if (d.Teams != null)

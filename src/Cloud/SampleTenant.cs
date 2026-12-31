@@ -68,6 +68,7 @@ namespace ADDoctor.Cloud
                 new P { Id = "u11", Name = "Patti Fernandez", Upn = "patti.fernandez" + at, Extra = J(",'onPremisesProvisioningErrors':[{'category':'PropertyConflict','propertyCausingError':'ProxyAddresses','value':'SMTP:info@contoso.com'}]") },
                 new P { Id = "u12", Name = "Pradeep Gupta", Upn = "pradeep.gupta" + at }, new P { Id = "a01", Name = "Admin (Megan Bowen)", Upn = "adm-megan@contoso.onmicrosoft.com", Synced = false, Sku = null },
                 new P { Id = "a02", Name = "Admin (old MSP)", Upn = "adm-msp@contoso.onmicrosoft.com", Synced = false, Sku = null, Seen = 210 },
+                new P { Id = "m01", Name = "Info", Upn = "info" + at, On = false, Synced = false, Sku = null, Seen = -1 },
                 new P { Id = "g01", Name = "Sam Rivera", Upn = "sam.rivera_fabrikam.com#EXT#@contoso.onmicrosoft.com", Guest = true, Synced = false, Sku = null, Seen = 200 }
             };
             string[] profile = { "u01|Sales|Account Manager|u08", "u02|Marketing|Marketing Assistant|u08", "u03|HR|HR Manager|u12", "u04|IT|Designer|u12", "u05|Finance|Accountant|u11", "u06|Legal|Senior Counsel|u11", "u07|IT|Director|u12",
@@ -88,7 +89,7 @@ namespace ADDoctor.Cloud
                 (p.Guest ? ",'mail':'sam.rivera@fabrikam.com','externalUserState':'PendingAcceptance','externalUserStateChangeDateTime':'" + Ago(700) + "'" : ",'mail':'" + p.Upn + "'") + ",'lastPasswordChangeDateTime':'" + Ago(p.Id == "u09" ? 700 : 9 + 31 * people.IndexOf(p)) + "','passwordPolicies':'" + (p.Id[0] == 'a' ? "DisablePasswordExpiration" : "None") + "'") +
                 (p.Boss == null ? "" : J(",'manager':{'id':'" + p.Boss + "'}")) + "}"));
 
-            HashSet<string> noMfa = new HashSet<string> { "a02", "u04", "u09" };
+            HashSet<string> noMfa = new HashSet<string> { "a02", "u04", "u09", "m01" };
             Answers["/reports/authenticationMethods/userRegistrationDetails"] = List(people.Select(p => J("{'id':'" + p.Id + "','isMfaCapable':" + (noMfa.Contains(p.Id) ? "false" : "true") +
                 ",'methodsRegistered':[" + (noMfa.Contains(p.Id) ? "" : p.Id == "u02" ? "'mobilePhone'" : p.Id == "u07" ? "'microsoftAuthenticatorPush','fido2SecurityKey'" : "'microsoftAuthenticatorPush','softwareOneTimePasscode'") + "]" +
                 ",'isMfaRegistered':" + (noMfa.Contains(p.Id) ? "false" : "true") + ",'isPasswordlessCapable':" + (p.Id == "u07" ? "true" : "false") + ",'isSsprEnabled':" + (p.Guest ? "false" : "true") + ",'isSsprRegistered':" + (noMfa.Contains(p.Id) || p.Id == "u12" ? "false" : "true") +
@@ -132,10 +133,11 @@ namespace ADDoctor.Cloud
             StringBuilder box = new StringBuilder("\uFEFFReport Refresh Date,User Principal Name,Display Name,Is Deleted,Deleted Date,Created Date,Last Activity Date,Item Count,Storage Used (Byte),Issue Warning Quota (Byte),Prohibit Send Quota (Byte),Prohibit Send/Receive Quota (Byte),Deleted Item Count,Deleted Item Size (Byte),Has Archive,Report Period\r\n");
             StringBuilder drive = new StringBuilder("Report Refresh Date,Site URL,Owner Display Name,Is Deleted,Last Activity Date,File Count,Active File Count,Storage Used (Byte),Storage Allocated (Byte),Owner Principal Name,Report Period\r\n");
             int i = 0;
-            foreach (P p in people.Where(x => x.Sku != null))
+            foreach (P p in people.Where(x => x.Sku != null || x.Id == "m01"))
             {
                 double used = p.Id == "u08" ? 99.2 : p.Id == "u01" ? 98.3 : 6 + 3.7 * i;
                 box.Append(Day(2) + "," + p.Upn + "," + p.Name + ",False,," + Day(700) + "," + Day(Math.Max(1, p.Seen)) + "," + (4000 + 911 * i) + "," + (long)(used * GB) + "," + 98 * GB + "," + 99 * GB + "," + 100 * GB + ",12,1048576," + (i % 3 == 0 ? "True" : "False") + ",180\r\n");
+                if (p.Sku == null) continue;   // a shared mailbox has no OneDrive
                 double files = p.Id == "u06" ? 1003 : 20 + 31 * i;
                 drive.Append(Day(2) + ",https://contoso-my.sharepoint.com/personal/" + p.Upn.Replace('@', '_').Replace('.', '_') + "," + p.Name + ",False," + Day(Math.Max(1, p.Seen)) + "," + (800 + 77 * i) + ",20," + (long)(files * GB) + "," + 1024 * GB + "," + p.Upn + ",180\r\n");
                 i++;
