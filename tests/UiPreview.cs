@@ -153,6 +153,24 @@ namespace ADDoctor
 
                 Set("model", AppModel.Cloud); Call("ApplyModel");
                 Call("ShowNet", "M365", false); Save("cloud-setup", 1520, 940);
+                // with saved tenants: the list, and the switch at the top of the results (in memory only, the settings of this PC stay as they are)
+                object cloudTenants = Get("cloud");
+                FieldInfo saved = typeof(CloudPage).GetField("tenants", Any);
+                object before = saved.GetValue(cloudTenants);
+                const string appId = "1b2c3d4e-0000-0000-0000-000000000000";
+                saved.SetValue(cloudTenants, new System.Collections.Generic.List<ADDoctor.Cloud.SavedTenant> {
+                    new ADDoctor.Cloud.SavedTenant { Name = "Contoso", Tenant = "contoso.com", ClientId = appId },
+                    new ADDoctor.Cloud.SavedTenant { Name = "Fabrikam", Tenant = "fabrikam.com", ClientId = appId },
+                    new ADDoctor.Cloud.SavedTenant { Name = "Northwind Traders Europe", Tenant = "northwindtraders.onmicrosoft.com", ClientId = appId } });
+                ((CloudPage)cloudTenants).Render(); Save("cloud-tenants", 1520, 940);
+                if (!dark) Save("cloud-tenants-laptop", 1024, 640);
+                typeof(CloudPage).GetMethod("ShowSample", Any).Invoke(cloudTenants, null);
+                WaitForSample(); Save("cloud-tenant-switch", 1520, 940);
+                if (!dark) Save("cloud-tenant-switch-laptop", 1024, 640);
+                typeof(CloudPage).GetField("managing", Any).SetValue(cloudTenants, true);
+                ((CloudPage)cloudTenants).Render(); Save("cloud-tenants-manage", 1520, 940);
+                typeof(CloudPage).GetMethod("SignOut", Any).Invoke(cloudTenants, null);
+                saved.SetValue(cloudTenants, before); ((CloudPage)cloudTenants).Render();
                 typeof(CloudPage).GetMethod("ShowSample", Any).Invoke(Get("cloud"), null);
                 WaitForSample();
                 Save("cloud-overview", 1520, 940);

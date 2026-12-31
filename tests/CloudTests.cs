@@ -147,7 +147,7 @@ static class CloudTests
         if (Environment.GetCommandLineArgs().Contains("/list"))
             foreach (Finding f in Read(new SampleTenant()).Findings) Console.WriteLine(f.Severity + " / " + f.Category + " / " + f.Title + " / " + string.Join("; ", f.Affected));
         if (Environment.GetCommandLineArgs().Contains("/live")) Live();
-        Permissions(); Parsing(); Sample(); Gaps(); Rules(); Healthy(); OneUser(); Activity(); Reports(); Access(); Sites(); Patterns(); Callback();
+        Permissions(); Parsing(); Sample(); Gaps(); Rules(); Healthy(); OneUser(); Activity(); Reports(); Access(); Sites(); Patterns(); Tenants(); Callback();
         Console.WriteLine(passed + " passed, " + failed + " failed");
         return failed == 0 ? 0 : 1;
     }
@@ -476,6 +476,31 @@ static class CloudTests
         big.Answers.Remove("/groups/big/members");
         CloudData cut = Read(big);
         Check(cut.Groups[0].MembersCut && cut.Errors.Any(e => e.Check == "Members of large groups"), "a large group that can't be read is marked");
+    }
+
+    /// <summary>The list of saved tenants survives the settings file, and wrong or double entries are refused.</summary>
+    static void Tenants()
+    {
+        const string app = "1b2c3d4e-0000-0000-0000-000000000000", id = "aaaaaaaa-0000-0000-0000-000000000001";
+        List<SavedTenant> l = new List<SavedTenant>
+        {
+            new SavedTenant { Name = "Zoë; Söhne | 50% = \"A&B\"", Tenant = "contoso.com", ClientId = app, TenantId = id },
+            new SavedTenant { Tenant = "fabrikam.com", ClientId = app }
+        };
+        string text = SavedTenants.Format(l);
+        List<SavedTenant> r = SavedTenants.Parse(text);
+        Check(r.Count == 2 && r[0].Title == "fabrikam.com" && r[0].TenantId == "" && r[1].Name == l[0].Name && r[1].Tenant == "contoso.com" && r[1].ClientId == app && r[1].TenantId == id, "saved tenants come back, by name: " + text);
+        Check(SavedTenants.Parse("").Count == 0 && SavedTenants.Parse(null).Count == 0 && SavedTenants.Parse("x;a|b;|||;n||c|").Count == 0, "a damaged list is skipped");
+        Check(typeof(SavedTenant).GetFields().Select(f => f.Name).OrderBy(n => n).SequenceEqual(new[] { "ClientId", "Name", "Tenant", "TenantId" }), "a saved tenant holds no password or token");
+
+        Func<string, string, string, SavedTenant, string> problem = (name, tenant, client, editing) => SavedTenants.Problem(new SavedTenant { Name = name, Tenant = tenant, ClientId = client }, l, editing);
+        Check(problem("", "new.com", app, null) == null, "one app ID can serve two tenants");
+        Check(problem("", "", app, null) != null && problem("", "a/b", app, null) != null && problem("", "new.com", "abc", null) != null, "incomplete details are refused");
+        Check(problem("", "CONTOSO.com", app, null) != null && problem("", id, app, null) != null && problem("Fabrikam.com", "new.com", app, null) != null, "a tenant or name that is in the list is refused");
+        Check(problem("Fabrikam", "fabrikam.com", app, l[1]) == null, "a tenant can be renamed");
+
+        Check(SavedTenants.FromOlderVersion(" " + app, "contoso.com ").Single().Tenant == "contoso.com", "the tenant of an older version is taken over");
+        Check(SavedTenants.FromOlderVersion("", "contoso.com").Count == 0 && SavedTenants.FromOlderVersion(app, "").Count == 0, "half a tenant is not");
     }
 
     /// <summary>The browser's answer on localhost: unused connections and answers with another state are ignored.</summary>

@@ -359,6 +359,14 @@ Connect-MgGraph -Scopes "Application.ReadWrite.All"
 New-MgServicePrincipal -AppId 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373
 ```
 
+### More than one tenant
+
+AD Doctor keeps a list of tenants, for example one per customer. Each tenant needs its own app registration, set up once as described above.
+
+- **Add tenant** on the Microsoft 365 page saves a name, the tenant and its application ID. *Edit* changes them, and *Remove* forgets the tenant and the numbers behind its trends on this computer.
+- **Switch** with the button that shows the tenant's name, at the top of the results. AD Doctor asks you to sign in to the other tenant, then closes the first one and reads the new one.
+- One tenant is open at a time. The sign-in and everything that was read belong to that tenant only and are dropped when you switch, so data of two customers never mixes. Trends are kept per tenant.
+
 ### Mailbox access
 
 Microsoft Graph has no read-only access to mailbox permissions, so this part uses Microsoft's own Exchange Online PowerShell module. AD Doctor runs a script with `Get-` and `Search-` commands only. The app registration needs no further permission.
@@ -486,6 +494,7 @@ src/
     Frameworks.cs       frameworks, controls and the checks mapped to each
   Cloud/
     CloudSession.cs     Microsoft 365 sign-in in the browser, the list of read permissions
+    SavedTenants.cs     the list of saved tenants
     GraphClient.cs      Microsoft Graph, GET requests only
     CloudCollector.cs   reads the tenant part by part
     CloudChecks.cs      Microsoft 365 findings, and the checks for one user
