@@ -2,7 +2,7 @@
 function Connect-ExchangeOnline { param([switch]$ShowBanner, [string[]]$CommandName, [string]$UserPrincipalName, [switch]$DisableWAM) if ($UserPrincipalName -eq 'refused@contoso.com') { throw 'AADSTS50105: refused' } }
 function Disconnect-ExchangeOnline { param([switch]$Confirm) }
 function Get-ConnectionInformation { [pscustomobject]@{ TenantID = '11111111-1111-1111-1111-111111111111'; UserPrincipalName = 'admin@contoso.com' } }
-function Get-EXORecipient { param($ResultSize, $Properties) [pscustomobject]@{ ExternalDirectoryObjectId = 'u01'; Guid = [guid]'22222222-2222-2222-2222-222222222222'; Name = 'adele'; DisplayName = 'Adele Vancé'; PrimarySmtpAddress = 'adele@contoso.com'; RecipientTypeDetails = 'UserMailbox' } }
+function Get-EXORecipient { param($ResultSize, $Properties) [pscustomobject]@{ ExternalDirectoryObjectId = 'u01'; Guid = [guid]'22222222-2222-2222-2222-222222222222'; Name = 'adele'; DisplayName = 'Adele Vanc' + [char]0xE9; PrimarySmtpAddress = 'adele@contoso.com'; RecipientTypeDetails = 'UserMailbox' } }
 function Box($name, $type, $smtp, $behalf) {
     [pscustomobject]@{ UserPrincipalName = "$name@contoso.com"; ExternalDirectoryObjectId = "id-$name"; PrimarySmtpAddress = "$name@contoso.com"; DisplayName = "Box $name"; RecipientTypeDetails = $type; ForwardingAddress = $null; ForwardingSmtpAddress = $smtp;
         DeliverToMailboxAndForward = $true; GrantSendOnBehalfTo = $behalf; HiddenFromAddressListsEnabled = $false; LitigationHoldEnabled = $false; ArchiveStatus = 'None'; AuditEnabled = $true; WhenCreated = [datetime]'2026-01-02' }
